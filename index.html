@@ -175,6 +175,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gen .btn{padding:8px 10px;font-size:14px}
 .gen .ok{color:var(--go);font-size:14px}
 .gen.own{background:#f4fbf5}
+.fsel.xt button.on{background:#2f8a7a;border-color:#2f8a7a;color:#fff}.fsel.xt button[disabled]{opacity:.3}
 .fsel{display:flex;gap:4px;margin-top:6px}.fsel button{border:2px solid var(--line);background:#fff;border-radius:9px;padding:3px 9px;font-weight:600;font-size:13px}.fsel button.on{background:var(--hud);border-color:var(--hud);color:#fff}
 .hires{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .hire{display:flex;align-items:center;gap:10px;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px}
@@ -1396,7 +1397,21 @@ const plotF=pl=>BENCH[pl.rows[0]].f;
 function prog(pl){const el=(S.period-pl.s)+(S.phase==='run'?S.t/PSEC:0);return el/((pl.g||crop(pl.crop).g)-.85);}
 const minStart=()=>S.phase==='plan'?S.period:S.period+1;
 const roundKey=()=>S.year*100+S.period*2+(S.phase==='plan'?0:1);
-const wageOf=r=>Math.round(r.wage*(bunkOn()?BUNK_WAGE:1));
+// Cross-training (late game): crew can cover up to XT_MAX houses besides their own, each extra house adding XT_EXTRA to their wage
+const XT_LV=14,XT_COST=35000,XT_EXTRA=.75,XT_MAX=2,XT_ROLES=['pot','water','pest','fix','olr'];
+const xtOn=()=>!!(S&&S.xtrain);
+const coverX=r=>xtOn()&&XT_ROLES.includes(r.role)?(r.cover||[]).filter(h=>h<S.floors&&h!==r.home&&homeOK(r.role,h)):[];
+const housesOf=r=>[r.home,...coverX(r)];
+const wageOf=r=>Math.round(r.wage*(bunkOn()?BUNK_WAGE:1)*(1+XT_EXTRA*coverX(r).length));
+function buyXtrain(){if(S.phase!=='plan'||xtOn()||stage()<XT_LV)return;if(!spend(XT_COST,'the cross-training program'))return;S.ys.build=(S.ys.build||0)+XT_COST;S.xtrain=1;save();toast('good','Cross-training is in. Give your crew extra houses to cover on the Crew tab');renderSheet();hud();}
+function toggleCover(id,h){const r=S.crew.find(x=>x.id===id);if(!r||!xtOn()||!XT_ROLES.includes(r.role)||h===r.home||!homeOK(r.role,h))return;
+  const c=coverX(r);if(c.includes(h))r.cover=c.filter(x=>x!==h);else{if(c.length>=XT_MAX){toast('bad',`${r.name} can cover at most ${XT_MAX} extra houses`);return;}r.cover=[...c,h];}
+  save();renderSheet();traySig='';renderTray();hud();}
+function xtHTML(plan){
+  if(stage()<XT_LV-2)return'';
+  return`<div class="prizec">${svgIcon('crew',44)}<div class="rn"><b>Cross-training</b><span>${xtOn()?`Running. Each crew member can cover up to ${XT_MAX} houses besides their own; every extra house adds ${Math.round(XT_EXTRA*100)}% to their wage.`:`${fmt(XT_COST)} once. ${howy('What it does',`Train your crew to work more than one house. Each one can then cover up to ${XT_MAX} houses besides their own, picking up jobs in all of them (walking between them takes time). Every extra house adds ${Math.round(XT_EXTRA*100)}% to that person’s wage. Loaders, propagators and the prize grower stay where they are.`)}`}</span>
+    ${xtOn()?'<b class="ok">Trained</b>':stage()<XT_LV?lockChip(XT_LV):`<button class="btn sun" type="button" id="xtB"${plan?'':' disabled'}>Buy · ${fmt(XT_COST)}</button>`}</div></div>`;
+}
 const crewCost=()=>S.crew.reduce((a,r)=>a+wageOf(r),0)+(S.mgr?S.mgr.wage:0);
 const SHOW_COST=15000,SHOW_OH=250;
 // startup tax break: upkeep is half price for your first TAX_Y years, then full price. The end date is fixed and shown everywhere upkeep is.
@@ -2025,10 +2040,10 @@ function vegPanelHTML(plan){
 }
 function houseCardHTML(h,plan){
   const H=HOUSES[h],k=specOf(h),up=Math.round(houseShare(h)*(k?1+SPEC_UP[k]:1)),busy=S.plots.some(pl=>!pl.done&&plotF(pl)===h);
-  const crew=S.crew.filter(r=>r.home===h&&r.role!=='load'&&r.role!=='prize'),used=BENCH.slice(h*8,h*8+8).filter(b=>liveAt(b.i,S.period)).length,dec=((S.place||{})[h]||[]).filter(Boolean),last=h===S.floors-1&&S.floors>1;
+  const crew=S.crew.filter(r=>housesOf(r).includes(h)&&r.role!=='load'&&r.role!=='prize'),used=BENCH.slice(h*8,h*8+8).filter(b=>liveAt(b.i,S.period)).length,dec=((S.place||{})[h]||[]).filter(Boolean),last=h===S.floors-1&&S.floors>1;
   return`<div class="hcard${k?' sp-'+k:''}" id="hc${h}"><div class="hch">${svgIcon(k==='veg'?'olr':k==='prop'?'prop':'floor',40)}<div><b>${floorName(h)}${k?' · '+SPEC_N[k]:''}</b><small>${H.L?'Floor '+(H.L+1):'Ground floor'}${h<4?(H.oy>0?' · front row, by the dock':' · back row'):''} · upkeep ${fmt(up)} a period</small></div></div>
     <div class="hcd"><span><i>Benches</i>${k==='prop'?'Growing plugs for your other houses':`${used} of 8 planted this period`}</span>
-      <span><i>Crew</i>${crew.length?crew.map(r=>`${esc(r.name)} <em>${ROLES[r.role].name.toLowerCase()}</em>`).join(', '):'None: you work it yourself'}</span>
+      <span><i>Crew</i>${crew.length?crew.map(r=>`${esc(r.name)} <em>${ROLES[r.role].name.toLowerCase()}${r.home!==h?', covering':''}</em>`).join(', '):'None: you work it yourself'}</span>
       ${decorOpen()?`<span><i>Decor</i>${dec.length?`<button type="button" class="hcdec" data-gosub="decor">${dec.map(d=>`<img src="${spriteURL('deco_'+dBase(d),'8 4 48 48')}" alt="${esc(dName(d))}" title="${esc(dName(d))}">`).join('')}</button>`:'<button type="button" class="hcdec none" data-gosub="decor">None up yet</button>'}</span>`:''}</div>
     ${k==='veg'?vegPanelHTML(plan):''}${k==='prop'?propPanelHTML(plan):''}
     ${specOpen('veg')?`<div class="hcs"><small>${busy&&!k?'Has orders on its benches: clear them to change what it grows.':k?'Change it back to flowers (it has to be empty):':'Turn it into a specialty house (it has to be empty):'}</small><span class="spb">${specBtns(h,plan)}</span></div>`:''}
@@ -2386,7 +2401,7 @@ function staffPick(w){
   const home=w.rec?w.rec.home:0;
   if(w.rec&&w.rec.away===ckey())return;
   if(w.role==='prize'){const d=ATT[clamp(w.rec.att||1,1,5)];const t=S.tasks.filter(t=>t.type!=='load'&&taskF(t)===SH&&S.t-t.born>=d&&!S.queue.includes(t)&&!engaged(t)).sort((a,b)=>(a.type==='care'?0:1)-(b.type==='care'?0:1)||(a.due??999)-(b.due??999))[0];if(t)assign(w,t);return;}
-  const away=S.busyUntil&&S.t<S.busyUntil,t=S.tasks.filter(t=>roleTakes(w.role,t)&&(t.type==='load'||taskF(t)===home)&&(away||!S.queue.includes(t))&&!engaged(t)&&(t.type!=='load'||truckById(t.truck)?.state==='dock'&&potOK(t)))
+  const away=S.busyUntil&&S.t<S.busyUntil,hs=w.rec?housesOf(w.rec):[home],t=S.tasks.filter(t=>roleTakes(w.role,t)&&(t.type==='load'||hs.includes(taskF(t)))&&(away||!S.queue.includes(t))&&!engaged(t)&&(t.type!=='load'||truckById(t.truck)?.state==='dock'&&potOK(t)))
     .sort((a,b)=>w.role==='load'?Math.abs(BAYS[a.bay||0].x-w.x)/3+(a.due-S.t)*.15-(Math.abs(BAYS[b.bay||0].x-w.x)/3+(b.due-S.t)*.15):(a.due??999)-(b.due??999))[0];
   if(t){if(S.queue.includes(t))S.queue=S.queue.filter(x=>x!==t);assign(w,t);}
 }
@@ -3502,7 +3517,7 @@ function sellHouse(){
   gone.forEach(r=>{owed+=r.owed||0;r.owed=0;S.pastNames=[...(S.pastNames||[]),r.name].slice(-20);});
   S.crew=S.crew.filter(r=>!gone.includes(r));S.cash+=v-owed;S.ys.sold=(S.ys.sold||0)+v;
   if(S.spec)delete S.spec[h];if(S.place)delete S.place[h];S.floors=h;
-  S.crew.forEach(r=>{if(r.role!=='load'&&r.role!=='prize'&&(r.home>=S.floors||!homeOK(r.role,r.home)))r.home=firstHome(r.role);});
+  S.crew.forEach(r=>{if(r.role!=='load'&&r.role!=='prize'&&(r.home>=S.floors||!homeOK(r.role,r.home)))r.home=firstHome(r.role);if(r.cover)r.cover=r.cover.filter(x=>x<S.floors);});
   staff=[];syncStaff();layout();if(S.phase==='home')renderHome();renderSheet();hud();
   toast('cash',`Sold ${floorName(h)} for ${fmt(v)}${gone.length?`. ${gone.length} crew went with it`:''}${owed?`, and their ${fmt(owed)} back pay was settled`:''}`);
   return true;
@@ -4169,9 +4184,10 @@ function renderFloors(){
 let stripSig='';
 function houseLoad(h){const ts=S.tasks.filter(t=>t.type!=='load'&&taskF(t)===h);return{n:ts.length,hot:ts.some(t=>t.due!=null&&!engaged(t)&&(t.due-S.t)<(t.due-t.born)*.35)};}
 function houseMap(cur,mk,lab,withShow){
-  const star=withShow&&hasShow()?`<button type="button" ${mk(SH)} class="shb${cur===SH?' on':''}" aria-label="Showcase house">★</button>`:'';
-  if(S.floors<=4)return`<div class="hmap row">${lab?`<span class="hl0">${lab}</span>`:''}<div class="hmg">${Array.from({length:S.floors},(_,h)=>`<button type="button" ${mk(h)} class="${cur===h?'on':''}${specOf(h)?' sp-'+specOf(h):''}" aria-label="${esc(hName(h))}">${h+1}</button>`).join('')}${star}</div></div>`;
-  return`<div class="hmap">${lab?`<span class="hl0">${lab}</span>`:''}${Array.from({length:levels()},(_,L)=>`<div class="hml"><small>${L?'Floor '+(L+1):'Ground'}</small><div class="hmg">${[2,3,0,1].map(sl=>{const h=L*4+sl;return h<S.floors?`<button type="button" ${mk(h)} class="${cur===h?'on':''}${specOf(h)?' sp-'+specOf(h):''}" aria-label="${esc(hName(h))}">${h+1}</button>`:'<i></i>';}).join('')}</div></div>`).join('')}${star?`<div class="hml"><small>Show</small><div class="hmg one">${star}</div></div>`:''}</div>`;
+  const isOn=h=>Array.isArray(cur)?cur.includes(h):cur===h;
+  const star=withShow&&hasShow()?`<button type="button" ${mk(SH)} class="shb${isOn(SH)?' on':''}" aria-label="Showcase house">★</button>`:'';
+  if(S.floors<=4)return`<div class="hmap row">${lab?`<span class="hl0">${lab}</span>`:''}<div class="hmg">${Array.from({length:S.floors},(_,h)=>`<button type="button" ${mk(h)} class="${isOn(h)?'on':''}${specOf(h)?' sp-'+specOf(h):''}" aria-label="${esc(hName(h))}">${h+1}</button>`).join('')}${star}</div></div>`;
+  return`<div class="hmap">${lab?`<span class="hl0">${lab}</span>`:''}${Array.from({length:levels()},(_,L)=>`<div class="hml"><small>${L?'Floor '+(L+1):'Ground'}</small><div class="hmg">${[2,3,0,1].map(sl=>{const h=L*4+sl;return h<S.floors?`<button type="button" ${mk(h)} class="${isOn(h)?'on':''}${specOf(h)?' sp-'+specOf(h):''}" aria-label="${esc(hName(h))}">${h+1}</button>`:'<i></i>';}).join('')}</div></div>`).join('')}${star?`<div class="hml"><small>Show</small><div class="hmg one">${star}</div></div>`:''}</div>`;
 }
 let hpOpen=false;
 function renderStrip(){
@@ -4245,7 +4261,7 @@ function renderCrewPop(){
   el.hidden=false;
   el.innerHTML=`<div class="cph">${svgIcon(w.role,40)}<div><b>${esc(r.name)} · ${ROLES[w.role].name}</b><span>${r.role==='prize'?'Showcase specialist':`Speed ${spd(r)}%${r.n>=VET?' (veteran)':''}${r.rust?` · <span class="neg">rusty</span>`:''}`} · ${fmt(wageOf(r))}/period${r.rush?' · rush hire':''}${r.missed?` · <b class="neg">missed ${r.missed} payday${r.missed>1?'s':''}, owed ${fmt(r.owed||0)}</b>`:''}</span></div><button class="xbtn" type="button" id="cpX" aria-label="Close">×</button></div>
     <div class="cpt">Now: <b id="cpTask">${w.task?taskLabel(w.task):'Idle'}</b></div>
-    ${w.role==='prize'?`<div class="cpt">Attentiveness ${attStars(r.att||1)} ${ATT_N[r.att||1]} · works the showcase house</div>`:w.role==='load'?'<div class="cpt">Works the dock</div>':S.floors>1?`<div class="fsel">${houseMap(r.home,h=>`data-cpf="${h}"`,'Works in house')}</div>`:''}`;
+    ${w.role==='prize'?`<div class="cpt">Attentiveness ${attStars(r.att||1)} ${ATT_N[r.att||1]} · works the showcase house</div>`:w.role==='load'?'<div class="cpt">Works the dock</div>':S.floors>1?`<div class="fsel">${houseMap(r.home,h=>`data-cpf="${h}"`,'Works in house')}</div>${coverX(r).length?`<div class="cpt">Also covers ${coverX(r).map(h=>floorName(h).toLowerCase()).join(' and ')}</div>`:''}`:''}`;
   const tr=$('tray').getBoundingClientRect(),a=av?av.getBoundingClientRect():tr;
   el.style.bottom=(innerHeight-tr.top+8)+'px';el.style.left=clamp(a.left+a.width/2-150,8,innerWidth-308)+'px';
   $('cpX').onclick=()=>{crewPop=null;renderCrewPop();};
@@ -4564,8 +4580,8 @@ function renderSheet(){
     body=ledgerHTML();
   }else if(tab==='crew'){
     body=`<div class="bhead"><h2>Crew<small><details class="howy"${isPhone()?'':' open'}><summary>How crew works</summary>New hires start slow, around 60% of your speed, and get a little faster every period they stay. Until they reach full speed after ${VET} periods, they may ask for a raise between periods. Wages are paid at the start of each period. Miss a payday and you get a warning; miss a second in a row and they may quit. Each one works a single greenhouse; loaders work the dock. Tap someone in the tray to see what they're doing or move them. Crew with too little to do in a period get rusty and slow down until they're busy again, and long-serving veterans may retire.</details></small></h2></div>
-      ${growerCardHTML()}${mgrHTML(plan)}${prizeHTML(plan)}
-      <div class="roles">${S.crew.filter(r=>r.role!=='prize').length?S.crew.filter(r=>r.role!=='prize').map(r=>`<div class="role">${crewFace(r,44)}<div class="rn"><b>${esc(r.name)} · ${ROLES[r.role].name}</b><span>Speed ${spd(r)}%${r.n>=VET?' (veteran)':''}${r.rust?` · <span class="neg">rusty</span>`:''} · ${fmt(wageOf(r))}/period${bunkOn()?" (bunkhouse)":""}${r.rush?' · rush hire':''}${r.missed?` · <b class="neg">missed ${r.missed} payday${r.missed>1?'s':''}, owed ${fmt(r.owed||0)}</b>`:''}</span>${S.floors>1&&r.role!=='load'?`<span class="fsel">${houseMap(r.home,h=>`data-home="${r.id}" data-f="${h}"`,'Works in house')}</span>`:''}</div><button class="xbtn" type="button" data-fire="${r.id}" aria-label="Let ${esc(r.name)} go">×</button></div>`).join(''):prizeR()?'':'<p class="norail">No crew yet. It’s just you.</p>'}</div>
+      ${growerCardHTML()}${mgrHTML(plan)}${xtHTML(plan)}${prizeHTML(plan)}
+      <div class="roles">${S.crew.filter(r=>r.role!=='prize').length?S.crew.filter(r=>r.role!=='prize').map(r=>`<div class="role">${crewFace(r,44)}<div class="rn"><b>${esc(r.name)} · ${ROLES[r.role].name}</b><span>Speed ${spd(r)}%${r.n>=VET?' (veteran)':''}${r.rust?` · <span class="neg">rusty</span>`:''} · ${fmt(wageOf(r))}/period${bunkOn()?" (bunkhouse)":""}${r.rush?' · rush hire':''}${r.missed?` · <b class="neg">missed ${r.missed} payday${r.missed>1?'s':''}, owed ${fmt(r.owed||0)}</b>`:''}</span>${S.floors>1&&r.role!=='load'?`<span class="fsel">${houseMap(r.home,h=>`data-home="${r.id}" data-f="${h}"`,'Works in house')}</span>`:''}${xtOn()&&XT_ROLES.includes(r.role)&&S.floors>1?`<span class="fsel xt">${houseMap(coverX(r),h=>h===r.home||!homeOK(r.role,h)?'disabled':`data-cover="${r.id}" data-f="${h}"`,'Also covers')}</span>`:''}</div><button class="xbtn" type="button" data-fire="${r.id}" aria-label="Let ${esc(r.name)} go">×</button></div>`).join(''):prizeR()?'':'<p class="norail">No crew yet. It’s just you.</p>'}</div>
       <h3 style="margin:16px 2px 6px;font-size:18px">Hire <span class="ccap${crewRoom()?'':' full'}">${crewN()}/${crewCap()} crew</span>${plan?'':' <span class="paused">Between periods</span>'}</h3>
       ${crewRoom()?'':`<p class="capnote">${lockChip(crewGate()>0?crewGate():CREW_CAP.length-1)} <span>Your level allows ${crewCap()} crew. Hit your yearly goal to hire more.</span></p>`}
       <div class="hires">${Object.entries(ROLES).filter(([k,R])=>k!=='prize'&&(!R.spec||specHouses(R.spec).length)).map(([k,R])=>`<button class="hire" type="button" data-hire="${k}"${plan&&crewRoom()?'':' disabled'}><span class="face" style="width:38px;height:38px;background:${IC[k].c}"><img src="${personURL('crew_'+crewSpr(k)+'_front_0')}" alt=""></span><span><b>${R.name}</b><small>${R.does} · ${fmt(roleCost(k))}/period</small></span></button>`).join('')}</div>
@@ -4612,7 +4628,7 @@ function renderSheet(){
   el.querySelectorAll('[data-upf]').forEach(b=>b.onclick=()=>{upFilt=b.dataset.upf;renderSheet();});
   const shb=$('showB');if(shb)shb.onclick=buildShow;
   el.querySelectorAll('[data-prem]').forEach(b=>b.onclick=()=>buyPrem(b.dataset.prem));
-  const mgb=$('mgrB');if(mgb)mgb.onclick=hireMgr;const mgx=$('mgrX');if(mgx)mgx.onclick=letMgrGo;const hdb=$('holdB');if(hdb)hdb.onclick=holdHand;
+  const mgb=$('mgrB');if(mgb)mgb.onclick=hireMgr;const xtb=$('xtB');if(xtb)xtb.onclick=buyXtrain;el.querySelectorAll('[data-cover]').forEach(b=>b.onclick=()=>toggleCover(b.dataset.cover,+b.dataset.f));const mgx=$('mgrX');if(mgx)mgx.onclick=letMgrGo;const hdb=$('holdB');if(hdb)hdb.onclick=holdHand;
   el.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>crmGift(b.dataset.gift));el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>crmVisit(b.dataset.visit));el.querySelectorAll('[data-amends]').forEach(b=>b.onclick=()=>crmAmends(b.dataset.amends));
   const skb=$('skB');if(skb)skb.onclick=()=>skillsModal();
   const sub_=$('sucB');if(sub_)sub_.onclick=sucBuild;const sxb=$('sucX');if(sxb)sxb.onclick=sucExpand;
