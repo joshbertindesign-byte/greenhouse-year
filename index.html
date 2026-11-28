@@ -1485,33 +1485,38 @@ const VEG_P=[2,3],VEG_FALL=[6,7],VEG_FALL_F=.4,VEG_FALL_PRICE=.9,VEG_GROC=.8;// 
 const vcNow=()=>S.vc&&S.vc.year===S.year&&!S.vc.none?S.vc:null;
 const vcLineV=l=>Math.round(l.h*capB()*l.price*(1+.1*upLv('pots')));
 const vcTotal=vc=>vc.lines.reduce((a,l)=>a+vcLineV(l),0);
-function makeVegContracts(){
+function makeVegContracts(from=0){
   const B=Math.max(1,specHouses('veg').length)*8,used=new Set(),out=[];
   for(const [f,size] of [[.25,'Small'],[.45,'Medium'],[.65,'Large']]){
     let cust=pickCust(true)||pickCust(false);for(let k=0;k<6&&used.has(cust);k++)cust=pickCust(false);used.add(cust);
     const lines=[];
-    for(const p of [...VEG_P,...VEG_FALL]){const fall=VEG_FALL.includes(p);let left=Math.max(fall?1:2,Math.round(B*f*(fall?VEG_FALL_F:1)));const opts=Object.keys(VEGC).filter(k=>CROPS[k].sell.includes(p)).sort(()=>rnd()-.5);let i=0;
+    for(const p of [...VEG_P,...VEG_FALL].filter(p=>p>=from)){const fall=VEG_FALL.includes(p);let left=Math.max(fall?1:2,Math.round(B*f*(fall?VEG_FALL_F:1)));const opts=Object.keys(VEGC).filter(k=>CROPS[k].sell.includes(p)).sort(()=>rnd()-.5);let i=0;
       while(left>0){const h=Math.min(left,ri(2,4));const k=opts[i++%opts.length];
         lines.push({id:S.nid++,crop:k,p,h,price:Math.round(CROPS[k].price*(fall?VEG_FALL_PRICE:1)*tierOf(cust).pm*(S.veg&&S.veg.org?ORG_PRICE:1)*(1+.03*sk('negot'))*(.95+rnd()*.12))});left-=h;}}
     const vc={size,cust,lines,miss:0,year:S.year};vc.bonus=Math.round(vc.lines.filter(l=>VEG_P.includes(l.p)).reduce((a,l)=>a+vcLineV(l),0)*.4/50)*50;out.push(vc);
   }
   return out;
 }
-function vegAsk(){
-  if(window.__quiet||!vegOn()||S.phase!=='plan'||S.period>1||(S.vc&&S.vc.year===S.year))return;
-  if(!$('modal').hidden){setTimeout(vegAsk,500);return;}
-  const cs=makeVegContracts();
+function vegAsk(late){
+  if(window.__quiet||!vegOn()||S.phase!=='plan'||(!late&&S.period>1)||(S.vc&&S.vc.year===S.year))return;
+  if(!$('modal').hidden){setTimeout(()=>vegAsk(late),500);return;}
+  const from=late?S.period:0,cs=makeVegContracts(from).filter(vc=>vc.lines.length);if(!cs.length)return;
+  const ps=[...VEG_P,...VEG_FALL].filter(p=>p>=from),spring=ps.some(p=>VEG_P.includes(p));
   const lineTxt=(vc,p)=>{const m={};vc.lines.filter(l=>l.p===p).forEach(l=>m[l.crop]=(m[l.crop]||0)+l.h);return Object.entries(m).map(([k,h])=>`${h} ${CROPS[k].name.toLowerCase()}`).join(', ');};
-  modal(`<h2>Vegetable contract</h2><p>Promise a customer benches of vegetable starts in your vegetable house: the big spring run, plus a smaller fall run of cool-season transplants. Their orders arrive at the start of each of those periods; you plant them first, and they ship the same period. Every spring line you can’t plant cuts the bonus by a third; any missed line costs reputation.</p>
-    <div class="opts">${cs.map((vc,i)=>`<button class="opt vco" type="button" data-vc="${i}"><b>${vc.size}: ${esc(vc.cust)}</b><span>Early spring: ${lineTxt(vc,2)} benches</span><span>Late spring: ${lineTxt(vc,3)} benches</span><span>Fall: ${lineTxt(vc,6)} / ${lineTxt(vc,7)} benches</span><span class="vcv">Orders ${fmt(vcTotal(vc))} + bonus ${fmt(vc.bonus)}</span></button>`).join('')}
+  const rows=vc=>ps.map(p=>{const n=vc.lines.filter(l=>l.p===p).reduce((a,l)=>a+l.h,0);return`<span>${PN[p]}: ${lineTxt(vc,p)} bench${n===1?'':'es'}${p===S.period?' (this period)':''}</span>`;}).join('');
+  modal(`<h2>Vegetable contract${late&&from>0?': the rest of this year':''}</h2><p>${late&&from>0?`Your vegetable house opened after the season’s contracts were signed, but a customer will take what’s left of this year${spring?'':' (the fall run; spring has gone)'}. `:'Promise a customer benches of vegetable starts in your vegetable house: the big spring run, plus a smaller fall run of cool-season transplants. '}Their orders arrive at the start of each of those periods; you plant them first, and they ship the same period.${spring?' Every spring line you can’t plant cuts the bonus by a third;':''} Any missed line costs reputation.</p>
+    <div class="opts">${cs.map((vc,i)=>`<button class="opt vco" type="button" data-vc="${i}"><b>${vc.size}: ${esc(vc.cust)}</b>${rows(vc)}<span class="vcv">Orders ${fmt(vcTotal(vc))}${vc.bonus?` + bonus ${fmt(vc.bonus)}`:''}</span></button>`).join('')}
     <button class="opt" type="button" id="vcNo"><b>No contract this year</b><span>Fill the vegetable house with grocer orders only</span></button></div>`);
-  $('mbox').querySelectorAll('[data-vc]').forEach(b=>b.onclick=()=>{S.vc=cs[+b.dataset.vc];save();closeModal();toast('good',`Contract signed with ${short1(S.vc.cust)}. Keep ${S.vc.lines.filter(l=>l.p===2).reduce((a,l)=>a+l.h,0)} benches free for early spring`);renderSheet();});
+  $('mbox').querySelectorAll('[data-vc]').forEach(b=>b.onclick=()=>{S.vc=cs[+b.dataset.vc];save();closeModal();
+    // lines due this very period go straight onto the board
+    if(S.phase==='plan'&&ps.includes(S.period))vegLines(S.period);
+    toast('good',`Contract signed with ${short1(S.vc.cust)}. ${ps.includes(S.period)?'This period’s vegetable orders are on the board':`Keep ${S.vc.lines.filter(l=>l.p===ps[0]).reduce((a,l)=>a+l.h,0)} benches free for ${PN[ps[0]].toLowerCase()}`}`);renderSheet();});
   $('vcNo').onclick=()=>{S.vc={year:S.year,none:true};save();closeModal();};
 }
-function vegOffers(c){
-  for(let i=0,n=specHouses('veg').length*(VEG_P.includes(c)?1:2);i<n;i++){const ks=Object.keys(VEGC).filter(k=>CROPS[k].sell.includes(c));if(!ks.length)break;const k=pick(ks),h=ri(1,3),cust=pickCust(false);
+function vegOffers(c){vegGroc(c,specHouses('veg').length);vegLines(c);}
+function vegGroc(c,houses){
+  for(let i=0,n=houses*(VEG_P.includes(c)?1:2);i<n;i++){const ks=Object.keys(VEGC).filter(k=>CROPS[k].sell.includes(c));if(!ks.length)break;const k=pick(ks),h=ri(1,3),cust=pickCust(false);
     S.offers.unshift({id:S.nid++,crop:k,p:c,qty:h*capB(),price:Math.round(CROPS[k].price*VEG_GROC*tierOf(cust).pm*(S.veg&&S.veg.org?ORG_PRICE:1)*(.95+rnd()*.1)),cust,veg:true,groc:true,h});}
-  vegLines(c);
 }
 function vegLines(c){
   const vc=vcNow();if(!vc)return;
@@ -1529,7 +1534,8 @@ function vegSettle(c){
 const vegBonusNow=vc=>Math.round(vc.bonus*Math.max(0,1-vc.miss/3)/50)*50;
 function vegPay(){
   const vc=vcNow();if(!vc||vc.paid||S.period<=Math.max(...VEG_P))return;
-  vc.paid=1;const b=vegBonusNow(vc);
+  vc.paid=1;if(!vc.bonus)return;// a contract signed after spring has no bonus to pay
+  const b=vegBonusNow(vc);
   if(b>0){S.cash+=b;S.ys.rev+=b;if(!vc.miss)custRep(vc.cust,4,'vegetable contract filled');}
   if(!window.__quiet)setTimeout(()=>toast(b>0?'cash':'bad',b>0?`${short1(vc.cust)} paid the vegetable contract bonus: ${fmt(b)}${vc.miss?` (${vc.miss} line${vc.miss>1?'s':''} missed)`:''}`:`No vegetable bonus this year: too many lines missed`),900);
 }
@@ -1545,7 +1551,9 @@ function convertHouse(h,k){
   if(cost&&!spend(cost,k?SPEC_N[k].toLowerCase():'converting back to flowers'))return;
   S.ys.build=(S.ys.build||0)+cost;S.spec=S.spec||{};
   if(k)S.spec[h]=k;else delete S.spec[h];
-  if(k==='veg'){S.veg=S.veg||{cert:0,germ:0,org:0};S.veg.cert=1;S.veg.conv=1;}
+  if(k==='veg'){S.veg=S.veg||{cert:0,germ:0,org:0};S.veg.cert=1;S.veg.conv=1;
+    // a house that turns vegetable partway through the year gets this period's grocer orders now, and a contract for what's left of the year
+    if(!window.__quiet){vegGroc(S.period,1);setTimeout(()=>{if(document.querySelector('#mbox .bpanel'))closeModal();vegAsk(true);},450);}}
   if(k==='prop')propS();
   S.crew.forEach(r=>{if(r.role!=='load'&&r.role!=='prize'&&!homeOK(r.role,r.home))r.home=firstHome(r.role);});
   syncStaff();staff.forEach(w=>{w.task=null;w.path=[];});
