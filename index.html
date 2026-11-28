@@ -2762,6 +2762,7 @@ function endPeriod(){
   S.tasks=[];S.queue=[];me.task=null;me.path=[];staff.forEach(w=>{w.task=null;w.path=[];});if(robo){robo.task=null;robo.path=[];}
   S.crew.forEach(r=>{if(r.n<VET)r.n++;r.tp=(r.tp||0)+1;});
   {const rusted=[],fast=catOn('gremlin')||sk('mentor')>0;
+    S.crew.forEach(r=>r.slack=(r.jobs||0)<RUST_MIN);// little to do last period: they won't ask for a raise
     for(const r of S.crew.filter(r=>r.role!=='prize'&&(r.tp||0)>1)){const j=r.jobs||0;
       if(j<RUST_MIN){if((r.rust||0)<RUST_MAX&&!(bunkOn()&&c<=1)&&!decIn(r.home,'bunting')){r.rust=(r.rust||0)+1;rusted.push(r);}}
       else if(r.rust)r.rust=Math.max(0,r.rust-(fast?2:1));}
@@ -2791,11 +2792,12 @@ function crewNews(){
   show();
 }
 function askRaises(){
-  const reqs=S.crew.filter(r=>r.loyalYear!==S.year&&((r.n>0&&r.n<VET&&rnd()<.25)||r.wantRaise)).map(r=>{r.wantRaise=false;return r;}).map(r=>({r,to:Math.round(r.wage*(1.08+rnd()*.07)/5)*5}));
+  // nobody asks for a raise after a period with too little to do, or while they're rusty from it
+  const reqs=S.crew.filter(r=>r.loyalYear!==S.year&&!r.slack&&!(r.rust>0)&&((r.n>0&&r.n<VET&&rnd()<.25)||r.wantRaise)).map(r=>{r.wantRaise=false;return r;}).map(r=>({r,to:Math.round(r.wage*(1.08+rnd()*.07)/5)*5}));
   if(!reqs.length)return;
   if(window.__quiet){reqs.forEach(q=>{if(window.__noRaise)fireCrew(q.r.id);else q.r.wage=q.to;});return;}
   let left=reqs.length;
-  modal(`<h2>${reqs.length>1?'Raise requests':'A raise request'}</h2><p>Say no and they quit. They stop asking once they're up to full speed.</p>
+  modal(`<h2>${reqs.length>1?'Raise requests':'A raise request'}</h2><p>Say no and they quit. They stop asking once they're up to full speed, and nobody asks after a period with too little to do.</p>
     <div class="roles">${reqs.map((q,i)=>`<div class="role" id="rq${i}">${svgIcon(q.r.role,44)}<div class="rn"><b>${esc(q.r.name)} · ${ROLES[q.r.role].name}</b><span>Speed ${spd(q.r)}% · wants ${fmt(q.to)}/period (now ${fmt(q.r.wage)})</span></div><span class="rqb"><button class="btn sun" type="button" data-ok="${i}">Pay</button><button class="btn" type="button" data-no="${i}">Let go</button></span></div>`).join('')}</div>`);
   const done=(i,ok)=>{const q=reqs[i],el=$('rq'+i);if(!el||el.dataset.done)return;el.dataset.done=1;
     if(ok){q.r.wage=q.to;el.querySelector('.rqb').innerHTML='<b class="ok" style="color:var(--go)">Raised</b>';}
@@ -4589,7 +4591,7 @@ function renderSheet(){
   }else if(tab==='book'){
     body=ledgerHTML();
   }else if(tab==='crew'){
-    body=`<div class="bhead"><h2>Crew<small><details class="howy"${isPhone()?'':' open'}><summary>How crew works</summary>New hires start slow, around 60% of your speed, and get a little faster every period they stay. Until they reach full speed after ${VET} periods, they may ask for a raise between periods. Wages are paid at the start of each period. Miss a payday and you get a warning; miss a second in a row and they may quit. Each one works a single greenhouse; loaders work the dock. Tap someone in the tray to see what they're doing or move them. Crew with too little to do in a period get rusty and slow down until they're busy again, and long-serving veterans may retire.</details></small></h2></div>
+    body=`<div class="bhead"><h2>Crew<small><details class="howy"${isPhone()?'':' open'}><summary>How crew works</summary>New hires start slow, around 60% of your speed, and get a little faster every period they stay. Until they reach full speed after ${VET} periods, they may ask for a raise between periods, but never after a period with too little to do or while they're rusty. Wages are paid at the start of each period. Miss a payday and you get a warning; miss a second in a row and they may quit. Each one works a single greenhouse; loaders work the dock. Tap someone in the tray to see what they're doing or move them. Crew with too little to do in a period get rusty and slow down until they're busy again, and long-serving veterans may retire.</details></small></h2></div>
       ${growerCardHTML()}${mgrHTML(plan)}${xtHTML(plan)}${prizeHTML(plan)}
       <div class="roles">${S.crew.filter(r=>r.role!=='prize').length?S.crew.filter(r=>r.role!=='prize').map(r=>`<div class="role">${crewFace(r,44)}<div class="rn"><b>${esc(r.name)} · ${ROLES[r.role].name}</b><span>Speed ${spd(r)}%${r.n>=VET?' (veteran)':''}${r.rust?` · <span class="neg">rusty</span>`:''} · ${fmt(wageOf(r))}/period${bunkOn()?" (bunkhouse)":""}${r.rush?' · rush hire':''}${r.missed?` · <b class="neg">missed ${r.missed} payday${r.missed>1?'s':''}, owed ${fmt(r.owed||0)}</b>`:''}</span>${S.floors>1&&r.role!=='load'?`<span class="fsel">${houseMap(r.home,h=>`data-home="${r.id}" data-f="${h}"`,'Works in house')}</span>`:''}${xtOn()&&XT_ROLES.includes(r.role)&&S.floors>1?`<span class="fsel xt">${houseMap(coverX(r),h=>h===r.home||!homeOK(r.role,h)?'disabled':`data-cover="${r.id}" data-f="${h}"`,'Also covers')}</span>`:''}</div><button class="xbtn" type="button" data-fire="${r.id}" aria-label="Let ${esc(r.name)} go">×</button></div>`).join(''):prizeR()?'':'<p class="norail">No crew yet. It’s just you.</p>'}</div>
       <h3 style="margin:16px 2px 6px;font-size:18px">Hire <span class="ccap${crewRoom()?'':' full'}">${crewN()}/${crewCap()} crew</span>${plan?'':' <span class="paused">Between periods</span>'}</h3>
