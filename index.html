@@ -480,6 +480,34 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tgA{color:#2e7d4a}.tgB{color:#7a8a2a}.tgC{color:#c98a00}.tgD{color:#c8402f}
 .tcard .btn{margin-left:auto}.tnext{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;margin:10px 2px}
 .tkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:13px;color:var(--mute)}
+.ih3{margin:18px 2px 6px;font-size:16px}
+.ichips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}.ichips::-webkit-scrollbar{display:none}
+.ichip{flex:none;border:0;border-radius:999px;padding:7px 12px;background:#efe9d8;color:#4a4232;font:600 13px Outfit,sans-serif;display:flex;gap:6px;align-items:center;cursor:pointer}
+.ichip small{background:rgba(0,0,0,.08);border-radius:999px;padding:0 6px;font-size:11px}.ichip.on{background:#2f6a48;color:#fff}.ichip.on small{background:rgba(255,255,255,.22)}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px 6px;padding:4px 2px}
+.ibub{position:relative;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;cursor:pointer;font:inherit;color:inherit}
+.ibub .ic,.ibig,.sbub{border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fffdf6,#efe5cc);box-shadow:0 3px 0 #d6c8a2,inset 0 0 0 2px #fff}
+.ibub .ic{width:76px;height:76px;transition:transform .12s}.ibub:active .ic{transform:scale(.93)}@media(hover:hover){.ibub:hover .ic{transform:translateY(-2px)}}
+.ibub.gold .ic,.ibig.gold{background:radial-gradient(circle at 35% 30%,#fff8d8,#f2d27a);box-shadow:0 3px 0 #c9a24a,inset 0 0 0 2px #fff6c8}
+.ibub.rare .ic,.ibig.rare,.sitem.rare .sbub{background:radial-gradient(circle at 35% 30%,#fdf6ff,#e4d4f8);box-shadow:0 3px 0 #b89ad8,inset 0 0 0 2px #fff}
+.ibub.lk .ic{background:#efe9d8;box-shadow:0 3px 0 #ddd3bb;opacity:.7}.ibub.lk i{color:var(--mute)}
+.ibub i{font-style:normal;font-size:12px;line-height:1.2;text-align:center;color:#4a4232;max-width:90px}
+.ict{position:absolute;top:0;right:calc(50% - 42px);background:#2f6a48;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 6px}
+.ifree{position:absolute;top:3px;left:calc(50% - 36px);width:11px;height:11px;border-radius:50%;background:#f0962a;box-shadow:0 0 0 2px #fff}
+.ihol>b{display:block;font-size:14px;margin:10px 2px 2px}.iempty{color:var(--mute);font-size:14px;margin:6px 2px}
+.iinfo{text-align:center}.iinfo h2{margin:6px 0 2px}.ibig{width:150px;height:150px;margin:2px auto 8px}
+.isrc{color:var(--mute);font-size:13px;margin:0 0 10px}.imeta{color:var(--mute);font-size:13px}
+.shophd{display:flex;gap:12px;align-items:center}.shophd h2{margin:0}.shophd p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:14px 10px;margin:16px 0 8px}
+.sitem{position:relative;border:0;border-radius:18px;background:#fbf6ea;box-shadow:0 2px 0 #e3d8bd;padding:12px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:5px;font:inherit;color:inherit;cursor:pointer}
+.sbub{width:80px;height:80px}.sitem b{font-size:13px;text-align:center;line-height:1.2}
+.sprice{font-weight:800;color:#7a5000;background:#ffe39a;border-radius:999px;padding:2px 10px;font-size:13px}
+.sitem.sold{opacity:.5}.sitem.sold .sprice{background:#e8e2d2;color:#7a7262}
+.sitem.rare{background:linear-gradient(160deg,#f6ecff,#fff6e2);box-shadow:0 2px 0 #c9a8e8,inset 0 0 0 2px #e2c8fb}
+.srare{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#7a3ac0;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap;letter-spacing:.02em}
+@media (prefers-reduced-motion:no-preference){.sitem.rare .sbub,.ibig.rare{animation:rareglow 2.4s ease-in-out infinite}}
+@keyframes rareglow{50%{box-shadow:0 3px 0 #b89ad8,inset 0 0 0 2px #fff,0 0 18px 4px rgba(190,140,250,.55)}}
+.trhead{display:flex;gap:14px;align-items:center;margin-bottom:8px}.trhead>div{flex:1;min-width:0}.trhead h2{margin:0 0 6px}.trhead img{flex:none}.trst{margin:6px 0 0;font-size:14px}
 .topt{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;text-align:left}.topt img{width:44px;height:58px;flex:none}.topt>span{display:flex;flex-direction:column;color:var(--ink)}.topt>span>span{color:var(--mute)}.topt small{color:var(--mute);font-size:12.5px}
 .letter{background:#fffaf0;border:2px solid #ecd9a0;border-radius:16px;padding:16px 18px;margin-bottom:14px;text-align:center}.letter small{font-size:12px;font-weight:800;letter-spacing:.08em;color:#a87200}.letter h2{margin:6px 0 8px;font-size:22px}.letter .lt{font-style:italic;color:#4a5a50;font-size:16px;line-height:1.45;margin:0 0 10px}.letter .lst span{display:inline-block;font-size:34px;color:#e2a91f;margin:0 2px;animation:lpop .5s ease-out both}.letter .lst span:nth-child(2){animation-delay:.1s}.letter .lst span:nth-child(3){animation-delay:.2s}.letter .lst span:nth-child(4){animation-delay:.3s}.letter .lst span:nth-child(5){animation-delay:.4s}@keyframes lpop{from{transform:scale(0)}to{transform:scale(1)}}.letter .lsum{margin:6px 0 0;color:var(--mute);font-size:14px}
 .ghome{display:flex;gap:10px;align-items:center;background:#fffaf0;border:2px solid #ecd9a0;border-radius:14px;padding:10px 12px;margin:12px 0 4px;text-align:left}.ghome b{color:#a87200}
@@ -837,6 +865,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="art.js"></script>
 <script>
 'use strict';
+// art added after art.js: the decor shop, its rare decorations and rare cat hats
+Object.assign(ART.vector,{"dp_luckycat":[16,22,8,21,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 22\" width=\"64\" height=\"88\"><defs></defs><g transform=\"translate(8 21)\"><ellipse cx=\"0\" cy=\"0\" rx=\"5\" ry=\"1.3\" fill=\"#1d3a24\" opacity=\".25\"/>\n<ellipse cx=\"0\" cy=\"-5.6\" rx=\"4.6\" ry=\"5.4\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".5\"/>\n<ellipse cx=\"-2.2\" cy=\"-4.6\" rx=\"1.7\" ry=\"2.3\" fill=\"#f2c230\" stroke=\"#a87a10\" stroke-width=\".45\"/><path d=\"M-3.2,-4.6 h2\" stroke=\"#a87a10\" stroke-width=\".4\"/>\n<path d=\"M3.4,-8.6 q2.4,-2.6 1.4,-7\" fill=\"none\" stroke=\"#fffaf0\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><path d=\"M3.4,-8.6 q2.4,-2.6 1.4,-7\" fill=\"none\" stroke=\"#7a6a5a\" stroke-width=\".4\" stroke-dasharray=\"0 0\" opacity=\".0\"/>\n<ellipse cx=\"4.8\" cy=\"-16\" rx=\"1.6\" ry=\"1.9\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".45\"/>\n<circle cx=\"0\" cy=\"-12.6\" r=\"4.2\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".5\"/>\n<path d=\"M-3.6,-14.4 L-3,-18.4 L-1,-16 Z\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".4\" stroke-linejoin=\"round\"/><path d=\"M-3.1,-15 L-2.8,-17.2 L-1.7,-15.9 Z\" fill=\"#f4a0b0\"/>\n<path d=\"M3.6,-14.4 L3,-18.4 L1,-16 Z\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".4\" stroke-linejoin=\"round\"/><path d=\"M3.1,-15 L2.8,-17.2 L1.7,-15.9 Z\" fill=\"#f4a0b0\"/>\n<path d=\"M-2.2,-13 q.8,.8 1.6,0 M.6,-13 q.8,.8 1.6,0\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\".45\" stroke-linecap=\"round\"/>\n<path d=\"M-.5,-11.6 l.5,.5 l.5,-.5\" fill=\"none\" stroke=\"#c04a5a\" stroke-width=\".35\"/>\n<path d=\"M-3.6,-8.9 q3.6,1.8 7.2,0\" fill=\"none\" stroke=\"#d8202f\" stroke-width=\"1.1\"/><circle cx=\"0\" cy=\"-8.1\" r=\"1\" fill=\"#f2c230\" stroke=\"#a87a10\" stroke-width=\".35\"/>\n<path d=\"M-4.4,-12 h-1.8 M-4.4,-11.2 h-1.6 M4.4,-12 h1.8 M4.4,-11.2 h1.6\" stroke=\"#9a8a7a\" stroke-width=\".25\"/></g></svg>"],"dp_disco":[20,24,10,1,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 24\" width=\"80\" height=\"96\"><defs></defs><g transform=\"translate(10 1)\"><path d=\"M0,0 V5\" stroke=\"#7a7a7a\" stroke-width=\".6\"/><rect x=\"-1.6\" y=\"4.4\" width=\"3.2\" height=\"1.6\" rx=\".4\" fill=\"#9aa2aa\"/>\n<clipPath id=\"dball\"><circle cx=\"0\" cy=\"14\" r=\"8.2\"/></clipPath><circle cx=\"0\" cy=\"14\" r=\"8.2\" fill=\"#aeb8c2\"/>\n<g clip-path=\"url(#dball)\" stroke=\"#6e7882\" stroke-width=\".35\"><path d=\"M-9,5.2 H9\"/><path d=\"M-9,7.4 H9\"/><path d=\"M-9,9.6 H9\"/><path d=\"M-9,11.8 H9\"/><path d=\"M-9,14.0 H9\"/><path d=\"M-9,16.2 H9\"/><path d=\"M-9,18.4 H9\"/><path d=\"M-9,20.6 H9\"/><path d=\"M-9,22.8 H9\"/><path d=\"M-8.8,5 V23\"/><path d=\"M-6.6,5 V23\"/><path d=\"M-4.4,5 V23\"/><path d=\"M-2.2,5 V23\"/><path d=\"M0.0,5 V23\"/><path d=\"M2.2,5 V23\"/><path d=\"M4.4,5 V23\"/><path d=\"M6.6,5 V23\"/><path d=\"M8.8,5 V23\"/></g>\n<g clip-path=\"url(#dball)\"><rect x=\"-4.4\" y=\"8.4\" width=\"2.2\" height=\"2.2\" fill=\"#ffffff\"/><rect x=\"0\" y=\"10.6\" width=\"2.2\" height=\"2.2\" fill=\"#d9f0ff\"/><rect x=\"-2.2\" y=\"12.8\" width=\"2.2\" height=\"2.2\" fill=\"#ffffff\" opacity=\".8\"/><rect x=\"2.2\" y=\"15\" width=\"2.2\" height=\"2.2\" fill=\"#ffd2ef\"/><rect x=\"-6.6\" y=\"15\" width=\"2.2\" height=\"2.2\" fill=\"#d9f0ff\"/><rect x=\"4.4\" y=\"8.4\" width=\"2.2\" height=\"2.2\" fill=\"#ffffff\" opacity=\".7\"/><rect x=\"-2.2\" y=\"17.2\" width=\"2.2\" height=\"2.2\" fill=\"#c9d4de\"/></g>\n<circle cx=\"0\" cy=\"14\" r=\"8.2\" fill=\"none\" stroke=\"#5a646e\" stroke-width=\".5\"/><circle cx=\"-3\" cy=\"10\" r=\"1.4\" fill=\"#ffffff\" opacity=\".9\"/></g></svg>"],"dp_stained":[28,33,14,32,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 28 33\" width=\"112\" height=\"132\"><defs></defs><g transform=\"translate(14 32)\"><path d=\"M-12.5,0 V-19 A12.5,12.5 0 0 1 12.5,-19 V0 Z\" fill=\"#3a2a1e\"/>\n<path d=\"M-11,-1.2 V-19 A11,11 0 0 1 11,-19 V-1.2 Z\" fill=\"#7cc4e8\"/>\n<path d=\"M-11,-1.2 V-8 H11 V-1.2 Z\" fill=\"#5aa04a\"/>\n<circle cx=\"0\" cy=\"-17\" r=\"4.2\" fill=\"#d8303a\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#f2c230\" transform=\"rotate(0 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#e86a8a\" transform=\"rotate(60 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#f2c230\" transform=\"rotate(120 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#e86a8a\" transform=\"rotate(180 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#f2c230\" transform=\"rotate(240 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#e86a8a\" transform=\"rotate(300 0 -17)\"/>\n<circle cx=\"0\" cy=\"-17\" r=\"2.4\" fill=\"#f6e07a\"/>\n<path d=\"M0,-12.8 V-1.2 M-5,-6 q5,-4 5,-1 M5,-6 q-5,-4 -5,-1\" fill=\"none\" stroke=\"#2f6a2a\" stroke-width=\"1.2\"/>\n<path d=\"M-11,-8 H11 M0,-30 V-21.2 M-11,-19 H-4.2 M4.2,-19 H11 M-7.8,-26.8 L-3,-20.4 M7.8,-26.8 L3,-20.4\" stroke=\"#2a1e14\" stroke-width=\".7\" fill=\"none\"/>\n<path d=\"M-12.5,0 V-19 A12.5,12.5 0 0 1 12.5,-19 V0 Z\" fill=\"none\" stroke=\"#1e140c\" stroke-width=\".8\"/>\n<rect x=\"-13.5\" y=\"-.8\" width=\"27\" height=\"1.8\" rx=\".5\" fill=\"#c9b08a\" stroke=\"#7a6040\" stroke-width=\".4\"/></g></svg>"],"dp_jukebox":[18,40,9,38,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 18 40\" width=\"72\" height=\"160\"><defs></defs><g transform=\"translate(9 38)\"><ellipse cx=\"0\" cy=\"0\" rx=\"8\" ry=\"2\" fill=\"#1d3a24\" opacity=\".25\"/>\n<path d=\"M-7.6,0 V-24 A7.6,7.6 0 0 1 7.6,-24 V0 Z\" fill=\"#8a4a2a\" stroke=\"#4a2410\" stroke-width=\".6\"/>\n<path d=\"M-6.6,-23.6 A6.6,6.6 0 0 1 6.6,-23.6\" fill=\"none\" stroke=\"#e8402f\" stroke-width=\"1.3\"/>\n<path d=\"M-5.4,-23.6 A5.4,5.4 0 0 1 5.4,-23.6\" fill=\"none\" stroke=\"#f2a12a\" stroke-width=\"1.1\"/>\n<path d=\"M-4.3,-23.6 A4.3,4.3 0 0 1 4.3,-23.6\" fill=\"none\" stroke=\"#f6e04a\" stroke-width=\"1\"/>\n<path d=\"M-3.3,-23.6 A3.3,3.3 0 0 1 3.3,-23.6\" fill=\"none\" stroke=\"#5ac46a\" stroke-width=\".9\"/>\n<path d=\"M-2.4,-23.6 A2.4,2.4 0 0 1 2.4,-23.6\" fill=\"none\" stroke=\"#4a9ae8\" stroke-width=\".8\"/>\n<rect x=\"-5.6\" y=\"-22\" width=\"11.2\" height=\"8\" rx=\"1\" fill=\"#ffe9b8\" stroke=\"#c9a24a\" stroke-width=\".5\"/>\n<circle cx=\"-2.4\" cy=\"-18\" r=\"2.2\" fill=\"#222\"/><circle cx=\"-2.4\" cy=\"-18\" r=\".7\" fill=\"#e8402f\"/><circle cx=\"2.4\" cy=\"-18\" r=\"2.2\" fill=\"#222\"/><circle cx=\"2.4\" cy=\"-18\" r=\".7\" fill=\"#4a9ae8\"/>\n<rect x=\"-6\" y=\"-12.6\" width=\"12\" height=\"2.2\" rx=\".6\" fill=\"#d8d8d8\" stroke=\"#8a8a8a\" stroke-width=\".4\"/>\n<rect x=\"-5.6\" y=\"-9.6\" width=\"11.2\" height=\"8\" rx=\"1\" fill=\"#5a2a14\"/><path d=\"M-4,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/><path d=\"M-2,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/><path d=\"M0,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/><path d=\"M2,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/><path d=\"M4,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/>\n<rect x=\"-7.8\" y=\"-1.4\" width=\"15.6\" height=\"1.4\" fill=\"#4a2410\"/></g></svg>"],"deco_luckycat":[64,64,32,32,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"256\" height=\"256\"><defs></defs><rect x=\"10\" y=\"9\" width=\"44\" height=\"40\" fill=\"#cfeef0\" opacity=\".75\"/><rect x=\"10\" y=\"41\" width=\"44\" height=\"8\" fill=\"#f6f1e6\" stroke=\"#d3c9b4\" stroke-width=\".6\"/><path d=\"M16,13 l6,0 l-8,24 l-6,0 Z\" fill=\"#ffffff\" opacity=\".4\"/><rect x=\"9.4\" y=\"9\" width=\"3.2\" height=\"40\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".6\"/><rect x=\"51.4\" y=\"9\" width=\"3.2\" height=\"40\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".6\"/><rect x=\"11\" y=\"25.6\" width=\"42\" height=\"2.8\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".5\"/><rect x=\"10\" y=\"8.6\" width=\"44\" height=\"2.8\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".5\"/><g transform=\"translate(32 42) scale(1.25)\"><ellipse cx=\"0\" cy=\"0\" rx=\"5\" ry=\"1.3\" fill=\"#1d3a24\" opacity=\".25\"/>\n<ellipse cx=\"0\" cy=\"-5.6\" rx=\"4.6\" ry=\"5.4\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".5\"/>\n<ellipse cx=\"-2.2\" cy=\"-4.6\" rx=\"1.7\" ry=\"2.3\" fill=\"#f2c230\" stroke=\"#a87a10\" stroke-width=\".45\"/><path d=\"M-3.2,-4.6 h2\" stroke=\"#a87a10\" stroke-width=\".4\"/>\n<path d=\"M3.4,-8.6 q2.4,-2.6 1.4,-7\" fill=\"none\" stroke=\"#fffaf0\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><path d=\"M3.4,-8.6 q2.4,-2.6 1.4,-7\" fill=\"none\" stroke=\"#7a6a5a\" stroke-width=\".4\" stroke-dasharray=\"0 0\" opacity=\".0\"/>\n<ellipse cx=\"4.8\" cy=\"-16\" rx=\"1.6\" ry=\"1.9\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".45\"/>\n<circle cx=\"0\" cy=\"-12.6\" r=\"4.2\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".5\"/>\n<path d=\"M-3.6,-14.4 L-3,-18.4 L-1,-16 Z\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".4\" stroke-linejoin=\"round\"/><path d=\"M-3.1,-15 L-2.8,-17.2 L-1.7,-15.9 Z\" fill=\"#f4a0b0\"/>\n<path d=\"M3.6,-14.4 L3,-18.4 L1,-16 Z\" fill=\"#fffaf0\" stroke=\"#7a6a5a\" stroke-width=\".4\" stroke-linejoin=\"round\"/><path d=\"M3.1,-15 L2.8,-17.2 L1.7,-15.9 Z\" fill=\"#f4a0b0\"/>\n<path d=\"M-2.2,-13 q.8,.8 1.6,0 M.6,-13 q.8,.8 1.6,0\" fill=\"none\" stroke=\"#3a3a3a\" stroke-width=\".45\" stroke-linecap=\"round\"/>\n<path d=\"M-.5,-11.6 l.5,.5 l.5,-.5\" fill=\"none\" stroke=\"#c04a5a\" stroke-width=\".35\"/>\n<path d=\"M-3.6,-8.9 q3.6,1.8 7.2,0\" fill=\"none\" stroke=\"#d8202f\" stroke-width=\"1.1\"/><circle cx=\"0\" cy=\"-8.1\" r=\"1\" fill=\"#f2c230\" stroke=\"#a87a10\" stroke-width=\".35\"/>\n<path d=\"M-4.4,-12 h-1.8 M-4.4,-11.2 h-1.6 M4.4,-12 h1.8 M4.4,-11.2 h1.6\" stroke=\"#9a8a7a\" stroke-width=\".25\"/></g></svg>"],"deco_disco":[64,64,32,32,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"256\" height=\"256\"><defs></defs><rect x=\"10\" y=\"9\" width=\"44\" height=\"40\" fill=\"#cfeef0\" opacity=\".75\"/><rect x=\"10\" y=\"41\" width=\"44\" height=\"8\" fill=\"#f6f1e6\" stroke=\"#d3c9b4\" stroke-width=\".6\"/><path d=\"M16,13 l6,0 l-8,24 l-6,0 Z\" fill=\"#ffffff\" opacity=\".4\"/><rect x=\"9.4\" y=\"9\" width=\"3.2\" height=\"40\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".6\"/><rect x=\"51.4\" y=\"9\" width=\"3.2\" height=\"40\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".6\"/><rect x=\"11\" y=\"25.6\" width=\"42\" height=\"2.8\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".5\"/><rect x=\"10\" y=\"8.6\" width=\"44\" height=\"2.8\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".5\"/><g transform=\"translate(32 11) scale(1.25)\"><path d=\"M0,0 V5\" stroke=\"#7a7a7a\" stroke-width=\".6\"/><rect x=\"-1.6\" y=\"4.4\" width=\"3.2\" height=\"1.6\" rx=\".4\" fill=\"#9aa2aa\"/>\n<clipPath id=\"dball2\"><circle cx=\"0\" cy=\"14\" r=\"8.2\"/></clipPath><circle cx=\"0\" cy=\"14\" r=\"8.2\" fill=\"#aeb8c2\"/>\n<g clip-path=\"url(#dball2)\" stroke=\"#6e7882\" stroke-width=\".35\"><path d=\"M-9,5.2 H9\"/><path d=\"M-9,7.4 H9\"/><path d=\"M-9,9.6 H9\"/><path d=\"M-9,11.8 H9\"/><path d=\"M-9,14.0 H9\"/><path d=\"M-9,16.2 H9\"/><path d=\"M-9,18.4 H9\"/><path d=\"M-9,20.6 H9\"/><path d=\"M-9,22.8 H9\"/><path d=\"M-8.8,5 V23\"/><path d=\"M-6.6,5 V23\"/><path d=\"M-4.4,5 V23\"/><path d=\"M-2.2,5 V23\"/><path d=\"M0.0,5 V23\"/><path d=\"M2.2,5 V23\"/><path d=\"M4.4,5 V23\"/><path d=\"M6.6,5 V23\"/><path d=\"M8.8,5 V23\"/></g>\n<g clip-path=\"url(#dball2)\"><rect x=\"-4.4\" y=\"8.4\" width=\"2.2\" height=\"2.2\" fill=\"#ffffff\"/><rect x=\"0\" y=\"10.6\" width=\"2.2\" height=\"2.2\" fill=\"#d9f0ff\"/><rect x=\"-2.2\" y=\"12.8\" width=\"2.2\" height=\"2.2\" fill=\"#ffffff\" opacity=\".8\"/><rect x=\"2.2\" y=\"15\" width=\"2.2\" height=\"2.2\" fill=\"#ffd2ef\"/><rect x=\"-6.6\" y=\"15\" width=\"2.2\" height=\"2.2\" fill=\"#d9f0ff\"/><rect x=\"4.4\" y=\"8.4\" width=\"2.2\" height=\"2.2\" fill=\"#ffffff\" opacity=\".7\"/><rect x=\"-2.2\" y=\"17.2\" width=\"2.2\" height=\"2.2\" fill=\"#c9d4de\"/></g>\n<circle cx=\"0\" cy=\"14\" r=\"8.2\" fill=\"none\" stroke=\"#5a646e\" stroke-width=\".5\"/><circle cx=\"-3\" cy=\"10\" r=\"1.4\" fill=\"#ffffff\" opacity=\".9\"/></g></svg>"],"deco_stained":[64,64,32,32,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"256\" height=\"256\"><defs></defs><rect x=\"10\" y=\"9\" width=\"44\" height=\"40\" fill=\"#cfeef0\" opacity=\".75\"/><rect x=\"10\" y=\"41\" width=\"44\" height=\"8\" fill=\"#f6f1e6\" stroke=\"#d3c9b4\" stroke-width=\".6\"/><path d=\"M16,13 l6,0 l-8,24 l-6,0 Z\" fill=\"#ffffff\" opacity=\".4\"/><rect x=\"9.4\" y=\"9\" width=\"3.2\" height=\"40\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".6\"/><rect x=\"51.4\" y=\"9\" width=\"3.2\" height=\"40\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".6\"/><rect x=\"11\" y=\"25.6\" width=\"42\" height=\"2.8\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".5\"/><rect x=\"10\" y=\"8.6\" width=\"44\" height=\"2.8\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".5\"/><g transform=\"translate(32 44) scale(1.05)\"><path d=\"M-12.5,0 V-19 A12.5,12.5 0 0 1 12.5,-19 V0 Z\" fill=\"#3a2a1e\"/>\n<path d=\"M-11,-1.2 V-19 A11,11 0 0 1 11,-19 V-1.2 Z\" fill=\"#7cc4e8\"/>\n<path d=\"M-11,-1.2 V-8 H11 V-1.2 Z\" fill=\"#5aa04a\"/>\n<circle cx=\"0\" cy=\"-17\" r=\"4.2\" fill=\"#d8303a\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#f2c230\" transform=\"rotate(0 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#e86a8a\" transform=\"rotate(60 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#f2c230\" transform=\"rotate(120 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#e86a8a\" transform=\"rotate(180 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#f2c230\" transform=\"rotate(240 0 -17)\"/><ellipse cx=\"0\" cy=\"-23.6\" rx=\"2.4\" ry=\"3.2\" fill=\"#e86a8a\" transform=\"rotate(300 0 -17)\"/>\n<circle cx=\"0\" cy=\"-17\" r=\"2.4\" fill=\"#f6e07a\"/>\n<path d=\"M0,-12.8 V-1.2 M-5,-6 q5,-4 5,-1 M5,-6 q-5,-4 -5,-1\" fill=\"none\" stroke=\"#2f6a2a\" stroke-width=\"1.2\"/>\n<path d=\"M-11,-8 H11 M0,-30 V-21.2 M-11,-19 H-4.2 M4.2,-19 H11 M-7.8,-26.8 L-3,-20.4 M7.8,-26.8 L3,-20.4\" stroke=\"#2a1e14\" stroke-width=\".7\" fill=\"none\"/>\n<path d=\"M-12.5,0 V-19 A12.5,12.5 0 0 1 12.5,-19 V0 Z\" fill=\"none\" stroke=\"#1e140c\" stroke-width=\".8\"/>\n<rect x=\"-13.5\" y=\"-.8\" width=\"27\" height=\"1.8\" rx=\".5\" fill=\"#c9b08a\" stroke=\"#7a6040\" stroke-width=\".4\"/></g></svg>"],"deco_jukebox":[64,64,32,32,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"256\" height=\"256\"><defs></defs><rect x=\"10\" y=\"9\" width=\"44\" height=\"40\" fill=\"#cfeef0\" opacity=\".75\"/><rect x=\"10\" y=\"41\" width=\"44\" height=\"8\" fill=\"#f6f1e6\" stroke=\"#d3c9b4\" stroke-width=\".6\"/><path d=\"M16,13 l6,0 l-8,24 l-6,0 Z\" fill=\"#ffffff\" opacity=\".4\"/><rect x=\"9.4\" y=\"9\" width=\"3.2\" height=\"40\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".6\"/><rect x=\"51.4\" y=\"9\" width=\"3.2\" height=\"40\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".6\"/><rect x=\"11\" y=\"25.6\" width=\"42\" height=\"2.8\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".5\"/><rect x=\"10\" y=\"8.6\" width=\"44\" height=\"2.8\" fill=\"#3f9a6c\" stroke=\"#246346\" stroke-width=\".5\"/><g transform=\"translate(32 47) scale(.95)\"><ellipse cx=\"0\" cy=\"0\" rx=\"8\" ry=\"2\" fill=\"#1d3a24\" opacity=\".25\"/>\n<path d=\"M-7.6,0 V-24 A7.6,7.6 0 0 1 7.6,-24 V0 Z\" fill=\"#8a4a2a\" stroke=\"#4a2410\" stroke-width=\".6\"/>\n<path d=\"M-6.6,-23.6 A6.6,6.6 0 0 1 6.6,-23.6\" fill=\"none\" stroke=\"#e8402f\" stroke-width=\"1.3\"/>\n<path d=\"M-5.4,-23.6 A5.4,5.4 0 0 1 5.4,-23.6\" fill=\"none\" stroke=\"#f2a12a\" stroke-width=\"1.1\"/>\n<path d=\"M-4.3,-23.6 A4.3,4.3 0 0 1 4.3,-23.6\" fill=\"none\" stroke=\"#f6e04a\" stroke-width=\"1\"/>\n<path d=\"M-3.3,-23.6 A3.3,3.3 0 0 1 3.3,-23.6\" fill=\"none\" stroke=\"#5ac46a\" stroke-width=\".9\"/>\n<path d=\"M-2.4,-23.6 A2.4,2.4 0 0 1 2.4,-23.6\" fill=\"none\" stroke=\"#4a9ae8\" stroke-width=\".8\"/>\n<rect x=\"-5.6\" y=\"-22\" width=\"11.2\" height=\"8\" rx=\"1\" fill=\"#ffe9b8\" stroke=\"#c9a24a\" stroke-width=\".5\"/>\n<circle cx=\"-2.4\" cy=\"-18\" r=\"2.2\" fill=\"#222\"/><circle cx=\"-2.4\" cy=\"-18\" r=\".7\" fill=\"#e8402f\"/><circle cx=\"2.4\" cy=\"-18\" r=\"2.2\" fill=\"#222\"/><circle cx=\"2.4\" cy=\"-18\" r=\".7\" fill=\"#4a9ae8\"/>\n<rect x=\"-6\" y=\"-12.6\" width=\"12\" height=\"2.2\" rx=\".6\" fill=\"#d8d8d8\" stroke=\"#8a8a8a\" stroke-width=\".4\"/>\n<rect x=\"-5.6\" y=\"-9.6\" width=\"11.2\" height=\"8\" rx=\"1\" fill=\"#5a2a14\"/><path d=\"M-4,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/><path d=\"M-2,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/><path d=\"M0,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/><path d=\"M2,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/><path d=\"M4,-9 V-2.4\" stroke=\"#c9a24a\" stroke-width=\".5\"/>\n<rect x=\"-7.8\" y=\"-1.4\" width=\"15.6\" height=\"1.4\" fill=\"#4a2410\"/></g></svg>"],"hat_flowerpot":[28,24,14,18,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 28 24\" width=\"112\" height=\"96\"><defs></defs><g transform=\"translate(14 18)\"><path d=\"M-4,0 L4,0 L5.2,-6.6 L-5.2,-6.6 Z\" fill=\"#d0683a\" stroke=\"#8a3a18\" stroke-width=\".5\"/><rect x=\"-6\" y=\"-8.4\" width=\"12\" height=\"2.2\" rx=\".5\" fill=\"#e07a48\" stroke=\"#8a3a18\" stroke-width=\".5\"/><ellipse cx=\"0\" cy=\"-8.3\" rx=\"5.2\" ry=\".9\" fill=\"#5a3a22\"/><path d=\"M0,-8.4 V-13.4\" stroke=\"#3f8a3a\" stroke-width=\".8\"/><path d=\"M0,-11 q-3.6,-.4 -4,-3 q3,0 4,2.4 Z\" fill=\"#5ab04a\" stroke=\"#2f6a2a\" stroke-width=\".35\"/><path d=\"M0,-12 q3.6,-.6 4,-3.2 q-3.2,0 -4,2.6 Z\" fill=\"#5ab04a\" stroke=\"#2f6a2a\" stroke-width=\".35\"/><circle cx=\"0\" cy=\"-14.6\" r=\"1.6\" fill=\"#f06a9a\"/><circle cx=\"0\" cy=\"-14.6\" r=\".6\" fill=\"#ffe04a\"/><path d=\"M-3.4,-3.4 h6.8\" stroke=\"#a24a24\" stroke-width=\".4\" opacity=\".6\"/></g></svg>"],"hat_pirate":[28,24,14,18,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 28 24\" width=\"112\" height=\"96\"><defs></defs><g transform=\"translate(14 18)\"><path d=\"M-9,0 Q-10,-5 -5.6,-6.4 Q0,-12 5.6,-6.4 Q10,-5 9,0 Q0,-3.2 -9,0 Z\" fill=\"#26262e\" stroke=\"#0e0e12\" stroke-width=\".5\"/><path d=\"M-8.6,-.6 Q0,-3.6 8.6,-.6\" fill=\"none\" stroke=\"#d8b02a\" stroke-width=\".8\"/><circle cx=\"0\" cy=\"-5.6\" r=\"1.7\" fill=\"#f4f0e4\"/><circle cx=\"-.6\" cy=\"-5.8\" r=\".35\" fill=\"#26262e\"/><circle cx=\".6\" cy=\"-5.8\" r=\".35\" fill=\"#26262e\"/><path d=\"M-2.4,-2.8 L2.4,-4.6 M-2.4,-4.6 L2.4,-2.8\" stroke=\"#f4f0e4\" stroke-width=\".7\" stroke-linecap=\"round\"/></g></svg>"],"hat_viking":[28,24,14,18,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 28 24\" width=\"112\" height=\"96\"><defs></defs><g transform=\"translate(14 18)\"><path d=\"M-5.4,-3.2 Q-10.6,-4.4 -10.2,-11.6 Q-8.2,-6.8 -4.6,-6.2 Z\" fill=\"#f4ecd8\" stroke=\"#8a7a5a\" stroke-width=\".45\"/><path d=\"M5.4,-3.2 Q10.6,-4.4 10.2,-11.6 Q8.2,-6.8 4.6,-6.2 Z\" fill=\"#f4ecd8\" stroke=\"#8a7a5a\" stroke-width=\".45\"/><path d=\"M-6.2,0 A6.2,7.6 0 0 1 6.2,0 Z\" fill=\"#a8b2bc\" stroke=\"#5a6470\" stroke-width=\".5\"/><path d=\"M0,-7.6 V0\" stroke=\"#7a848e\" stroke-width=\".6\"/><rect x=\"-6.6\" y=\"-1.8\" width=\"13.2\" height=\"2.2\" rx=\".4\" fill=\"#c9a24a\" stroke=\"#7a5a12\" stroke-width=\".4\"/><circle cx=\"-4\" cy=\"-.7\" r=\".45\" fill=\"#7a5a12\"/><circle cx=\"0\" cy=\"-.7\" r=\".45\" fill=\"#7a5a12\"/><circle cx=\"4\" cy=\"-.7\" r=\".45\" fill=\"#7a5a12\"/><path d=\"M-2.6,-5.6 q1.4,-1.4 2.4,-1.6\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\".6\" opacity=\".7\"/></g></svg>"],"h_dshop":[208,236,104,128,"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 208 236\" width=\"832\" height=\"944\"><defs></defs><ellipse cx=\"91.2\" cy=\"182.4\" rx=\"70\" ry=\"30\" fill=\"#1d3a24\" opacity=\".13\"/><polygon points=\"70.4,183.2 89.6,192.8 65.6,204.8 46.4,195.2\" fill=\"#d8cdb2\" stroke=\"#b8ab8c\" stroke-width=\"0.6\" stroke-linejoin=\"round\" /><polygon points=\"104.0,101.1 138.9,86.6 75.5,118.2 40.6,132.8\" fill=\"#c85e48\" stroke=\"#2a3a2e\" stroke-width=\"0.8\" stroke-linejoin=\"round\" /><polygon points=\"164.8,176.0 110.4,203.2 110.4,161.2 164.8,134.0\" fill=\"#a9d6bf\" stroke=\"#2a3a2e\" stroke-width=\"0.8\" stroke-linejoin=\"round\" /><polygon points=\"152.0,168.4 132.8,178.0 132.8,161.0 152.0,151.4\" fill=\"#e9f7ff\" stroke=\"#3f7a5a\" stroke-width=\"0.8\" stroke-linejoin=\"round\" /><polygon points=\"128.0,180.4 120.0,184.4 120.0,167.4 128.0,163.4\" fill=\"#e9f7ff\" stroke=\"#3f7a5a\" stroke-width=\"0.8\" stroke-linejoin=\"round\" /><polygon points=\"49.6,172.8 110.4,203.2 110.4,161.2 80.0,116.0 49.6,130.8\" fill=\"#bfe3d0\" stroke=\"#2a3a2e\" stroke-width=\"0.8\" stroke-linejoin=\"round\" /><polygon points=\"56.6,176.3 72.6,184.3 72.6,154.3 56.6,146.3\" fill=\"#8a5a3a\" stroke=\"#4a2a14\" stroke-width=\"0.8\" stroke-linejoin=\"round\" /><circle cx=\"69.4\" cy=\"167.7\" r=\"1.3\" fill=\"#f2c230\"/><polygon points=\"79.0,180.5 104.6,193.3 104.6,171.3 79.0,158.5\" fill=\"#e9f7ff\" stroke=\"#3f7a5a\" stroke-width=\"0.8\" stroke-linejoin=\"round\" /><g transform=\"translate(86.4 182.2)\"><path d=\"M-3,0 h6 v-5 h-6z\" fill=\"#3a6ac0\"/><circle cx=\"0\" cy=\"-6.4\" r=\"2\" fill=\"#f4d2b0\"/><path d=\"M-2.6,-7.6 L0,-14 L2.6,-7.6 Z\" fill=\"#d8202f\"/><path d=\"M-1.8,-5.6 q1.8,3 3.6,0\" fill=\"#fff\"/></g><g transform=\"translate(99.2 188.6)\"><path d=\"M0,0 V-6\" stroke=\"#c0507a\" stroke-width=\".8\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.4\" ry=\"2.2\" fill=\"#f68ab0\"/><path d=\"M2.4,-9 q2,-4 0,-7\" fill=\"none\" stroke=\"#f68ab0\" stroke-width=\"1.4\"/><path d=\"M2,-16.4 l1.8,.6\" stroke=\"#222\" stroke-width=\".9\"/></g><g transform=\"translate(99.2 188.6)\"><rect x=\"-2\" y=\"-3\" width=\"4\" height=\"3\" fill=\"#c9a24a\"/><path d=\"M0,-3 V-9\" stroke=\"#7a5a2a\" stroke-width=\".7\"/><path d=\"M-3.4,-9 h6.8 l-1.4,-4 h-4z\" fill=\"#ffe9a8\" stroke=\"#c9a24a\" stroke-width=\".5\"/></g><polygon points=\"79.0,180.5 104.6,193.3 104.6,171.3 79.0,158.5\" fill=\"none\" stroke=\"#3f7a5a\" stroke-width=\"1.1\" stroke-linejoin=\"round\" /><polygon points=\"77.8,149.9 82.5,152.2 69.7,164.6 65.0,162.3\" fill=\"#f6a5c0\" stroke=\"#c0507a\" stroke-width=\"0.5\" stroke-linejoin=\"round\" /><polygon points=\"82.5,152.2 87.1,154.6 74.3,167.0 69.7,164.6\" fill=\"#ffffff\" stroke=\"#c0507a\" stroke-width=\"0.5\" stroke-linejoin=\"round\" /><polygon points=\"87.1,154.6 91.8,156.9 79.0,169.3 74.3,167.0\" fill=\"#f6a5c0\" stroke=\"#c0507a\" stroke-width=\"0.5\" stroke-linejoin=\"round\" /><polygon points=\"91.8,156.9 96.5,159.3 83.7,171.7 79.0,169.3\" fill=\"#ffffff\" stroke=\"#c0507a\" stroke-width=\"0.5\" stroke-linejoin=\"round\" /><polygon points=\"96.5,159.3 101.2,161.6 88.4,174.0 83.7,171.7\" fill=\"#f6a5c0\" stroke=\"#c0507a\" stroke-width=\"0.5\" stroke-linejoin=\"round\" /><polygon points=\"101.2,161.6 105.9,164.0 93.1,176.4 88.4,174.0\" fill=\"#ffffff\" stroke=\"#c0507a\" stroke-width=\"0.5\" stroke-linejoin=\"round\" /><path d=\"M65.0,162.3 Q67.3,169.5 69.7,164.6 Z\" fill=\"#f6a5c0\" stroke=\"#c0507a\" stroke-width=\".5\"/><path d=\"M69.7,164.6 Q72.0,171.8 74.3,167.0 Z\" fill=\"#ffffff\" stroke=\"#c0507a\" stroke-width=\".5\"/><path d=\"M74.3,167.0 Q76.7,174.1 79.0,169.3 Z\" fill=\"#f6a5c0\" stroke=\"#c0507a\" stroke-width=\".5\"/><path d=\"M79.0,169.3 Q81.4,176.5 83.7,171.7 Z\" fill=\"#ffffff\" stroke=\"#c0507a\" stroke-width=\".5\"/><path d=\"M83.7,171.7 Q86.1,178.8 88.4,174.0 Z\" fill=\"#f6a5c0\" stroke=\"#c0507a\" stroke-width=\".5\"/><path d=\"M88.4,174.0 Q90.8,181.2 93.1,176.4 Z\" fill=\"#ffffff\" stroke=\"#c0507a\" stroke-width=\".5\"/><polygon points=\"138.9,86.6 75.5,118.2 110.4,167.7 173.8,136.0\" fill=\"#e07a5f\" stroke=\"#2a3a2e\" stroke-width=\"0.8\" stroke-linejoin=\"round\" /><path d=\"M149.3,101.4 L86.0,133.1\" stroke=\"#b85a42\" stroke-width=\".7\"/><path d=\"M159.8,116.2 L96.4,147.9\" stroke=\"#b85a42\" stroke-width=\".7\"/><path d=\"M40.6,132.8 L75.5,117.2 L110.4,167.7\" fill=\"none\" stroke=\"#f6f0e0\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><g transform=\"matrix(0.894 0.447 0 1 79.4 136.3)\"><rect x=\"-17\" y=\"-6\" width=\"34\" height=\"11\" rx=\"2.5\" fill=\"#fff6e4\" stroke=\"#a24a34\" stroke-width=\"1\"/><text x=\"0\" y=\"2.6\" font-family=\"Arial,Helvetica,sans-serif\" font-weight=\"900\" font-size=\"7.4\" fill=\"#c0507a\" text-anchor=\"middle\">DECOR</text></g><g transform=\"translate(41.0 178.7)\"><path d=\"M-4,0 h8 l1,-5 h-10z\" fill=\"#d0683a\" stroke=\"#8a3a18\" stroke-width=\".5\"/><circle cx=\"-2\" cy=\"-7\" r=\"2.6\" fill=\"#5ab04a\"/><circle cx=\"2\" cy=\"-7.4\" r=\"2.8\" fill=\"#4a9a3a\"/><circle cx=\"0\" cy=\"-9\" r=\"2.4\" fill=\"#6ac05a\"/><circle cx=\"-1.6\" cy=\"-8\" r=\".9\" fill=\"#f06a9a\"/><circle cx=\"1.8\" cy=\"-9.4\" r=\".9\" fill=\"#ffd84a\"/></g><g transform=\"translate(66.9 193.0)\"><path d=\"M-4,0 h8 l1,-5 h-10z\" fill=\"#d0683a\" stroke=\"#8a3a18\" stroke-width=\".5\"/><circle cx=\"-2\" cy=\"-7\" r=\"2.6\" fill=\"#5ab04a\"/><circle cx=\"2\" cy=\"-7.4\" r=\"2.8\" fill=\"#4a9a3a\"/><circle cx=\"0\" cy=\"-9\" r=\"2.4\" fill=\"#6ac05a\"/><circle cx=\"-1.6\" cy=\"-8\" r=\".9\" fill=\"#f06a9a\"/><circle cx=\"1.8\" cy=\"-9.4\" r=\".9\" fill=\"#ffd84a\"/></g></svg>"]});
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=Math.random,ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)),pick=a=>a[Math.floor(rnd()*a.length)];
@@ -1543,12 +1573,13 @@ const DECO={heart:{n:'Heart arch',b:'Sales from this house +5%'},egg:{n:'Egg bas
   gnome:{n:'Garden gnome',st:3},flamingo:{n:'Pink flamingo',st:3},chimes:{n:'Wind chimes',st:4},bath:{n:'Bird bath',st:4},palm:{n:'Potted palm',st:3},
   neon:{n:'Neon OPEN sign',st:6},catstatue:{n:'Cat statue',st:5},scarecrow:{n:'Scarecrow',st:4},tiki:{n:'Tiki torch',st:3},
   fan:{n:'Box fan',st:8,b:'Breakdowns 5% less often here'},radio:{n:'Radio',st:8,b:'Crew here 3% faster'},
+  luckycat:{n:'Lucky cat',st:18,rare:1,blurb:'Waves good fortune in through the door.'},disco:{n:'Disco ball',st:22,rare:1,blurb:'Throws little lights round the house.'},stained:{n:'Stained-glass window',st:20,rare:1,blurb:'A rose window that glows when the sun’s low.'},jukebox:{n:'Jukebox',st:24,rare:1,blurb:'Plays the oldies for the crew.'},
   seeds:{n:'Seed-packet bunting',wk:1},topiary:{n:'Spiral topiaries',wk:1},bonsai:{n:'Bonsai trio',wk:1},cans:{n:'Copper watering cans',wk:1},chandelier:{n:'Crystal chandelier',wk:1}};
 const decIn=(h,k)=>!!(S&&S.place&&S.place[h]&&(S.place[h].includes(k)||S.place[h].includes('g:'+k)));
 const decOwned=k=>k.startsWith('g:')?((S.goldD||{})[k.slice(2)]||0):(S.deco&&S.deco[k])||0,decUsed=k=>Object.values(S.place||{}).reduce((a,sl)=>a+sl.filter(x=>x===k).length,0);
 // Decorations mount on the greenhouse frame. Five spots per house, each a place on the structure.
 const DSPOT=[{m:'rail',n:'Back wall garland',s:'Back'},{m:'rail',n:'Side wall garland',s:'Side'},{m:'door',n:'Doorway',s:'Door'},{m:'wall',n:'Back wall piece',s:'Wall'},{m:'ledge',n:'Side ledge',s:'Ledge'}];
-const DMOUNT={seeds:'rail',topiary:'door',bonsai:'ledge',cans:'wall',chandelier:'wall',lights:'rail',bunting:'rail',papel:'rail',lantern:'rail',egg:'rail',swing:'rail',heart:'door',palm:'door',tiki:'door',scarecrow:'door',flamingo:'door',jack:'door ledge',ribbon:'door wall',neon:'door wall',fan:'wall',radio:'wall',chimes:'wall',birdhouse:'wall',bath:'wall',gnome:'ledge',catstatue:'ledge',bench:'ledge'};
+const DMOUNT={luckycat:'ledge',disco:'wall',stained:'wall',jukebox:'door',seeds:'rail',topiary:'door',bonsai:'ledge',cans:'wall',chandelier:'wall',lights:'rail',bunting:'rail',papel:'rail',lantern:'rail',egg:'rail',swing:'rail',heart:'door',palm:'door',tiki:'door',scarecrow:'door',flamingo:'door',jack:'door ledge',ribbon:'door wall',neon:'door wall',fan:'wall',radio:'wall',chimes:'wall',birdhouse:'wall',bath:'wall',gnome:'ledge',catstatue:'ledge',bench:'ledge'};
 const MOUNT_N={rail:'Garland',door:'Doorway',wall:'Wall',ledge:'Ledge'};
 // Spots open with the nursery: the doorway and back garland at level 3, then the wall piece, side garland and ledge.
 const DSPOT_LV=[3,9,3,6,12],spotOpen=i=>stage()>=DSPOT_LV[i],decorOpen=()=>stage()>=DSPOT_LV[2]||Object.keys(S.deco||{}).length>0;
@@ -1620,7 +1651,8 @@ function dailyClaim(n){
   modal(`<div class="lvup">${wkImg(w,96)}<h2>Weekly prize: ${wkName(w).toLowerCase()}</h2><p>${how}</p><p class="alnote">Plus ${got.join(' and ')} for day 7.</p></div><div class="ab2"><button class="btn go" type="button" id="dyX">Wonderful</button></div>`);$('dyX').onclick=closeModal;
 }
 // ---- seasonal cat hats: each festival's gold decoration also brings its hat ----
-const HATS={valentine:'Heart headband',lunar:'Silk cap',easter:'Bunny ears',mother:'Flower crown',arbor:'Acorn cap',july:'Star-spangled top hat',fair:'Cowboy hat',halloween:'Witch hat',dia:'Marigold crown',christmas:'Santa hat',tour:'Straw boater',crown:'Tiny crown',beanie:'Propeller beanie',wizard:'Wizard hat',party:'Party hat'};
+const RARE_H={flowerpot:12,pirate:14,viking:16}; // rare cat hats from the decor shop, by price in stars
+const HATS={flowerpot:'Flowerpot hat',pirate:'Pirate hat',viking:'Viking helmet',valentine:'Heart headband',lunar:'Silk cap',easter:'Bunny ears',mother:'Flower crown',arbor:'Acorn cap',july:'Star-spangled top hat',fair:'Cowboy hat',halloween:'Witch hat',dia:'Marigold crown',christmas:'Santa hat',tour:'Straw boater',crown:'Tiny crown',beanie:'Propeller beanie',wizard:'Wizard hat',party:'Party hat'};
 const CHEAD={walk0:[43,35],walk1:[43,35],walkb0:[41,32],walkb1:[41,32],sit:[33.5,30],eat:[45,46],sleep:[39,45]},CSCALE={max:[1.14,1.14],minaou:[.84,.84],otis:[1.03,1.13]};
 const hatOwned=f=>!!(S.hats&&S.hats[f]);
 function catHat(id){
@@ -1693,6 +1725,7 @@ function drawGarland(H,w,k,now){
 function doorStand(H,L,id,flip){id=gid(id);const z0=H.L*FH+6;for(const [u,f] of [[3.8,0],[5.2,flip]])L.push({d:H.ox+u+H.oy+.32,f:()=>sprFlip(id,H.ox+u,H.oy+.32,z0,f)});}
 function drawDoor(H,L,k,now){
   const z0=H.L*FH+6;
+  if(k==='jukebox'){const id=gid('dp_jukebox');L.push({d:H.ox+5.3+H.oy+.34,f:()=>{spr(id,H.ox+5.3,H.oy+.34,z0);const p=P(H.ox+5.3,H.oy+.34,z0+30);cx.globalAlpha=.18+.1*Math.sin(now/200);cx.fillStyle='#ffb84a';cx.beginPath();cx.arc(p[0],p[1],12*sc,0,7);cx.fill();cx.globalAlpha=1;}});return;}
   if(k==='heart'){
     const pts=[];for(let i=0;i<=10;i++)pts.push([3.88,6+46*i/10]);for(let i=1;i<20;i++){const a=Math.PI*(1-i/20);pts.push([4.5+.62*Math.cos(a),52+20*Math.sin(a)]);}for(let i=10;i>=0;i--)pts.push([5.12,6+46*i/10]);
     const sp=pts.map(([t,z])=>wallPt(H,'b',t,z,.14));
@@ -1715,6 +1748,8 @@ function drawDoor(H,L,k,now){
 }
 const WT=6.5;// the back wall piece sits in the bay right of the door
 function drawWallPiece(H,k,now){
+  if(k==='stained'){inWall(H,'b',WT,34,()=>{flatSpr('dp_stained');cx.fillStyle=`rgba(255,230,160,${.06+.05*Math.sin(now/700)})`;cx.beginPath();cx.ellipse(0,-15,13,15,0,0,7);cx.fill();});return;}
+  if(k==='disco'){const a=wallPt(H,'b',WT,DZ.rail,.04),b=wallPt(H,'b',WT,DZ.rail,.45);seg(a,b,'#5a5a5a',Math.max(1,1.6*sc));sprAt('dp_disco',b);for(let i=0;i<6;i++){const an=now/700+i*1.047,r=(14+4*Math.sin(now/400+i))*sc,on=.5+.5*Math.sin(now/180+i*2);cx.globalAlpha=.55*on;cx.fillStyle=['#ffffff','#bfe4ff','#ffd2ef'][i%3];cx.beginPath();cx.arc(b[0]+Math.cos(an)*r*1.6,b[1]+14*sc+Math.sin(an)*r*.7,1.6*sc,0,7);cx.fill();}cx.globalAlpha=1;return;}
   if(k==='fan'){inWall(H,'b',WT,60,()=>{flatSpr('dp_fanbox');cx.save();cx.rotate(now/90);cx.fillStyle=GOLDK?'#d8a82a':'#8a96a3';for(let i=0;i<3;i++){cx.rotate(2.094);cx.beginPath();cx.ellipse(5,0,5.2,2.4,0,0,7);cx.fill();}cx.restore();flatSpr('dp_fangrille');});return;}
   if(k==='neon'){inWall(H,'b',WT,64,()=>flatSpr('dp_neon'));return;}
   if(k==='ribbon'){inWall(H,'b',WT,DZ.rail,()=>flatSpr('dp_banner'));return;}
@@ -1731,7 +1766,7 @@ function drawLedge(H,L,k,now){
   if(k==='bench'){const bn=gid('dp_bench');L.push({d:H.ox+.3+H.oy+3.5,f:()=>spr(bn,H.ox,H.oy+3.5,z0)});return;}
   box(H.ox+.02,H.oy+1,H.L*FH+19.5,.2,5,2.5,['#d8a868','#b8834a','#9a6a38']);
   for(const v of [1.3,5.7]){const a=wallPt(H,'s',v,19.5,.04),b=wallPt(H,'s',v,13,.04),c=wallPt(H,'s',v,19.5,.2);cx.strokeStyle='#7a5a30';cx.lineWidth=Math.max(1,1.4*sc);cx.beginPath();cx.moveTo(...b);cx.lineTo(...c);cx.stroke();}
-  const id={gnome:'dp_gnome',catstatue:'dp_catfig',jack:'dp_pump',bonsai:'dp_bonsai'}[k],vs=k==='jack'?[1.4,2.4,3.4,4.4,5.4]:k==='gnome'||k==='bonsai'?[1.6,3.1,4.6]:[2.1,4.6];
+  const id={gnome:'dp_gnome',catstatue:'dp_catfig',jack:'dp_pump',bonsai:'dp_bonsai',luckycat:'dp_luckycat'}[k],vs=k==='jack'?[1.4,2.4,3.4,4.4,5.4]:k==='gnome'||k==='bonsai'?[1.6,3.1,4.6]:k==='luckycat'?[3.4]:[2.1,4.6];
   vs.forEach((v,i)=>{const p=wallPt(H,'s',v,DZ.ledge,.12);if(k==='catstatue'&&i)sprFlipAt(id,p);else sprAt(id,p);
     if(k==='jack'){const g=.5+.5*Math.sin(now/140+i*2.3);cx.fillStyle=`rgba(255,200,80,${.12+.1*g})`;cx.beginPath();cx.arc(p[0],p[1]-4*sc,6*sc,0,7);cx.fill();}});
 }
@@ -1832,6 +1867,93 @@ function decoSlot(h,i){
   const set=k=>{S.place=S.place||{};S.place[h]=S.place[h]||[null,null,null,null,null];S.place[h][i]=k;save();closeModal();renderSheet();};
   $('mbox').querySelectorAll('[data-dk]').forEach(b=>b.onclick=()=>set(b.dataset.dk));$('dsX').onclick=closeModal;const r=$('dsR');if(r)r.onclick=()=>set(null);
 }
+// ---------------- the decor inventory ----------------
+// Everything you own in one place, as bubbles you can filter, like a pocket in a life sim. Tap a bubble for what it is.
+let invF='all';
+const INV_F=[['all','All'],['holiday','By holiday'],['everyday','Everyday'],['rare','Rare finds'],['gold','Gold'],['hats','Cat hats']];
+const hatRare=f=>!!RARE_H[f],decRare=k=>!!(DECO[k]&&DECO[k].rare);
+function invItems(){
+  const out=[];
+  for(const k of Object.keys(DECO))if(decOwned(k))out.push({id:'d:'+k,k,kind:DECO[k].st?'everyday':DECO[k].wk||DECO[k].rare?'rare':'holiday',n:decOwned(k),free:decOwned(k)-decUsed(k)});
+  for(const k of Object.keys(S.goldD||{}))out.push({id:'d:g:'+k,k:'g:'+k,kind:'gold',n:decOwned('g:'+k),free:decOwned('g:'+k)-decUsed('g:'+k)});
+  for(const f of Object.keys(HATS))if(hatOwned(f))out.push({id:'h:'+f,k:f,kind:'hats',hat:1,n:1});
+  return out;
+}
+const invImg=(it,px)=>it.hat?`<img src="${hatURL(it.k)}" alt="" style="width:${px}px">`:`<img src="${spriteURL('deco_'+dBase(it.k),'8 4 48 48')}" alt="" style="width:${px}px">`;
+const invName=it=>it.hat?HATS[it.k]:dName(it.k);
+const invBub=it=>`<button type="button" class="ibub${it.kind==='gold'?' gold':''}${decRare(dBase(it.k))||hatRare(it.k)?' rare':''}" data-inv="${it.id}" aria-label="${esc(invName(it))}"><span class="ic">${invImg(it,it.hat?46:58)}</span>${it.n>1?`<span class="ict">×${it.n}</span>`:''}${!it.hat&&it.free>0?`<span class="ifree" title="${it.free} to place"></span>`:''}<i>${esc(invName(it))}</i></button>`;
+const invLocked=(f,what)=>`<button type="button" class="ibub lk" data-invq="${f}:${what}" aria-label="Not earned yet"><span class="ic">${giftSVG(40)}</span><i>${what==='hat'?'Hat':what==='gold'?'Gold piece':'Decoration'}</i></button>`;
+function invHTML(){
+  const all=invItems(),cnt=k=>k==='all'?all.length:k==='holiday'?all.filter(i=>i.kind==='holiday'||i.kind==='gold'||(i.hat&&FESTS[i.k])).length:k==='hats'?all.filter(i=>i.hat).length:all.filter(i=>i.kind===k&&!i.hat).length+(k==='rare'?all.filter(i=>i.hat&&!FESTS[i.k]).length:0);
+  const chips=`<div class="ichips">${INV_F.map(([k,l])=>`<button type="button" class="ichip${invF===k?' on':''}" data-invf="${k}">${l}<small>${cnt(k)}</small></button>`).join('')}</div>`;
+  let body='';
+  if(invF==='holiday'){
+    body=Object.keys(FESTS).map(f=>{const F=FESTS[f],d=F.deco,its=[];
+      its.push(decOwned(d)?invBub(all.find(i=>i.id==='d:'+d)):invLocked(f,'deco'));
+      its.push(decOwned('g:'+d)?invBub(all.find(i=>i.id==='d:g:'+d)):invLocked(f,'gold'));if(HATS[f])its.push(hatOwned(f)?invBub(all.find(i=>i.id==='h:'+f)):invLocked(f,'hat'));
+      return`<div class="ihol"><b>${F.n}</b><div class="igrid">${its.join('')}</div></div>`;}).join('');
+  }else{
+    const its=invF==='all'?all:invF==='hats'?all.filter(i=>i.hat):invF==='rare'?all.filter(i=>(i.kind==='rare'&&!i.hat)||(i.hat&&!FESTS[i.k])):all.filter(i=>i.kind===invF&&!i.hat);
+    body=its.length?`<div class="igrid">${its.map(invBub).join('')}</div>`:`<p class="iempty">${invF==='everyday'?'Nothing yet. The decor shop by the homestead sells everyday pieces for stars.':invF==='rare'?'Nothing yet. Weekly prizes and the decor shop’s rare finds land here.':invF==='gold'?'Every second win of a festival brings its decoration in gold.':invF==='hats'?'No hats yet. Gold festival wins, weekly prizes and the decor shop bring them.':'Nothing yet. Win festivals, open the daily prize, or visit the decor shop.'}</p>`;
+  }
+  return`<h3 class="ih3">Your collection</h3>${chips}${body}`;
+}
+function invInfo(id){
+  if(id.startsWith('h:')){const f=id.slice(2),src=FESTS[f]?`From the gold ${DECO[FESTS[f].deco].n.toLowerCase()} at ${FESTS[f].n}`:RARE_H[f]?'A rare find from the decor shop':'A weekly prize';
+    modal(`<div class="iinfo"><div class="ibig">${`<img src="${hatURL(f)}" alt="" style="width:96px">`}</div><h2>${HATS[f]}</h2><p class="isrc">${src}</p><p>A hat for the cats. On Seasonal, a festival hat goes on while its festival runs; or give a cat any hat to wear every day.</p></div>
+      <div class="ab2">${S.cats.length?'<button class="btn sun" type="button" id="iiW">Dress the cats</button>':''}<button class="btn go" type="button" id="iiX">Done</button></div>`);
+    $('iiX').onclick=closeModal;const w=$('iiW');if(w)w.onclick=()=>{closeModal();wardrobeModal();};return;}
+  const k=id.slice(2),b=dBase(k),D=DECO[b],f=festOfDeco(b),src=isGold(k)?`Gold, for winning ${FESTS[f].n} twice`:f?`From ${FESTS[f].n}`:D.wk?'A weekly prize, one of a kind':D.rare?'A rare find from the decor shop':'From the decor shop',free=decOwned(k)-decUsed(k);
+  modal(`<div class="iinfo"><div class="ibig${isGold(k)?' gold':''}"><img src="${spriteURL('deco_'+b,'8 4 48 48')}" alt="" style="width:110px"></div><h2>${dName(k)}</h2><p class="isrc">${src}</p>
+    <p>${dBoost(k)?`<b>${dBoost(k)}</b>`:'Just for looks.'}${D.blurb?' '+D.blurb:''}</p>
+    <p class="imeta">Goes on: ${decWhere(b).toLowerCase()} · You have ${decOwned(k)}${decUsed(k)?`, ${decUsed(k)} up in a house`:''}</p>
+    ${free>0?`<p class="imeta">To put it up, tap a ${decWhere(b).toLowerCase()} spot on one of your houses above.</p>`:''}</div>
+    <div class="ab2"><button class="btn go" type="button" id="iiX">Done</button></div>`);
+  $('iiX').onclick=closeModal;
+}
+// ---------------- the decor shop ----------------
+// A little shop on the lane beside the homestead. It stocks a few everyday pieces at a time and restocks twice a day.
+// Now and then a rare find turns up: one-of-a-kind decorations and cat hats you can't get anywhere else.
+const DSHOP={x:-4.6,y:-8.4},SHOP_SLOTS=4,SHOP_MS=12*3600e3,RARE_P=.14;
+const shopSlot=()=>Math.floor(Date.now()/SHOP_MS),shopNext=()=>(shopSlot()+1)*SHOP_MS-Date.now();
+const shopOpen=()=>decorOpen();
+function shopRng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+const shopSeed=()=>{let h=2166136261;for(const c of (S.name||'')+(S.made||''))h=Math.imul(h^c.charCodeAt(0),16777619);return h;};
+function shopStock(){
+  const slot=shopSlot(),r=shopRng(slot*7919+shopSeed()),every=Object.keys(DECO).filter(k=>DECO[k].st&&!DECO[k].rare);
+  for(let i=every.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[every[i],every[j]]=[every[j],every[i]];}
+  const out=every.slice(0,SHOP_SLOTS).map(k=>({t:'deco',k,st:DECO[k].st}));
+  // a rare find, now and then: something you don't have yet
+  if(r()<RARE_P){const pool=[...Object.keys(DECO).filter(k=>DECO[k].rare&&!decOwned(k)).map(k=>({t:'deco',k,st:DECO[k].st,rare:1})),...Object.keys(RARE_H).filter(f=>!hatOwned(f)).map(f=>({t:'hat',k:f,st:RARE_H[f],rare:1}))];
+    if(pool.length)out.unshift(pool[Math.floor(r()*pool.length)]);}
+  return out;
+}
+const shopSold=it=>{const b=(S.shop&&S.shop.slot===shopSlot()&&S.shop.got)||[];return b.includes(it.t+':'+it.k)||(it.rare&&(it.t==='hat'?hatOwned(it.k):decOwned(it.k)));};
+const shopImg=(it,px)=>it.t==='hat'?`<img src="${hatURL(it.k)}" alt="" style="width:${px}px">`:`<img src="${spriteURL('deco_'+it.k,'8 4 48 48')}" alt="" style="width:${px}px">`;
+const shopName=it=>it.t==='hat'?HATS[it.k]:DECO[it.k].n;
+function shopBox(){if(S.phase!=='home')return null;const pts=[P(DSHOP.x+.4,DSHOP.y+.4,72),P(DSHOP.x+2.6,DSHOP.y+.4,40),P(DSHOP.x+.4,DSHOP.y+2.6,0),P(DSHOP.x+2.6,DSHOP.y+2.6,0)],xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;if(x<0||x+w>VW||y<0||y+h>VH)return null;return{x,y,w,h};}
+function shopModal(){
+  const st=shopStock(),h=Math.floor(shopNext()/3600e3),m=Math.ceil(shopNext()%3600e3/60e3),stars=S.stars||0;
+  modal(`<div class="shophd">${svgShopIcon(54)}<div><h2>Decor shop</h2><p>A few pieces at a time, restocked twice a day. Next delivery in <b>${h?h+'h ':''}${m}m</b>.</p></div></div>
+    <div class="sgrid">${st.map((it,i)=>{const sold=shopSold(it);return`<button type="button" class="sitem${it.rare?' rare':''}${sold?' sold':''}" data-si="${i}">${it.rare?'<span class="srare">Rare find</span>':''}<span class="sbub">${shopImg(it,58)}</span><b>${shopName(it)}</b><span class="sprice">${sold?'Sold':`★ ${it.st}`}</span></button>`;}).join('')}</div>
+    <p class="imeta">Seasonal decorations aren’t sold here: win them at festivals. You have <b>★ ${stars}</b>.</p>
+    <div class="ab2"><button class="btn go" type="button" id="shX">Done</button></div>`);
+  $('shX').onclick=closeModal;
+  $('mbox').querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>shopItem(st[+b.dataset.si]));
+}
+function shopItem(it){
+  const sold=shopSold(it),D=it.t==='deco'?DECO[it.k]:null,can=(S.stars||0)>=it.st&&!sold;
+  modal(`<div class="iinfo"><div class="ibig${it.rare?' rare':''}">${shopImg(it,it.t==='hat'?96:110)}</div><h2>${shopName(it)}</h2><p class="isrc">${it.rare?'Rare find: it may not be back for a long time':'Everyday piece'}</p>
+    <p>${it.t==='hat'?'A hat for the cats, just for looks.':D.b?`<b>${D.b}</b>`:'Just for looks.'}${D&&D.blurb?' '+D.blurb:''}</p>
+    ${D?`<p class="imeta">Goes on: ${decWhere(it.k).toLowerCase()}${decOwned(it.k)?` · you have ${decOwned(it.k)}`:''}</p>`:''}</div>
+    <div class="ab2"><button class="btn" type="button" id="siB">Back</button><button class="btn sun" type="button" id="siY"${can?'':' disabled'}>${sold?'Sold':`Buy · ★ ${it.st}`}</button></div>`);
+  $('siB').onclick=shopModal;
+  $('siY').onclick=()=>{if(shopSold(it)||!spendStars(it.st))return;
+    if(it.t==='hat'){S.hats=S.hats||{};S.hats[it.k]=1;}else{S.deco=S.deco||{};S.deco[it.k]=(S.deco[it.k]||0)+1;}
+    if(!S.shop||S.shop.slot!==shopSlot())S.shop={slot:shopSlot(),got:[]};S.shop.got.push(it.t+':'+it.k);save();hud();
+    toast('good',it.t==='hat'?`${HATS[it.k]} bought. Dress a cat in the wardrobe`:`${DECO[it.k].n} bought. Put it up from Upgrades > Decor`);shopModal();};
+}
+const svgShopIcon=px=>`<svg width="${px}" height="${px}" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><rect x="8" y="20" width="32" height="22" rx="2" fill="#bfe3d0" stroke="#3f7a5a"/><path d="M5 20 L10 10 H38 L43 20 Z" fill="#e8806a" stroke="#a24a34"/><path d="M5 20 h38 v4 c-3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.4 0 Z" fill="#f6a5c0" stroke="#c0507a" stroke-width=".8"/><rect x="12" y="28" width="12" height="10" rx="1" fill="#e9f7ff" stroke="#3f7a5a"/><rect x="28" y="28" width="8" height="14" rx="1" fill="#8a5a3a"/><circle cx="18" cy="35" r="2.4" fill="#d8202f"/><path d="M16 33 l2 -4 l2 4z" fill="#d8202f"/></svg>`;
 function buyDeco(k){const D=DECO[k];if(!D||!D.st||!spendStars(D.st))return;S.deco=S.deco||{};S.deco[k]=(S.deco[k]||0)+1;save();toast('good',`${D.n} bought. Place it in a house`);renderSheet();hud();}
 function decoHTML(plan){
   S.place=S.place||{};
@@ -1839,13 +1961,8 @@ function decoHTML(plan){
   const houses=decoHouses().map(h=>`<div class="dhouse"><b>${hName(h)}</b><div class="dslots">${[0,2,3,1,4].map(i=>{const k=(S.place[h]||[])[i];if(!spotOpen(i)&&!k)return`<button type="button" class="dslot lk" disabled aria-label="${DSPOT[i].n}, opens at level ${DSPOT_LV[i]}">🔒<i>Lv ${DSPOT_LV[i]}</i></button>`;return`<button type="button" class="dslot${k?' has':''}${isGold(k)?' gold':''}" data-ds="${h}:${i}" aria-label="${DSPOT[i].n}">${k?`<img src="${spriteURL('deco_'+dBase(k),'8 4 48 48')}" alt="${dName(k)}">`:'+'}<i>${DSPOT[i].s}</i></button>`;}).join('')}</div></div>`).join('');
   return`<p style="margin:0 2px 10px;color:var(--mute);font-size:14px">Each house starts with two spots on its frame, the doorway and a garland along the back wall. More open as the nursery grows. Festival decorations give a small boost to their house.${spoil()||Object.keys(S.goldD||{}).length?' Every second win of a festival brings its decoration in gold, with twice the boost.':''} Most store items are just for fun.</p>
     ${houses}
-    <h3 style="margin:16px 2px 4px;font-size:16px">Festival decorations</h3>
-    ${fest.some(decSeen)?'':'<p style="margin:0 2px;color:var(--mute);font-size:14px">Win a festival to earn its decoration. Each one is a surprise.</p>'}<div class="dgrid">${fest.filter(decSeen).map(k=>`<div class="dcard${decOwned(k)?'':' lk'}"><img src="${spriteURL('deco_'+k,'8 4 48 48')}" alt=""><b>${DECO[k].n}${decOwned(k)>1?` ×${decOwned(k)}`:''}</b><i class="dw">${decWhere(k)}</i><small>${DECO[k].b}</small><em>${decOwned(k)?`${decOwned(k)-decUsed(k)} to place`:`Earn at ${FESTS[festOfDeco(k)].n}`}</em>${spoil()||Object.keys(S.goldD||{}).length?`<span class="gp">${winsLeft(festOfDeco(k))===1?'Gold on the next win':`Gold in ${winsLeft(festOfDeco(k))} wins`}</span>`:''}</div>`).join('')}</div>
-    ${Object.keys(S.goldD||{}).length?`<h3 style="margin:16px 2px 4px;font-size:16px">Gold decorations</h3><div class="dgrid">${Object.keys(S.goldD).map(k=>'g:'+k).map(k=>`<div class="dcard gold"><img src="${spriteURL('deco_'+dBase(k),'8 4 48 48')}" alt=""><b>${dName(k)}${decOwned(k)>1?` ×${decOwned(k)}`:''}</b><i class="dw">${decWhere(dBase(k))}</i><small>${dBoost(k)}</small><em>${decOwned(k)-decUsed(k)} to place</em></div>`).join('')}</div>`:''}
-    ${wkd.length?`<h3 style="margin:16px 2px 4px;font-size:16px">Weekly prizes</h3><div class="dgrid">${wkd.map(k=>`<div class="dcard"><img src="${spriteURL('deco_'+k,'8 4 48 48')}" alt=""><b>${DECO[k].n}</b><i class="dw">${decWhere(k)}</i><small>One of a kind</small><em>${decOwned(k)-decUsed(k)} to place</em></div>`).join('')}</div>`:''}
-    ${hatsHTML()}
-    <h3 style="margin:16px 2px 4px;font-size:16px">Store</h3>
-    <div class="dgrid">${store.map(k=>`<div class="dcard"><img src="${spriteURL('deco_'+k,'8 4 48 48')}" alt=""><b>${DECO[k].n}${decOwned(k)?` ×${decOwned(k)}`:''}</b><i class="dw">${decWhere(k)}</i>${DECO[k].b?`<small>${DECO[k].b}</small>`:'<small>Just for fun</small>'}<button class="btn sun sm" type="button" data-db="${k}"${(S.stars||0)<DECO[k].st?' disabled':''}>★ ${DECO[k].st}</button></div>`).join('')}</div>`;
+    ${invHTML()}
+    <p class="imeta" style="margin-top:12px">Everyday pieces and the odd rare find are sold at the decor shop, on the lane beside the homestead.</p>`;
 }
 // more offers than benches: choosing what to turn down is part of planning
 const OFFER_MULT=1.5;
@@ -2417,7 +2534,7 @@ function drinkCup(){
   floats.push({x:me.x,y:me.y-.5,f:me.f,text:'☕ Coffee break!',color:'#8a5a22',t0:performance.now()});
   toast('good',n?`Coffee break! The whole team got to ${n} job${n>1?'s':''} at once`:'Coffee break! Nothing was waiting, but it hit the spot');
 }
-const idleNow=()=>!window.__noSkip&&!sucOn()&&!propOn()&&!S.plots.some(pl=>!pl.done&&pl.s<=S.period)&&!S.trucks.some(k=>k.state==='coming'||k.state==='line'||k.state==='dock')&&!ask&&!S.offers.some(o=>o.popup)&&!S.tasks.some(t=>t.type==='phone'||t.type==='star'||t.type==='tree')&&!S.events.some(e=>e.k==='tree');
+const idleNow=()=>!window.__noSkip&&!sucOn()&&!propOn()&&!S.plots.some(pl=>!pl.done&&pl.s<=S.period)&&!S.trucks.some(k=>k.state==='coming'||k.state==='line'||k.state==='dock')&&!ask&&!S.offers.some(o=>o.popup)&&!S.tasks.some(t=>t.type==='phone'||t.type==='star'||t.type==='tree')&&!S.events.some(e=>e.k==='tree')&&!tipCur;
 function busyFloat(){if(S.busyUntil&&S.t<S.busyUntil&&!S.busyShown){S.busyShown=1;float({x:me.x-.5,y:me.y-.5,f:me.f},S.busyWhat||'Busy','#2a78d0');}if(!(S.busyUntil&&S.t<S.busyUntil))S.busyShown=0;}
 function simStep(dt){busyFloat();
   const mh=sk('foreman')?houseAtXY(Math.floor(me.x),Math.floor(me.y),me.f):-1;
@@ -2534,7 +2651,7 @@ let homeBox=null;
 function layoutHome(){
   const top=$('hud').offsetHeight+10,bot=($('homeP').hidden?0:$('homeP').offsetHeight)+8;
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
-  for(const [x,y,z] of [[-.6,-15.6,0],[19.6,-15.6,0],[-.6,-3.4,0],[19.6,-3.4,0],[0,-15,60],[19,-15,60]]){const X=(x-y)*TW/2,Y=(x+y)*TH/2-z;x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y);}
+  for(const [x,y,z] of [[-.6,-15.6,0],[19.6,-15.6,0],[-.6,-3.4,0],[19.6,-3.4,0],[0,-15,60],[19,-15,60],...(shopOpen()?[[DSHOP.x+.3,DSHOP.y+.3,70],[DSHOP.x+.3,DSHOP.y+3,0]]:[])]){const X=(x-y)*TW/2,Y=(x+y)*TH/2-z;x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y);}
   const aw=VW-16,ah=Math.max(120,VH-top-bot),fit=Math.min(aw/(x1-x0),ah/(y1-y0));
   sc=clamp(Math.max(fit,VW<760?.78:0),.35,1.5)*homeZoom;
   const mx=Math.max(0,((x1-x0)*sc-aw)/2)+aw*.25,my=Math.max(0,((y1-y0)*sc-ah)/2)+ah*.3;if(panX==null)panX=((x0+x1)/2-15.5*TW/2)*sc;panX=clamp(panX,-mx,mx);panY=clamp(panY,-my,my);homeBox={mx,my};
@@ -2612,7 +2729,7 @@ function drawGround(){
     const n=v===22?'road':v===23?(((u%2)+2)%2?'road_line':'road'):`grass_${ss}_${'abc'[Math.floor(tileHash(u,v)*3)]}`;
     spr(n,u,v,0);
   }
-  drawDrive();if(S.phase!=='home')drawDockGround();
+  drawShopLane();drawDrive();if(S.phase!=="home")drawDockGround();
 }
 function drawSlab(H){
   const z=H.L*FH,ox=H.ox,oy=H.oy;
@@ -2735,6 +2852,8 @@ function roadEdges(){
   roadKey=key;return roadNet=out;
 }
 // Draw the drive and the farm roads together: every outline first, then every fill, so the joins don't show.
+// a short lane from the decor shop down to the drive
+function drawShopLane(){if(!shopOpen())return;const [f,e]=DIRT[season()]||DIRT.summer,a=DSHOP.x+1.2,b=DSHOP.x+1.8;poly([P(a,DSHOP.y+2.9,0),P(b,DSHOP.y+2.9,0),P(b,RD_TOP-.9,0),P(a,RD_TOP-.9,0)],f,e);}
 function drawDrive(){
   const [f,e]=DIRT[season()]||DIRT.summer,Q=(pts,c)=>poly(pts.map(([u,v])=>P(u,v,0)),c),edges=roadEdges();
   // which way roads leave each crossing, and how wide (the drive counts as a wide road at the crossings on it)
@@ -3073,7 +3192,7 @@ function draw(now){
   }
   items.sort((a,b)=>a.d-b.d).forEach(o=>o.f());
   if(viewF===0&&S.phase!=='home')drawSign();
-  drawLabels();drawCounts();drawFloats(now);bayHits=[];drawBaySigns(now);drawIcons();drawCup(now);
+  drawLabels();drawCounts();drawFloats(now);bayHits=[];drawBaySigns(now);drawFieldTags();drawIcons();drawCup(now);
 }
 function drawHouse(H,now){
   drawSlab(H);drawBackWalls(H);if(H.h===0)drawPhone(H,now);
@@ -3231,7 +3350,7 @@ function renderHome(){
   const L=homeSel&&lotOf(homeSel),st=L?lotState(L.id):{},stars=S.stars||0,star=n=>`<b class="stp">★ ${n}</b>`;
   let body='';
   if(homeSel==='mail'){const rd=mailReady(),go=HJ.some(j=>j.kind==='mail');body=`<div class="hmt"><b>Mailbox</b><span>${go?'Your grower is fetching it':rd?'Mail\u2019s here!':'Nothing yet'}</span>${rd&&!go?'<button class="btn sun sm" type="button" id="mlB">Get the mail</button>':''}</div><p class="hmh">Mail turns up when it pleases, usually with a few stars inside. Check back now and then.</p><div class="gfrow"><button class="btn sm" type="button" id="gfSend">${Date.now()>=(S.giftAt||0)?'Send a gift card':'Show my gift card'}</button><button class="btn sm" type="button" id="gfScan">Scan a gift card</button></div>`;}
-  else if(!L)body=`<p class="hmh">Tap debris to clear it, an empty plot to build, or the cat house to adopt. Then start the year when you're ready.${homeBox&&(homeBox.mx||homeBox.my)?' Drag to look around and pinch to zoom.':''}</p>`;
+  else if(!L)body=`<p class="hmh">Tap debris to clear it, an empty plot to build, the cat house to adopt, or the decor shop to browse. Then start the year when you're ready.${homeBox&&(homeBox.mx||homeBox.my)?' Drag to look around and pinch to zoom.':''}</p>`;
   else if(jobFor(L.id)&&!L.pre&&jobFor(L.id).kind!=='shake'){const j=jobFor(L.id);body=`<div class="hmt"><b>${j.kind==='clear'?'Clearing':(j.kind==='up'?'Upgrading the ':'Building ')+BUILDS[j.b].n.toLowerCase()}</b><span>${j.working?'Your grower is on it':'Queued for your grower'}</span></div>`;}
   else if(L.pre==='cathouse'){const cap=catCap(),l=S.catHouse||1;
     body=`<div class="hmt"><b>Cat house</b><span>${S.cats.length}/${cap} cats</span>${l<4?`<button class="btn sun sm" type="button" id="chGrow"${stars<CATHOUSE_COST[l+1]?' disabled':''}>Room for ${CATHOUSE[l+1]} · ★ ${CATHOUSE_COST[l+1]}</button>`:''}${Object.keys(HATS).some(hatOwned)?'<button class="btn sm" type="button" id="chHat">Hats</button>':''}</div>
@@ -3244,10 +3363,10 @@ function renderHome(){
   else if(st.b==='orchard'){const go=HJ.some(j=>j.kind==='shake'&&j.lot===L.id),rp=ripe(L.id);body=`<div class="hmt"><b>Fruit trees</b><span>${go?'Your grower is shaking them':rp?'Ripe!':`Ripe again in ${ripeLeft(L.id)}`}</span>${rp&&!go?'<button class="btn sun sm" type="button" id="shkB">Shake the trees</button>':''}</div><p class="hmh">Shake them every 6 hours for a star or two.</p>`;}
   else if(st.b){const B=BUILDS[st.b],l=st.lv||1,cu=B.ups&&l<=B.ups.length?B.ups[l-1]:0;body=`<div class="hmt"><b>${B.n}${B.ups?` <span>level ${l} of ${B.ups.length+1}</span>`:''}</b>${cu?`<button class="btn sun sm" type="button" id="lmUp"${stars<cu?' disabled':''}>Upgrade · ★ ${cu}</button>`:''}</div><p class="hmh">${st.b==='solar'?`Upkeep on every house is ${l*10}% lower.${cu?` Next level: ${l*10+10}%.`:''}`:B.does+'.'}</p>`;}
   else body=`<div class="hmt"><b>Empty plot</b><span>What should go here?</span></div><div class="blist">${Object.entries(BUILDS).map(([k,B])=>{const lk=B.lm&&stage()<(B.lv||1),nr=B.lm&&!lmRoom(L.id),dis=(B.uniq&&hasBuild(k))||stars<bcost(k)||lk||nr;return`<button type="button" class="bopt${B.lm?' lm':''}" data-build="${k}"${dis?' disabled':''}><b>${B.n}</b><small>${B.does}</small><span>${B.uniq&&hasBuild(k)?'Built':lk?`Opens at level ${B.lv}`:nr?'Needs the cleared plot to the right':`★ ${bcost(k)}`}</span></button>`;}).join('')}</div>`;
-  const hint=`<p class="hmh">Tap debris to clear it, an empty plot to build, or the cat house to adopt. Then start the year when you're ready.${homeBox&&(homeBox.mx||homeBox.my)?' Drag to look around and pinch to zoom.':''}</p>`,sel=!!(homeSel&&(homeSel==='mail'||L));
-  P0.innerHTML=`<div class="hmtop"><div class="hmhint">Tap a plot to clear or build, or the cat house to adopt.</div><button class="btn sm" type="button" id="hmSk" style="margin-left:auto">Skills${skPts()?` (${skPts()})`:''}</button><button class="btn sm" type="button" id="hmAlm">Almanac</button><button class="btn go" type="button" id="hmGo">Start year ${S.year}</button></div>`;
+  const hint=`<p class="hmh">Tap debris to clear it, an empty plot to build, the cat house to adopt, or the decor shop to browse. Then start the year when you're ready.${homeBox&&(homeBox.mx||homeBox.my)?' Drag to look around and pinch to zoom.':''}</p>`,sel=!!(homeSel&&(homeSel==='mail'||L));
+  P0.innerHTML=`<div class="hmtop"><div class="hmhint">Tap a plot to clear or build, or the cat house to adopt.</div><button class="btn sm" type="button" id="hmSk" style="margin-left:auto">Skills${skPts()?` (${skPts()})`:''}</button>${shopOpen()?'<button class="btn sm" type="button" id="hmShop">Shop</button>':''}<button class="btn sm" type="button" id="hmAlm">Almanac</button><button class="btn go" type="button" id="hmGo">Start year ${S.year}</button></div>`;
   const hold=!!sel&&tipHoldsDetail();if(hold&&!detailHeld){detailHeld=true;const b=$('tbub');b.classList.remove('nudge');void b.offsetWidth;b.classList.add('nudge');}const pop=$('hpop');pop.hidden=!sel||hold;pop.innerHTML=sel?`<button type="button" class="hpx" id="hpX" aria-label="Close">×</button>${body}`:'';if(sel){$('hpX').onclick=()=>{homeSel=null;renderHome();};placeHpop();}
-  $('hmGo').onclick=()=>S.year>1&&S.almSeen!==S.year?almanacModal(leaveHome):leaveHome();const hab=$('hmAlm');if(hab)hab.onclick=()=>almanacModal();const hsk=$('hmSk');if(hsk)hsk.onclick=()=>skillsModal();
+  $('hmGo').onclick=()=>S.year>1&&S.almSeen!==S.year?almanacModal(leaveHome):leaveHome();const hab=$('hmAlm');if(hab)hab.onclick=()=>almanacModal();const hsk=$('hmSk');if(hsk)hsk.onclick=()=>skillsModal();const hsh=$('hmShop');if(hsh)hsh.onclick=()=>shopModal();
   const q=(id,f)=>{const b=$(id);if(b)b.onclick=f;};
   q('chGrow',growCatHouse);q('chHat',wardrobeModal);q('rbT',()=>{S.robo=S.robo===1?2:1;syncRobo();save();renderHome();});q('mlB',tapMail);q('shkB',()=>shakeLot(L.id));q('gfSend',giftSend);q('gfScan',giftScan);q('ofGrow',growOffice);q('clrB',()=>clearLot(L.id));q('lmUp',()=>upLandmark(L.id));
   pop.querySelectorAll('[data-adopt]').forEach(b=>b.onclick=()=>adoptCat(b.dataset.adopt));
@@ -3389,6 +3508,7 @@ function homeTap(e){
   // while an info tip is up, a tap on the homestead just answers the tip; it doesn't also open whatever was tapped
   if(tipHoldsDetail()){if(!$('tok').disabled)nextTipStep();return;}
   {const [X,Y]=P(MAIL.x,MAIL.y,32);if(Math.hypot(e.clientX-X,e.clientY-Y)<Math.max(26,40*sc)){tapMail();return;}}
+  if(shopOpen()){const [X,Y]=P(DSHOP.x+1.5,DSHOP.y+1.5,36);if(Math.hypot(e.clientX-X,e.clientY-Y)<Math.max(34,62*sc)){homeSel=null;renderHome();shopModal();return;}}
   let best=null,bd=1e9;for(const L of LOTS){const [X,Y]=P(L.x+1.5,L.y+1.5,14),d=Math.hypot(e.clientX-X,e.clientY-Y);if(d<bd){bd=d;best=L;}}
   homeSel=best&&bd<TW*sc*1.6?lmMain(best.id):null;if(homeSel&&ripe(homeSel))shakeLot(homeSel);
   // a finished building with nothing to do (no upgrade left, nothing to shake) just says what it does
@@ -3470,7 +3590,7 @@ function drawHomestead(now){
   for(const L of LOTS_D){if(L.pre)continue;const v=lotLook(L);
     if(v.clear&&!v.b){poly([P(L.x+.15,L.y+.15,0),P(L.x+2.85,L.y+.15,0),P(L.x+2.85,L.y+2.85,0),P(L.x+.15,L.y+2.85,0)],'#cdb48a','rgba(110,80,40,.25)');for(let k=1;k<6;k++){const a=P(L.x+.15+k*.45,L.y+.2,0),b=P(L.x+.15+k*.45,L.y+2.8,0);cx.strokeStyle='rgba(120,90,50,.25)';cx.lineWidth=1.5*sc;cx.beginPath();cx.moveTo(...a);cx.lineTo(...b);cx.stroke();}
       cx.save();cx.setLineDash([5*sc,5*sc]);cx.strokeStyle='rgba(110,80,40,.55)';cx.lineWidth=2*sc;cx.beginPath();const q=[P(L.x,L.y,0),P(L.x+3,L.y,0),P(L.x+3,L.y+3,0),P(L.x,L.y+3,0)];cx.moveTo(...q[0]);q.slice(1).forEach(v=>cx.lineTo(...v));cx.closePath();cx.stroke();cx.restore();}}
-  const items=[...(mgrOn()?[{d:14.9-3.25,f:()=>spr('mgr_front_'+(Math.floor(now/2200)%5===0?1:0),14.4,-3.75,0)}]:[]),{d:MAIL.x+MAIL.y,f:()=>spr(mailReady()?'h_mail_1':'h_mail_0',MAIL.x,MAIL.y,0)},...LOTS_D.map(L=>({d:L.x+L.y+3+(BUILDS[lotState(L.id).b]?.lm&&!lotState(L.id).part?4:0),f:()=>drawLot(L)})),...HSCEN.map(o=>({d:o.u+o.v,f:()=>spr(o.k,o.u,o.v,0)}))];
+  const items=[...(mgrOn()?[{d:14.9-3.25,f:()=>spr('mgr_front_'+(Math.floor(now/2200)%5===0?1:0),14.4,-3.75,0)}]:[]),{d:MAIL.x+MAIL.y,f:()=>spr(mailReady()?'h_mail_1':'h_mail_0',MAIL.x,MAIL.y,0)},...(shopOpen()?[{d:DSHOP.x+DSHOP.y+3,f:()=>spr('h_dshop',DSHOP.x,DSHOP.y,0)}]:[]),...LOTS_D.map(L=>({d:L.x+L.y+3+(BUILDS[lotState(L.id).b]?.lm&&!lotState(L.id).part?4:0),f:()=>drawLot(L)})),...HSCEN.filter(o=>!(shopOpen()&&o.u>DSHOP.x-1&&o.u<DSHOP.x+3.6&&o.v>DSHOP.y-1.2&&o.v<DSHOP.y+3.4)).map(o=>({d:o.u+o.v,f:()=>spr(o.k,o.u,o.v,0)}))];
   if(home){
     if(!hg)hgReset();
     items.push({d:hg.x+hg.y,f:()=>drawHomeGrower(now)});
@@ -3509,6 +3629,10 @@ let tipPan='';
 function homeLookAt(L){if(S.phase!=='home'||!homeBox)return;const [X,Y]=P(L.x+1.5,L.y+1.5,20);panX=(panX||0)+(VW/2-X);panY=(panY||0)+((viewTop+viewBot)/2-Y);layout();}
 const lotFocus=L=>{if(!L)return null;if(tipPan!==L.id){tipPan=L.id;homeLookAt(L);}return lotBox(L.id)();};
 const firstDebris=()=>{const c=LOTS.filter(l=>!l.pre&&!lotState(l.id).clear&&!jobFor(l.id)).sort((a,b)=>a.cost-b.cost)[0];return c;};
+// tutorial steps that get you out to the field: shut the board, and on phones switch to the field view
+const toField=what=>[
+  {el:'#bBoard',t:`${what} Close the board to head out to the tree field.`,guide:1,done:()=>!sheetOpen()},
+  {el:()=>sel$('#hstrip [data-fh="30"]')||(hpOpen&&sel$('#hpick [data-fh="30"]'))||sel$('#hpCur'),t:'Switch to the tree field.',guide:1,done:()=>!focusMode()||focusH===FIELD_H||!!fieldBox()}];
 const TIPS=[
  {id:'place',tag:'HOW PLANNING WORKS',when:()=>onTab('orders')&&placing&&!S.plots.length&&!S.hist.length,steps:[
    {el:'.ttop .tw',t:'This is where you are: year 1, early winter. A year has 8 periods, two per season: early and late winter, spring, summer and fall. You plan between periods, and the clock is stopped while you do.',ok:1},
@@ -3633,18 +3757,29 @@ const TIPS=[
    {el:()=>sel$('.sknode.can')||sel$('.sknode.open'),t:'Tap a skill to read it, then Learn to spend a point. Some have more than one rank. The lower rows open once you have 3 and 6 points in that branch, so it pays to focus.',ok:1},
    {el:'#skX',t:'Can\u2019t decide? Points keep. You can also reset once a year at the homestead.',ok:1}]},
  {id:'fieldsee',tag:'TREE FIELD',when:()=>running()&&fieldOpen()&&viewF===0&&!!fieldBox(),steps:[
-   {el:()=>fieldBox(),t:'New: a tree field beside the greenhouses. Trees are a long game: plant a sapling and it grows for years, then sells for big money or a lot of stars.',ok:1}]},
- {id:'fieldnew',tag:'TREE FIELD',when:()=>inPlan()&&fieldOpen()&&!Object.keys(treesOf()).length,steps:[
-   {el:'[data-tab="trees"]',t:'Your tree field is open. Open the Trees tab to see it.',guide:1,done:()=>tab==='trees'},
-   {el:()=>sel$('.tcard.empty')||sel$('.tcard'),t:'Each spot takes one sapling, for 1 \u2605 (premium kinds cost more). You can only plant in spring and fall. Trees take 2 to 5 years to grow.',ok:1},
-   {el:()=>sel$('.tcard.empty')||sel$('.tcard'),t:'A few times a year each tree needs a job only your grower can do: a tree icon pops up over the field. Miss one and the tree loses grade, and grade sets its price. A grown tree sells to a landscaper for cash or the county arboretum for stars.',ok:1}]},
- {id:'field',tag:'PLANTING SEASON',when:()=>inPlan()&&fieldOpen()&&!Object.keys(treesOf()).length&&(S.stars||0)>=1&&treeWindow()&&S.tips.fieldnew,steps:[
-   {el:'[data-tab="trees"]',t:'It’s planting season for trees. Open the Trees tab to plant a sapling.',guide:1,done:()=>tab==='trees'},
-   {el:'.tcard.empty',t:'Tap an empty spot to plant a sapling for 1 ★.',ok:1}]},
+   {el:()=>fieldBox(),t:'New: a tree field beside the greenhouses. Trees are a long game: plant a sapling and it grows for years, then sells for big money or a lot of stars. You plant in spring and fall by tapping an empty spot.',ok:1}]},
+ {id:'treeplant',tag:'PLANT A TREE',modal:1,when:()=>treeLive()&&fieldOpen()&&treeWindow()&&!Object.keys(treesOf()).length&&!(S.field&&S.field.sold)&&(S.stars||0)>=1&&!sel$('#mbox [data-sp]')&&$('modal').hidden,steps:[
+   ...toField('It\u2019s planting season, and your tree field is open.'),
+   {el:()=>fieldBox(),t:'Trees are a long game. You plant a sapling for stars, it grows for 2 to 5 years, then sells for big money or a lot of stars. Planting and selling only happen in spring and fall.',ok:1},
+   {el:()=>spotBox(emptySpot()),t:'Tap an empty spot to plant a sapling there.',guide:1,done:()=>!!sel$('#mbox [data-sp]')},
+   {el:'#mbox .opts',t:'Each kind takes a different number of years and pays differently. Premium kinds cost more stars and open as the nursery grows. Prices here are for a grade A tree.',ok:1},
+   {el:()=>sel$('#mbox .topt:not([disabled])'),t:'Pick one to plant it.',guide:1,done:()=>Object.keys(treesOf()).length>0},
+   {el:()=>spotBox(+Object.keys(treesOf())[0]),t:'Planted. A few times a year each tree needs a job only your grower can do: staking, pruning, root-pruning, watering in a dry summer. A tree icon pops up over it; tap it before its ring runs out, or the tree loses grade, and grade sets its price.',ok:1},
+   {el:()=>spotBox(+Object.keys(treesOf())[0]),t:'Tap a tree any time to see how long it has to go, its grade and what it\u2019s worth. Tags over the field show what you can do: Plant, Sell or Dig.',ok:1}]},
+ {id:'treewait',tag:'A TREE IS GROWN',when:()=>running()&&readySpot()>=0&&!treeWindow()&&!!spotBox(readySpot()),steps:[
+   {el:()=>spotBox(readySpot()),t:'This tree is fully grown. Trees sell in spring and fall only, so it waits until the next window. It keeps its grade until then, so keep up with its jobs.',ok:1}]},
+ {id:'treesale',tag:'SELL A TREE',modal:1,when:()=>treeLive()&&treeWindow()&&readySpot()>=0&&!(S.field&&S.field.sold)&&!sel$('#mbox #slC')&&$('modal').hidden,steps:[
+   ...toField('A tree is grown and it\u2019s selling season.'),
+   {el:()=>spotBox(readySpot()),t:'This tree is ready. Selling season is spring and fall; out of season a grown tree just waits, keeping its grade. Tap it to sell.',guide:1,done:()=>!!sel$('#mbox #slC')},
+   {el:()=>sel$('#mbox .mfoot')||sel$('#mbox .opts'),t:'Two buyers. A landscaper pays cash, counted as sales this year. The county arboretum pays stars, for building at the homestead. The tree\u2019s grade sets both prices.',ok:1},
+   {el:()=>sel$('#mbox #slC'),t:'Pick a buyer. (Keep it for now leaves it in the ground; it holds its value.)',guide:0,done:()=>lastSold()>=0||!sel$('#mbox #slC')},
+   {el:()=>spotBox(lastSold()),t:'Sold, but you\u2019re paid when it\u2019s dug. Your grower digs it up and wraps the rootball: a dig job pops up over the tree (now, or at the start of next period if this one is nearly over). Tap it, and the cash or stars come in when it\u2019s out of the ground.',ok:1}]},
  {id:'treejob',tag:'TREE CARE',when:()=>running()&&hasT(t=>t.type==='tree'),steps:[
    {el:()=>sel$('#railL [data-rk="fld"]')||iconOf(t=>t.type==='tree')(),t:'A tree needs you. Only your grower can do tree jobs. Tap it before the ring runs out, or the tree loses grade and value.',ok:1,done:()=>!hasT(t=>t.type==='tree'&&!S.queue.includes(t))}]},
  {id:'gifts',tag:'GIFT CARDS',pop:1,when:()=>S.phase==='home'&&$('modal').hidden&&homeSel==='mail'&&!!document.querySelector('#gfSend'),steps:[
    {el:'.gfrow',t:'Swap gift cards with friends. Show yours on your screen and they snap it with their phone: they get 2 stars and you get 1. One card every 12 hours; open up to 3.',ok:1}]},
+ {id:'dshop',tag:'DECOR SHOP',when:()=>S.phase==='home'&&shopOpen()&&$('modal').hidden&&!!(shopBox()||sel$('#hmShop')),steps:[
+   {el:()=>shopBox()||sel$('#hmShop'),t:'New: a decor shop on the lane. It stocks a few everyday decorations at a time and restocks twice a day. Now and then a rare find turns up, a one-of-a-kind piece or cat hat you can\u2019t get anywhere else. Tap it (or Shop, down below) to look in.',ok:1}]},
  {id:'orchard',tag:'RIPE FRUIT',when:()=>S.phase==='home'&&$('modal').hidden&&!HJ.length&&LOTS.some(l=>ripe(l.id)),steps:[
    {el:()=>lotFocus(LOTS.find(l=>ripe(l.id))),t:'Your fruit trees are ripe. Tap them and your grower gives them a shake: there\u2019s a star or two in there every 6 hours.',ok:1,done:()=>HJ.some(j=>j.kind==='shake')}]},
  {id:'pickups',tag:'TRUCKS AND BAYS',when:()=>onTab('orders')&&!!(sel$('#board .tk.warn')||sel$('#board .tk.bad')),steps:[
@@ -3672,8 +3807,6 @@ const TIPS=[
    {el:()=>sel$('[data-spec$=":prop"]')||sel$('.uprow'),t:'A propagation house takes no orders. Its benches grow plugs for your other houses, so planting is free while its strike rate stays at 85% or more. A propagator runs it.',ok:1}]},
  {id:'propjob',tag:'PROPAGATION',when:()=>running()&&hasT(t=>t.type==='prop'),steps:[
    {el:iconOf(t=>t.type==='prop'),t:'Your propagation house needs sticking, misting and cleaning. Missed jobs lower the strike rate. Below 85% it goes on probation and you pay 35% of planting costs until it runs well two periods in a row. Bought varieties owe a 10% royalty per plug until you’ve paid their genetics price once.',ok:1}]},
- {id:'treesell',tag:'A TREE IS READY',when:()=>onTab('trees')&&Object.values(treesOf()).some(treeReady),steps:[
-   {el:()=>sel$('.tcard.rdy')||sel$('.tcard'),t:'This tree is ready. Sell it in spring or fall: to a landscaper for cash, or to the county arboretum for stars. Its grade, from the care jobs you did on time, sets the price.',ok:1}]},
  {id:'build',tag:'BUILD SOMETHING',when:()=>S.phase==='home'&&$('modal').hidden&&!HJ.length&&S.tips.home&&LOTS.some(l=>!l.pre&&lotState(l.id).clear&&!lotState(l.id).b),steps:[
    {el:()=>lotFocus(LOTS.find(l=>!l.pre&&lotState(l.id).clear&&!lotState(l.id).b)),t:'A cleared plot. Tap it to see what you can build with stars: each building brings its own small bonus, from a farm stand to fruit trees that drop stars.',ok:1}]},
  {id:'promo',tag:'UP THE LADDER',modal:1,when:()=>!!sel$('#mbox .edpromo.up'),steps:[
@@ -4180,7 +4313,7 @@ function renderSheet(){
   const stat=tab==='orders'?['Booked this year',fmt(booked())]:tab==='cust'?['Reputation',Math.round(S.rep)+' average']:tab==='crew'?['Crew per period',fmt(crewCost())]:['Cash',fmt(S.cash)];
   const popM=!plan&&S.phase==='run'&&tab==='orders'&&(placing?!!placing.of.popup:S.offers.some(o=>o.popup));el.classList.toggle('popup',popM);
   const popB=popM?`<div class="popb">${svgIcon('phone',30)}<span><b>Pop-up order!</b> A customer called mid-period. The clock is paused until you place or bin it.</span></div>`:'';
-  const tabs=`<div class="ttop"><div class="tw"><small>${popM?'POP-UP ORDER · CLOCK PAUSED':`YEAR ${S.year} · ${plan?'PLANNING':'PAUSED'}`}</small><b>${popM?'Incoming call':PN[c]}</b></div><div class="ttabs${fieldOpen()&&sucOn()?' many':''}">${[['orders','Orders',nOff],['cust','Customers',0],['crew','Crew',staffCount()+skPts()],['build','Upgrades',0],...(fieldOpen()?[['trees','Trees',Object.values(treesOf()).filter(treeReady).length]]:[]),...(sucOn()?[['suc','Shop',0]]:[]),['book','Ledger',0]].map(([k,l,n])=>`<button type="button" data-tab="${k}" class="${tab===k?'on':''}">${tico(k,18)}<span class="tl">${l}</span>${n?`<span class="nb">${n}</span>`:''}</button>`).join('')}</div><span class="sp"></span>${stat[0]!=='Cash'?`<div class="st st2"><small>${stat[0]}</small><b>${stat[1]}</b></div>`:''}<div class="wallet tw2"><div class="cur cash${S.cash<0?' neg':''}"><svg class="ci" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="cg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff6b8"/><stop offset=".45" stop-color="#ffd23f"/><stop offset="1" stop-color="#d08a00"/></radialGradient></defs><circle cx="20" cy="20" r="17" fill="url(#cg)" stroke="#8a5600" stroke-width="2.5"/><circle cx="20" cy="20" r="12" fill="none" stroke="#b97700" stroke-width="1.6" opacity=".8"/><text x="20" y="26.5" text-anchor="middle" font-family="Outfit,system-ui,sans-serif" font-weight="800" font-size="18" fill="#8a5600">$</text><path d="M9 14a12 12 0 0 1 8-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".75"/></svg><b>${fmt(S.cash)}</b></div><div class="cur stars"><svg class="ci" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a0"/><stop offset=".5" stop-color="#ffcb2e"/><stop offset="1" stop-color="#f08c00"/></linearGradient></defs><path d="M20 2.5l5.2 10.8 11.8 1.6-8.6 8.2 2.1 11.7L20 29.2 9.5 34.8l2.1-11.7L3 14.9l11.8-1.6z" fill="url(#sg)" stroke="#8a4b00" stroke-width="2.2" stroke-linejoin="round"/><path d="M14.5 15.5l3-1.2 2.5-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".85"/></svg><b>${S.stars||0}</b></div></div>${plan?`<button class="go" type="button" id="goB">Start<span class="lng"> ${PN[c].toLowerCase()}</span></button>`:'<button class="tx" type="button" id="shX" aria-label="Close">×</button>'}</div>`;
+  const tabs=`<div class="ttop"><div class="tw"><small>${popM?'POP-UP ORDER · CLOCK PAUSED':`YEAR ${S.year} · ${plan?'PLANNING':'PAUSED'}`}</small><b>${popM?'Incoming call':PN[c]}</b></div><div class="ttabs">${[['orders','Orders',nOff],['cust','Customers',0],['crew','Crew',staffCount()+skPts()],['build','Upgrades',0],...(sucOn()?[['suc','Shop',0]]:[]),['book','Ledger',0]].map(([k,l,n])=>`<button type="button" data-tab="${k}" class="${tab===k?'on':''}">${tico(k,18)}<span class="tl">${l}</span>${n?`<span class="nb">${n}</span>`:''}</button>`).join('')}</div><span class="sp"></span>${stat[0]!=='Cash'?`<div class="st st2"><small>${stat[0]}</small><b>${stat[1]}</b></div>`:''}<div class="wallet tw2"><div class="cur cash${S.cash<0?' neg':''}"><svg class="ci" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="cg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff6b8"/><stop offset=".45" stop-color="#ffd23f"/><stop offset="1" stop-color="#d08a00"/></radialGradient></defs><circle cx="20" cy="20" r="17" fill="url(#cg)" stroke="#8a5600" stroke-width="2.5"/><circle cx="20" cy="20" r="12" fill="none" stroke="#b97700" stroke-width="1.6" opacity=".8"/><text x="20" y="26.5" text-anchor="middle" font-family="Outfit,system-ui,sans-serif" font-weight="800" font-size="18" fill="#8a5600">$</text><path d="M9 14a12 12 0 0 1 8-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".75"/></svg><b>${fmt(S.cash)}</b></div><div class="cur stars"><svg class="ci" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a0"/><stop offset=".5" stop-color="#ffcb2e"/><stop offset="1" stop-color="#f08c00"/></linearGradient></defs><path d="M20 2.5l5.2 10.8 11.8 1.6-8.6 8.2 2.1 11.7L20 29.2 9.5 34.8l2.1-11.7L3 14.9l11.8-1.6z" fill="url(#sg)" stroke="#8a4b00" stroke-width="2.2" stroke-linejoin="round"/><path d="M14.5 15.5l3-1.2 2.5-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".85"/></svg><b>${S.stars||0}</b></div></div>${plan?`<button class="go" type="button" id="goB">Start<span class="lng"> ${PN[c].toLowerCase()}</span></button>`:'<button class="tx" type="button" id="shX" aria-label="Close">×</button>'}</div>`;
   let body='',dock='';
   if(tab==='orders'){
     const lossPill=`<span class="pill">Extra for losses <span class="s2">${[0,.1,.2].map(b=>`<button type="button" data-buf="${b}" class="${S.buf===b?'on':''}">${b*100}%</button>`).join('')}</span></span>`;
@@ -4208,7 +4341,7 @@ function renderSheet(){
       <div class="cs"><div class="panel"><b>Tiers</b>${TIERS.slice().reverse().map((t,k)=>`<div class="tierrow"><span class="tchip" style="background:${t.c}">${t.n}</span>${PERK[4-k]} · from ${t.min}</div>`).join('')}</div>
       <div class="panel"><b>Last period</b>${log.length?log.map(e=>{const d=Math.round(e.d);return`<div class="lg"><b class="${d>0?'p':d<0?'n':''}">${d>0?'+':''}${d}</b><span>${esc(short1(e.n))}: ${esc(e.why)}</span></div>`;}).join(''):'<span style="font-size:14px;color:var(--mute)">No changes yet. Ship some trucks!</span>'}<span style="background:#f6f3ea;border-radius:12px;padding:10px 12px;font-size:13px;color:#33463a">Gains slow down near the top. Each new year, everyone drifts partway back toward Steady.</span></div></div></div>`;
   }else if(tab==='trees'){
-    body=treesHTML(plan);
+    tab='orders';body='';
   }else if(tab==='suc'){
     body=sucHTML(plan);
   }else if(tab==='book'){
@@ -4263,12 +4396,8 @@ function renderSheet(){
   el.querySelectorAll('[data-spec]').forEach(b=>b.onclick=()=>{const [h,k]=b.dataset.spec.split(':');convertHouse(+h,k);});
   el.querySelectorAll('[data-lic]').forEach(b=>b.onclick=()=>buyLic(b.dataset.lic));
   el.querySelectorAll('[data-gosub]').forEach(b=>b.onclick=()=>{upSub=b.dataset.gosub;renderSheet();});
-  el.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{const [h,i]=b.dataset.ds.split(':').map(Number);decoSlot(h,i);});{const w=el.querySelector('#wrB');if(w)w.onclick=wardrobeModal;}el.querySelectorAll('[data-db]').forEach(b=>b.onclick=()=>buyDeco(b.dataset.db));
+  el.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{const [h,i]=b.dataset.ds.split(':').map(Number);decoSlot(h,i);});{const w=el.querySelector('#wrB');if(w)w.onclick=wardrobeModal;}el.querySelectorAll('[data-invf]').forEach(b=>b.onclick=()=>{invF=b.dataset.invf;renderSheet();});el.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>invInfo(b.dataset.inv));el.querySelectorAll('[data-invq]').forEach(b=>b.onclick=()=>{const [f,w]=b.dataset.invq.split(':');toast('good',w==='hat'?`Win ${FESTS[f].n} twice for its cat hat`:w==='gold'?`Win ${FESTS[f].n} twice for its gold decoration`:`Win ${FESTS[f].n} to earn this one`);});
   el.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{upSub=b.dataset.sub;renderSheet();$('scr').scrollTop=0;});
-  el.querySelectorAll('[data-plant]').forEach(b=>b.onclick=()=>plantModal(+b.dataset.plant));
-  el.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>sellModal(+b.dataset.sell));
-  el.querySelectorAll('[data-dig]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dig;if(digNow(i)){const j=S.tasks.find(x=>x.type==='tree'&&x.spot===i);if(j)enqueue(j);}renderSheet();});
-  el.querySelectorAll('[data-fh-go]').forEach(b=>b.onclick=()=>{closeSheet();if(focusMode())focusHouse(FIELD_H);});
   el.querySelectorAll('[data-hire]').forEach(b=>b.onclick=()=>{if(S.phase!=='plan'||!crewRoom())return;hire(b.dataset.hire);const r=S.crew[S.crew.length-1];toast('good',`${r.name} joins as a ${ROLES[r.role].name.toLowerCase()}`);renderSheet();traySig='';renderTray();});
   el.querySelectorAll('[data-fire]').forEach(b=>b.onclick=()=>{const r=fireCrew(b.dataset.fire);if(r)toast('bad',`You let ${r.name} go`);renderSheet();traySig='';renderTray();});
   el.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{setHome(b.dataset.home,+b.dataset.f);renderSheet();traySig='';renderTray();});
@@ -4683,30 +4812,64 @@ function sucPlantModal(i){
 }
 // the next planting/selling window, as text
 const treeNext=()=>{const c=S.period,p=[2,3,6,7].find(x=>x>c);return p!=null?PN[p].toLowerCase():`${PN[2].toLowerCase()} next year`;};
-function treesHTML(plan){
-  const cap=fieldCap(),win=treeWindow(),stars=S.stars||0,nxt=FIELD_CAP.find(([lv])=>lv>stage());
-  const closed=`<span class="tclosed">${tico('cal',14)} Opens ${treeNext()}</span>`;
-  const card=i=>{const t=treesOf()[i];
-    if(!t)return`<div class="tcard empty"><div class="tpic"><img src="${spriteURL('tree_ball','16 72 64 64')}" alt="" style="opacity:.35"></div><div class="tinf"><b>Empty spot</b><small>${win?'Planting season: plant now':'Plant in spring or fall only'}</small></div>${win?`<button class="btn sun sm" type="button" data-plant="${i}"${treeLive()&&stars>=1?'':' disabled'}>Plant · 1 ★</button>`:closed}</div>`;
-    const T=TREES[t.sp],tot=treeTot(t),pct=Math.min(1,t.age/tot),rdy=treeReady(t),yl=Math.ceil((tot-t.age)/8*10)/10;
-    const job=S.tasks.find(x=>x.type==='tree'&&x.spot===i);
-    return`<div class="tcard${rdy?' rdy':''}"><div class="tpic"><img src="${spriteURL(`tree_${t.sp}_${treeSize(t)}`,['28 70 40 54','20 46 56 76','10 20 76 104','0 0 96 128'][treeSize(t)])}" alt=""></div><div class="tinf"><b>${T.n}</b>
-      <span class="tbar"><i style="width:${Math.round(pct*100)}%;background:${T.c}"></i></span>
-      <small>${t.sell?`Sold to ${t.sell==='cash'?'a landscaper':'the arboretum'}: ${S.phase==='run'?'dig it up to get paid':'dig it up next period to get paid'}`:rdy?'Ready to sell':`${yl} year${yl===1?'':'s'} to go`} · grade <b class="tg${gradeL(t.g)}">${gradeL(t.g)}</b>${job?` · <em>${TJOBL[job.job]}</em>`:''}</small>
-      <small>Worth ${fmt(treeVal(t,'cash'))} or ${treeVal(t,'stars')} ★</small></div>
-      ${t.sell&&S.phase==='run'&&!job&&S.t<PSEC*.9?`<button class="btn sun sm" type="button" data-dig="${i}">Dig it up</button>`:''}${rdy&&!t.sell?(win?`<button class="btn sun sm" type="button" data-sell="${i}"${treeLive()?'':' disabled'}>Sell</button>`:`<span class="tclosed">${tico('cal',14)} Sell from ${treeNext()}</span>`):''}</div>`;};
-  return`<div class="bhead tbh"><h2>Tree field<small>Plant in spring or fall for 1 ★ (premium saplings cost more). Trees grow for years and need a few jobs a year that only you can do: tap them on the map when they come up. A missed job lowers the tree’s grade and its price. Sell grown trees any time in spring or fall, for cash or for stars.</small></h2>${focusMode()?'<button class="btn sm" type="button" data-fh-go="1">Show the field</button>':''}</div>
-    <div class="tseason${win?' on':''}">${tico('cal',18)}<span>${win?`<b>Planting season is open.</b> Plant and sell trees this period (${PN[S.period].toLowerCase()}).`:`<b>Closed for planting.</b> Trees can only be planted or sold in spring and fall. Next window: <b>${treeNext()}</b>.`}</span></div>
-    <div class="tgrid">${Array.from({length:cap},(_,i)=>card(i)).join('')}</div>
-    ${nxt?`<p class="tnext">${tico('lock',14)} ${nxt[1]-cap} more spots at ${stg(nxt[0]).n} (level ${nxt[0]}).</p>`:''}
-    <div class="tkey">${Object.values(TREES).map(T=>`<span><b style="color:${T.c}">${T.n}</b> ${T.yrs} yrs · ${fmt(T.cash)} or ${T.st} ★</span>`).join('')}</div>`;
+// ---------------- the tree field, worked from the map ----------------
+// There's no Trees tab: you walk over to the field and tap a spot. An empty spot plants (in spring or fall), a grown tree
+// sells (in spring or fall), and any tree shows its progress. Little tags over the spots say what each one can do now.
+const treeImg=(t,px)=>`<img src="${spriteURL(`tree_${t.sp}_${treeSize(t)}`,['28 70 40 54','20 46 56 76','10 20 76 104','0 0 96 128'][treeSize(t)])}" alt="" style="height:${px}px">`;
+const seasonLine=()=>treeWindow()?`<div class="tseason on">${tico('cal',18)}<span><b>Planting and selling season is open</b> this period (${PN[S.period].toLowerCase()}).</span></div>`:`<div class="tseason">${tico('cal',18)}<span><b>Out of season.</b> Trees are planted and sold in spring and fall only. Next window: <b>${treeNext()}</b>.</span></div>`;
+function treeStatus(t,i){const tot=treeTot(t),rdy=treeReady(t),yl=Math.ceil((tot-t.age)/8*10)/10,job=S.tasks.find(x=>x.type==='tree'&&x.spot===i);
+  if(t.sell)return`Sold to ${t.sell==='cash'?'a landscaper':'the county arboretum'}. ${job?'The dig job is up: tap it on the map.':S.phase==='run'?'Dig it up to get paid.':'Your grower digs it up next period; you’re paid when it’s dug.'}`;
+  if(rdy)return treeWindow()?'Fully grown and in season: ready to sell.':`Fully grown. Sell it from ${treeNext()}; it keeps its grade until then.`;
+  return`${yl} year${yl===1?'':'s'} to go.${job?` Needs: ${TJOBL[job.job].toLowerCase()}.`:''}`;}
+function treeModal(i){
+  const t=treesOf()[i];if(!t)return;const T=TREES[t.sp],pct=Math.min(1,t.age/treeTot(t)),rdy=treeReady(t),job=S.tasks.find(x=>x.type==='tree'&&x.spot===i);
+  const canSell=rdy&&!t.sell&&treeWindow()&&treeLive(),canDig=t.sell&&S.phase==='run'&&!job&&S.t<PSEC*.9;
+  modal(`<div class="trhead">${treeImg(t,86)}<div><h2>${T.n}</h2><span class="tbar"><i style="width:${Math.round(pct*100)}%;background:${T.c}"></i></span>
+      <p class="trst">${treeStatus(t,i)}</p><p class="trst">Grade <b class="tg${gradeL(t.g)}">${gradeL(t.g)}</b> · worth ${fmt(treeVal(t,'cash'))} or ${treeVal(t,'stars')} ★</p></div></div>
+    ${rdy&&!t.sell?seasonLine():''}
+    <p style="font-size:14px;color:var(--mute)">${T.note||''} Care jobs pop up over the tree a few times a year; only your grower can do them, and a missed one lowers the grade.</p>
+    <div class="ab2">${canSell?'<button class="btn sun" type="button" id="trSell">Sell it</button>':''}${canDig?'<button class="btn sun" type="button" id="trDig">Dig it up</button>':''}<button class="btn go" type="button" id="trX">Done</button></div>`);
+  $('trX').onclick=closeModal;const s=$('trSell');if(s)s.onclick=()=>{closeModal();sellModal(i);};
+  const d=$('trDig');if(d)d.onclick=()=>{closeModal();if(digNow(i)){const j=S.tasks.find(x=>x.type==='tree'&&x.spot===i);if(j)enqueue(j);}};
 }
+function spotModal(i){
+  const nxt=FIELD_CAP.find(([lv])=>lv>stage());
+  modal(`<h2>Empty spot</h2>${seasonLine()}
+    <p style="font-size:14px">Each spot takes one sapling, for 1 ★ (premium kinds cost more). Trees grow for years, then sell to a landscaper for cash or the county arboretum for stars.</p>
+    <div class="tkey">${Object.values(TREES).map(T=>`<span><b style="color:${T.c}">${T.n}</b> ${T.yrs} yrs · ${fmt(T.cash)} or ${T.st} ★</span>`).join('')}</div>
+    ${nxt?`<p class="tnext">${tico('lock',14)} ${nxt[1]-fieldCap()} more spots at ${stg(nxt[0]).n} (level ${nxt[0]}).</p>`:''}
+    <div class="ab2"><button class="btn go" type="button" id="spX">OK</button></div>`);
+  $('spX').onclick=closeModal;
+}
+// what each spot can do right now, for the tags on the map
+function spotState(i){const t=treesOf()[i],job=S.tasks.some(x=>x.type==='tree'&&x.spot===i);
+  if(!t)return treeLive()&&treeWindow()?'plant':null;
+  if(t.sell)return!job&&S.phase==='run'&&S.t<PSEC*.9?'dig':null;
+  if(treeReady(t))return treeWindow()&&treeLive()?'sell':'wait';
+  return null;}
+function drawFieldTags(){
+  if(!fieldOpen()||viewF!==0||S.phase==='home')return;
+  const r=clamp(sc,.55,1.3);
+  for(let i=0;i<fieldCap();i++){const k=spotState(i);if(!k)continue;const q=spotXY(i),t=treesOf()[i],p=P(q.x+.5,q.y+.5,t?(treeSize(t)>=2?58:36):16);
+    const [bg,fg,lab]={plant:['#3f9a4a','#fff','Plant'],sell:['#f2b81c','#3a2a00','Sell'],wait:['#fff','#7a5a2a','Ready'],dig:['#8a5a2a','#fff','Dig']}[k];
+    cx.save();cx.font=`800 ${Math.round(11*r)}px Outfit,sans-serif`;const w=cx.measureText(lab).width+16*r,h=19*r;
+    cx.fillStyle='rgba(0,0,0,.18)';rr(p[0]-w/2,p[1]-h/2+2*r,w,h,h/2);cx.fill();
+    cx.fillStyle=bg;rr(p[0]-w/2,p[1]-h/2,w,h,h/2);cx.fill();if(k==='wait'){cx.strokeStyle='#c9a46a';cx.lineWidth=Math.max(1,1.4*r);cx.stroke();}
+    cx.fillStyle=fg;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(lab,p[0],p[1]+.5*r);cx.restore();}
+}
+// screen box around one field spot, for tips (null when it's off screen)
+function spotBox(i){if(i==null||i<0||!fieldOpen()||viewF!==0)return null;const q=spotXY(i),pts=[P(q.x-.35,q.y-.3,0),P(q.x+1.35,q.y-.3,0),P(q.x+1.35,q.y+1.3,0),P(q.x-.35,q.y+1.3,0),P(q.x+.5,q.y+.5,treesOf()[i]?78:30)];
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+  if(x<4||x+w>VW-RAIL_W()-4||y<viewTop+4||y+h>viewBot-4)return null;return{x,y,w,h};}
+const emptySpot=()=>{for(let i=0;i<fieldCap();i++)if(!treesOf()[i])return i;return -1;};
+const readySpot=()=>{for(let i=0;i<fieldCap();i++){const t=treesOf()[i];if(t&&treeReady(t)&&!t.sell)return i;}return -1;};
+const lastSold=()=>{for(let i=0;i<fieldCap();i++){const t=treesOf()[i];if(t&&t.sell)return i;}return -1;};
 const treeLive=()=>S.phase==='plan'||S.phase==='run';
 // a sold tree waiting to be dug: start the dig now if it's a run and the job isn't already up
 const digNow=i=>{const t=treesOf()[i];if(!t||!t.sell||S.phase!=='run'||S.t>=PSEC*.9||S.tasks.some(x=>x.type==='tree'&&x.spot===i))return false;fire({k:'tree',spot:i,job:'dig'});return true;};
 function plantModal(i){
   if(!treeLive()||!treeWindow()||treesOf()[i])return;
-  modal(`<h2>Plant a tree</h2><p>Saplings cost 1 \u2605; premium saplings cost more. Prices are for a grade A tree; neglect lowers them.</p>
+  modal(`<h2>Plant a tree</h2>${seasonLine()}<p>Saplings cost 1 \u2605; premium saplings cost more. Prices are for a grade A tree; neglect lowers them.</p>
     <div class="opts">${Object.entries(TREES).map(([k,T])=>{const c=treeCost(k),op=treeOpenSp(k);return`<button class="opt topt" type="button" data-sp="${k}"${(S.stars||0)<c||!op?' disabled':''}><img src="${spriteURL(`tree_${k}_3`,'0 0 96 128')}" alt=""><span><b>${T.n} \u00b7 ${c} \u2605</b><span>${T.yrs} years · ${fmt(T.cash)} or ${T.st} \u2605</span><small>${op?T.note:`Opens at ${stg(T.lv).n} (level ${T.lv})`}</small></span></button>`;}).join('')}
     <button class="opt" type="button" id="plX"><b>Not now</b><span>Leave the spot empty</span></button></div>`);
   $('plX').onclick=closeModal;
@@ -5261,12 +5424,12 @@ cv.addEventListener('pointerup',e=>{ptrEnd(e);
 });
 function bayInfo(i){const op=i<bayUse(),ls=staff.filter(w=>w.role==='load');
   toast('load',!op?`Bay ${i+1} is closed. Hire a loader to open it`:i===0&&!ls.length?'Bay 1 is yours. Tap a waiting truck to load it, or hire a loader':`Bay ${i+1} is open${ls.length?': '+ls.map(w=>w.rec.name).join(', ')+' load'+(ls.length===1?'s':'')+' here':''}`);}
-function treeInfo(i){const t=treesOf()[i];
-  if(S.phase==='plan'||(t&&treeReady(t)&&!t.sell&&treeWindow()&&!S.tasks.some(x=>x.type==='tree'&&x.spot===i))){openSheet('trees');return;}
-  if(!t){toast('tree','An empty spot. Plant a tree in spring or fall from the Trees tab');return;}
-  const T=TREES[t.sp],job=S.tasks.find(x=>x.type==='tree'&&x.spot===i);if(job){enqueue(job);return;}
+function treeInfo(i){const t=treesOf()[i],job=S.tasks.find(x=>x.type==='tree'&&x.spot===i);
+  if(job&&S.phase==='run'){enqueue(job);return;}
+  if(!t){if(treeLive()&&treeWindow())plantModal(i);else spotModal(i);return;}
   if(t.sell&&digNow(i)){const j=S.tasks.find(x=>x.type==='tree'&&x.spot===i);if(j)enqueue(j);return;}
-  toast('tree',`${T.n}: grade ${gradeL(t.g)}, ${t.sell?'sold: dig it up next period to get paid':treeReady(t)?'ready to sell':`${Math.ceil((treeTot(t)-t.age)/8*10)/10} years to go`}`);}
+  if(treeReady(t)&&!t.sell&&treeWindow()&&treeLive()){sellModal(i);return;}
+  treeModal(i);}
 function benchInfo(b){
   const pl=liveAt(b.i,S.period)||S.plots.find(p=>!p.done&&p.rows.includes(b.i)&&p.s>S.period);
   if(!pl){toast('good',`Bench ${b.L} is free`);return;}
@@ -5285,6 +5448,8 @@ $('speed').addEventListener('click',e=>{let b=e.target.closest('[data-s]');if(!b
 // ---------------- modal, save ----------------
 const isBtnRow=e=>!!e&&(e.tagName==='BUTTON'||e.classList.contains('ab2')||e.classList.contains('row2'));
 function modal(html){const M=$('mbox');M.innerHTML=html;M.classList.remove('slidein');$('modal').hidden=false;
+  // on touch screens the tap that opened this is followed by a click at the same spot: don't let it land on the new buttons
+  $('modal').style.pointerEvents='none';clearTimeout(modal.pe);modal.pe=setTimeout(()=>{$('modal').style.pointerEvents='';},350);
   // the last buttons (OK, Close, Continue...) go in a footer that sticks to the bottom while the rest scrolls
   let host=M;for(let d=0;d<2&&host.lastElementChild&&!isBtnRow(host.lastElementChild)&&host.lastElementChild.tagName==='DIV'&&isBtnRow(host.lastElementChild.lastElementChild);d++)host=host.lastElementChild;
   const tail=[];for(let e=host.lastElementChild;isBtnRow(e);e=e.previousElementSibling)tail.unshift(e);
