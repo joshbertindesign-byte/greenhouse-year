@@ -399,10 +399,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gqr{display:flex;gap:12px;align-items:center;margin:4px 0 12px;text-align:left}.gqr canvas{width:46%;max-width:230px;height:auto;aspect-ratio:1;border-radius:12px;border:3px solid #173426;flex:none}.gqr>div{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.4}.gqr b{font-size:15px}.gqr small{color:var(--mute);font-size:12.5px}
 .gscan{position:relative;background:#173426;border-radius:14px;overflow:hidden;aspect-ratio:1;max-height:50dvh;margin:6px auto 12px;display:grid;place-items:center}.gscan video{width:100%;height:100%;object-fit:cover}.gscan span{position:absolute;left:10px;right:10px;bottom:10px;color:#fff;background:rgba(0,0,0,.55);border-radius:10px;padding:8px 10px;font-size:14px;text-align:center}
 .gfrow{display:flex;gap:8px;margin-top:8px}.gfrow .btn{flex:1;background:#fff;border:2px solid var(--line);color:var(--ink)}.gthx{text-align:center;font-size:16px}
-.usub{display:flex;gap:4px;background:#ece5d2;border-radius:12px;padding:4px;margin:12px 0 14px;overflow-x:auto;scrollbar-width:none}
+.usub{display:flex;gap:4px;background:#ece5d2;border-radius:12px;padding:4px;margin:12px 0 14px;overflow-x:auto;scrollbar-width:none;position:sticky;top:-16px;z-index:6;box-shadow:0 -16px 0 8px var(--paper),0 6px 10px -4px rgba(60,50,30,.18)}
 .usub button{flex:1 1 0;min-width:0;white-space:nowrap;border:0;background:transparent;border-radius:9px;padding:9px 14px;font:inherit;font-weight:600;font-size:15px;color:var(--mute);display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .usub button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}.usub .n{background:#e2552f;color:#fff;border-radius:99px;font-size:12px;min-width:20px;height:20px;display:inline-grid;place-items:center;padding:0 5px}
-@media (max-width:600px){.usub button{padding:9px 7px;font-size:14px;gap:4px;flex:1 0 auto}}
+@media (max-width:860px){.usub{top:-10px;box-shadow:0 -10px 0 6px var(--paper),0 6px 10px -4px rgba(60,50,30,.18)}}
+@media (max-width:600px){.usub{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible;margin:8px 0 12px}.usub button{padding:9px 2px;font-size:13px;gap:3px;min-width:0}.usub .n{min-width:17px;height:17px;font-size:11px;padding:0 4px}}
 .tbh{flex-wrap:wrap}
 .alfest{display:flex;gap:10px;align-items:center;padding:4px 0;font-family:Outfit,sans-serif}.alfest img{width:42px;height:42px;flex:none}.alfest span{display:flex;flex-direction:column;font-size:14.5px}.alfest small{font-size:12.5px;color:#5d6b62;line-height:1.35}.alfest em{color:#a0612a;font-style:normal}
 .dhouse{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:6px;flex-wrap:wrap}.dhouse>b{min-width:80px}.dslots{display:flex;gap:6px;flex-wrap:wrap}
@@ -480,6 +481,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tgA{color:#2e7d4a}.tgB{color:#7a8a2a}.tgC{color:#c98a00}.tgD{color:#c8402f}
 .tcard .btn{margin-left:auto}.tnext{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;margin:10px 2px}
 .tkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:13px;color:var(--mute)}
+.uh3{margin:20px 2px 4px;font-size:18px}
+.hcard{background:#fff;border:2px solid var(--line);border-radius:18px;padding:12px 14px;margin-top:10px}.hcard.sp-veg{border-color:#b9d99a}.hcard.sp-prop{border-color:#9fd3c9}
+.hch{display:flex;align-items:center;gap:12px}.hch b{display:block;font-size:16px}.hch small{color:var(--mute);font-size:13px}
+.hcd{display:grid;gap:6px;margin:10px 0 2px;font-size:14px}.hcd span{display:flex;gap:10px;align-items:center;min-height:26px}.hcd i{font-style:normal;flex:none;width:64px;color:var(--mute);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}.hcd em{font-style:normal;color:var(--mute)}
+.hcdec{display:flex;gap:4px;align-items:center;border:0;background:#f6f1e4;border-radius:10px;padding:3px 6px;cursor:pointer;font:inherit;color:var(--mute);font-size:13px}.hcdec img{width:28px;height:28px}
+.hcs{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.hcs small{flex:1 1 200px;color:var(--mute);font-size:13px}.hcs .spb{display:flex;gap:6px;flex-wrap:wrap}
+.hcrow{display:flex;align-items:center;gap:10px;background:#f8f5ec;border-radius:12px;padding:8px 10px;margin-top:8px}.hcrow .rn{flex:1;min-width:0}.hcrow b{display:block;font-size:14px}.hcrow span{color:var(--mute);font-size:13px}
+.hcard .vcard,.hcard .propc{margin-top:8px}
+.phd{display:flex;gap:12px;align-items:center}.phd .ic{width:68px;height:68px;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fffdf6,#efe5cc);box-shadow:0 3px 0 #d6c8a2}.phd h2{margin:0 0 2px;font-size:19px}
+.phouse{margin-top:12px}.phouse>b{display:block;font-size:14px;margin:0 2px 6px}.pspots{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.pspot{border:2px solid var(--line);background:#fff;border-radius:14px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:inherit;cursor:pointer;text-align:center}
+.pspot .pth{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:#faf7ee;border:2px dashed #d8cfb4}.pspot .pth img{width:40px}.pspot .pth em{font-style:normal;font-size:20px;color:#b0a582}
+.pspot b{font-size:12.5px;line-height:1.2}.pspot small{font-size:11.5px;color:var(--mute);line-height:1.2}.pspot.here{border-color:#3f9a6c;background:#eef8f1}.pspot.lk{opacity:.55}
+@media(hover:hover){.pspot:not([disabled]):hover{border-color:#e0b23a}}
+.pdown{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .ih3{margin:18px 2px 6px;font-size:16px}
 .ichips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}.ichips::-webkit-scrollbar{display:none}
 .ichip{flex:none;border:0;border-radius:999px;padding:7px 12px;background:#efe9d8;color:#4a4232;font:600 13px Outfit,sans-serif;display:flex;gap:6px;align-items:center;cursor:pointer}
@@ -1510,13 +1526,7 @@ function convertHouse(h,k){
   renderSheet();hud();
 }
 function buyLic(k){if(S.phase!=='plan'||!propOn())return;const P0=propS();if(P0.lic[k])return;const c=licCost(k);if(!spend(c,`a propagation licence for ${CROPS[k].name.toLowerCase()}`))return;S.ys.build=(S.ys.build||0)+c;P0.lic[k]=1;toast('good',`Your propagation house can make ${CROPS[k].name.toLowerCase()} plugs now`);renderSheet();hud();}
-function specHTML(plan){
-  if(!specOpen('veg'))return`<h3 style="margin:18px 2px 0;font-size:18px">Specialty houses</h3><p style="margin:2px 2px 0;color:var(--mute);font-size:14px">At ${stg(VEG_LV).n} you can turn a house into a vegetable house, and at ${stg(PROP_LV).n} into a propagation house.</p>${lockChip(VEG_LV)}`;
-  const sh=a=>Math.round(houseShare(a));
-  const rows=Array.from({length:S.floors},(_,h)=>{const k=specOf(h),busy=S.plots.some(pl=>!pl.done&&plotF(pl)===h);
-    const btn=(kk,lab,c)=>`<button class="btn${kk?' sun':''}" type="button" data-spec="${h}:${kk}"${plan&&!busy?'':' disabled'}>${lab}${c?` · ${fmt(c)}`:''}</button>`;
-    const opts=k?btn('','Back to flowers',SPEC_BACK):[specOpen('veg')&&specHouses('veg').length<SPEC_MAX.veg?btn('veg','Vegetables',S.veg&&S.veg.cert&&!S.veg.conv?0:SPEC_COST.veg):'',specOpen('prop')&&specHouses('prop').length<SPEC_MAX.prop?btn('prop','Propagation',SPEC_COST.prop):''].join('');
-    return`<div class="uprow">${svgIcon(k==='veg'?'olr':k==='prop'?'prop':'floor',40)}<div class="rn"><b>${floorName(h)}${k?' · '+SPEC_N[k]:''}</b><span>${k==='veg'?`Vegetables only. Upkeep ${fmt(sh(h)*(1+SPEC_UP.veg))} instead of ${fmt(sh(h))} a period; vegetable jobs go 40% faster.`:k==='prop'?`No orders. Upkeep ${fmt(sh(h)*(1+SPEC_UP.prop))} instead of ${fmt(sh(h))} a period.`:busy?'Has orders on its benches: clear them to convert.':'Flowers.'}</span></div><span class="spb">${opts}</span></div>`;}).join('');
+function propPanelHTML(plan){
   let prop='';
   if(propOn()){const P0=propS(),st=S.phase==='run'?propStrike():(P0.last??100),cap=specHouses('prop').length*8*PROP_CAP;
     const roy=Object.keys(GEN).concat(Object.keys(CROPS).filter(k=>CROPS[k].prem)).filter(k=>owns(k)).map(k=>{const cp=GEN[k]||CROPS[k].prem,pd=Math.min(cp,P0.roy[k]||0);return`<span class="roy${pd>=cp?' done':''}">${cropPill(k)} ${pd>=cp?'paid off':`${fmt(pd)} of ${fmt(cp)}`}</span>`;}).join('');
@@ -1526,6 +1536,16 @@ function specHTML(plan){
       <span>This year: saved ${fmt(S.ys.propSaved||0)} on planting, sold ${fmt(S.ys.propSold||0)} in spare plugs, paid ${fmt(S.ys.roy||0)} royalties.</span>
       ${roy?`<small>ROYALTIES: ${Math.round(PROP_ROY*100)}% of plug value until each variety is paid off</small><div class="roys">${roy}</div>`:''}
       ${lic?`<small>SHOWCASE FLOWERS NEED A LICENCE</small><div class="roys">${lic}</div>`:''}</div>`;}
+  return prop;
+}
+function specHTML(plan){
+  if(!specOpen('veg'))return`<h3 style="margin:18px 2px 0;font-size:18px">Specialty houses</h3><p style="margin:2px 2px 0;color:var(--mute);font-size:14px">At ${stg(VEG_LV).n} you can turn a house into a vegetable house, and at ${stg(PROP_LV).n} into a propagation house.</p>${lockChip(VEG_LV)}`;
+  const sh=a=>Math.round(houseShare(a));
+  const rows=Array.from({length:S.floors},(_,h)=>{const k=specOf(h),busy=S.plots.some(pl=>!pl.done&&plotF(pl)===h);
+    const btn=(kk,lab,c)=>`<button class="btn${kk?' sun':''}" type="button" data-spec="${h}:${kk}"${plan&&!busy?'':' disabled'}>${lab}${c?` · ${fmt(c)}`:''}</button>`;
+    const opts=k?btn('','Back to flowers',SPEC_BACK):[specOpen('veg')&&specHouses('veg').length<SPEC_MAX.veg?btn('veg','Vegetables',S.veg&&S.veg.cert&&!S.veg.conv?0:SPEC_COST.veg):'',specOpen('prop')&&specHouses('prop').length<SPEC_MAX.prop?btn('prop','Propagation',SPEC_COST.prop):''].join('');
+    return`<div class="uprow">${svgIcon(k==='veg'?'olr':k==='prop'?'prop':'floor',40)}<div class="rn"><b>${floorName(h)}${k?' · '+SPEC_N[k]:''}</b><span>${k==='veg'?`Vegetables only. Upkeep ${fmt(sh(h)*(1+SPEC_UP.veg))} instead of ${fmt(sh(h))} a period; vegetable jobs go 40% faster.`:k==='prop'?`No orders. Upkeep ${fmt(sh(h)*(1+SPEC_UP.prop))} instead of ${fmt(sh(h))} a period.`:busy?'Has orders on its benches: clear them to convert.':'Flowers.'}</span></div><span class="spb">${opts}</span></div>`;}).join('');
+  const prop=propPanelHTML(plan);
   return`<h3 style="margin:18px 2px 0;font-size:18px">Specialty houses</h3><p style="margin:2px 2px 0;color:var(--mute);font-size:14px">Turn a house into a vegetable house${specOpen('prop')?' or a propagation house':` (propagation houses open at ${stg(PROP_LV).n})`}. A house has to be empty to change.</p>${rows}${prop}`;
 }
 function buyVeg(k){
@@ -1907,9 +1927,9 @@ function invInfo(id){
   modal(`<div class="iinfo"><div class="ibig${isGold(k)?' gold':''}"><img src="${spriteURL('deco_'+b,'8 4 48 48')}" alt="" style="width:110px"></div><h2>${dName(k)}</h2><p class="isrc">${src}</p>
     <p>${dBoost(k)?`<b>${dBoost(k)}</b>`:'Just for looks.'}${D.blurb?' '+D.blurb:''}</p>
     <p class="imeta">Goes on: ${decWhere(b).toLowerCase()} · You have ${decOwned(k)}${decUsed(k)?`, ${decUsed(k)} up in a house`:''}</p>
-    ${free>0?`<p class="imeta">To put it up, tap a ${decWhere(b).toLowerCase()} spot on one of your houses above.</p>`:''}</div>
-    <div class="ab2"><button class="btn go" type="button" id="iiX">Done</button></div>`);
-  $('iiX').onclick=closeModal;
+    </div>
+    <div class="ab2"><button class="btn go" type="button" id="iiX">Done</button><button class="btn sun" type="button" id="iiPut">${free>0?'Put it up':'Move it'}</button></div>`);
+  $('iiX').onclick=closeModal;$('iiPut').onclick=()=>placeModal(k);
 }
 // ---------------- the decor shop ----------------
 // A little shop on the lane beside the homestead. It stocks a few everyday pieces at a time and restocks twice a day.
@@ -1954,13 +1974,71 @@ function shopItem(it){
     toast('good',it.t==='hat'?`${HATS[it.k]} bought. Dress a cat in the wardrobe`:`${DECO[it.k].n} bought. Put it up from Upgrades > Decor`);shopModal();};
 }
 const svgShopIcon=px=>`<svg width="${px}" height="${px}" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><rect x="8" y="20" width="32" height="22" rx="2" fill="#bfe3d0" stroke="#3f7a5a"/><path d="M5 20 L10 10 H38 L43 20 Z" fill="#e8806a" stroke="#a24a34"/><path d="M5 20 h38 v4 c-3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.3 0 c-1.3 3 -5 3 -6.4 0 Z" fill="#f6a5c0" stroke="#c0507a" stroke-width=".8"/><rect x="12" y="28" width="12" height="10" rx="1" fill="#e9f7ff" stroke="#3f7a5a"/><rect x="28" y="28" width="8" height="14" rx="1" fill="#8a5a3a"/><circle cx="18" cy="35" r="2.4" fill="#d8202f"/><path d="M16 33 l2 -4 l2 4z" fill="#d8202f"/></svg>`;
+// ---------------- Upgrades > Houses: every house in one place ----------------
+// One card per house with what's in it (benches, crew, decorations), its specialty and what that specialty needs
+// (the vegetable house's germination room and contract, the propagation house's strike rate), and selling.
+function specBtns(h,plan){const k=specOf(h),busy=S.plots.some(pl=>!pl.done&&plotF(pl)===h);
+  const btn=(kk,lab,c)=>`<button class="btn sm${kk?' sun':''}" type="button" data-spec="${h}:${kk}"${plan&&!busy?'':' disabled'}>${lab}${c?` · ${fmt(c)}`:''}</button>`;
+  return k?btn('','Back to flowers',SPEC_BACK):[specOpen('veg')&&specHouses('veg').length<SPEC_MAX.veg?btn('veg','Vegetables',S.veg&&S.veg.cert&&!S.veg.conv?0:SPEC_COST.veg):'',specOpen('prop')&&specHouses('prop').length<SPEC_MAX.prop?btn('prop','Propagation',SPEC_COST.prop):''].join('');}
+function vegPanelHTML(plan){
+  const v=S.veg||{},vc=vcNow(),buy=(k,c,dis)=>`<button class="btn sm sun" type="button" data-veg="${k}"${dis?' disabled':''}>${fmt(c)}</button>`;
+  const row=(icon,name,desc,btn)=>`<div class="hcrow">${svgIcon(icon,32)}<div class="rn"><b>${name}</b><span>${desc}</span></div>${btn}</div>`;
+  const lines=vc?[...VEG_P,...VEG_FALL].map(p=>`<div class="vcl"><small>${PN[p].toUpperCase()}</small>${vc.lines.filter(l=>l.p===p).map(l=>`<span class="${l.miss?'miss':S.orders.some(o=>o.vline===l.id)?'ok':''}">${cropPill(l.crop)} ${l.h} bench${l.h>1?'es':''}</span>`).join('')}</div>`).join(''):'';
+  return row('soil','Germination room',['Grow your own vegetable plugs: they cost 60% less.','Plugs cost 60% less. Expand it and they’re free.','Vegetable plugs are free.'][v.germ||0],(v.germ||0)>=2?'<b class="ok">Built</b>':buy('germ',VEG_GERM[v.germ||0],!plan))
+    +row('bug','Organic certification',v.org?`Vegetable contracts pay ${Math.round((ORG_PRICE-1)*100)}% more. Every spray on vegetable benches costs ${fmt(ORG_SPRAY)}.`:`New vegetable contracts pay ${Math.round((ORG_PRICE-1)*100)}% more, but every spray on vegetable benches costs ${fmt(ORG_SPRAY)}.`,v.org?'<b class="ok">Certified</b>':buy('org',VEG_ORG,false))
+    +(vc?`<div class="vcard"><b>This year: ${esc(vc.cust)}</b><span>Orders ${fmt(vcTotal(vc))} · bonus ${fmt(vegBonusNow(vc))}${vc.paid?' (paid)':''}${vc.miss?` · ${vc.miss} line${vc.miss>1?'s':''} missed`:''}</span>${lines}</div>`:v.cert&&S.vc&&S.vc.year===S.year?'<p class="imeta">No vegetable contract this year.</p>':'');
+}
+function houseCardHTML(h,plan){
+  const H=HOUSES[h],k=specOf(h),up=Math.round(houseShare(h)*(k?1+SPEC_UP[k]:1)),busy=S.plots.some(pl=>!pl.done&&plotF(pl)===h);
+  const crew=S.crew.filter(r=>r.home===h&&r.role!=='load'&&r.role!=='prize'),used=BENCH.slice(h*8,h*8+8).filter(b=>liveAt(b.i,S.period)).length,dec=((S.place||{})[h]||[]).filter(Boolean),last=h===S.floors-1&&S.floors>1;
+  return`<div class="hcard${k?' sp-'+k:''}" id="hc${h}"><div class="hch">${svgIcon(k==='veg'?'olr':k==='prop'?'prop':'floor',40)}<div><b>${floorName(h)}${k?' · '+SPEC_N[k]:''}</b><small>${H.L?'Floor '+(H.L+1):'Ground floor'}${h<4?(H.oy>0?' · front row, by the dock':' · back row'):''} · upkeep ${fmt(up)} a period</small></div></div>
+    <div class="hcd"><span><i>Benches</i>${k==='prop'?'Growing plugs for your other houses':`${used} of 8 planted this period`}</span>
+      <span><i>Crew</i>${crew.length?crew.map(r=>`${esc(r.name)} <em>${ROLES[r.role].name.toLowerCase()}</em>`).join(', '):'None: you work it yourself'}</span>
+      ${decorOpen()?`<span><i>Decor</i>${dec.length?`<button type="button" class="hcdec" data-gosub="decor">${dec.map(d=>`<img src="${spriteURL('deco_'+dBase(d),'8 4 48 48')}" alt="${esc(dName(d))}" title="${esc(dName(d))}">`).join('')}</button>`:'<button type="button" class="hcdec none" data-gosub="decor">None up yet</button>'}</span>`:''}</div>
+    ${k==='veg'?vegPanelHTML(plan):''}${k==='prop'?propPanelHTML(plan):''}
+    ${specOpen('veg')?`<div class="hcs"><small>${busy&&!k?'Has orders on its benches: clear them to change what it grows.':k?'Change it back to flowers (it has to be empty):':'Turn it into a specialty house (it has to be empty):'}</small><span class="spb">${specBtns(h,plan)}</span></div>`:''}
+    ${last?`<div class="hcs"><small>Sell it for ${fmt(sellValue())}. Its crew${k?' and specialty':''} go with it; decorations come back to your collection. Only your newest house can be sold, and it has to be empty.</small><button class="btn sm" type="button" id="sellH"${plan&&!busy?'':' disabled'}>Sell · ${fmt(sellValue())}</button></div>`:''}</div>`;
+}
+function housesHTML(plan){
+  const next=S.floors<MAXF?FLOOR_COST[S.floors]:0;
+  const specNote=!specOpen('veg')?`<p class="imeta">${lockChip(VEG_LV)} At ${stg(VEG_LV).n} a house can become a vegetable house, and at ${stg(PROP_LV).n} a propagation house.</p>`
+    :`<p class="imeta">A <b>vegetable house</b> grows only vegetable starts: a spring contract (the big money), a smaller fall run, and herbs and greens for grocers all year; its jobs go 40% faster.${specOpen('prop')?' A <b>propagation house</b> takes no orders: its benches grow plugs for your other houses, so planting is free while it runs well.':` Propagation houses open at ${stg(PROP_LV).n}.`}</p>`;
+  return`<div class="build"><div class="hgrid">${[2,1,0].map(L=>`<span class="hl">${L?'Floor '+(L+1):'Ground'}</span>`+[0,1,2,3].map(s=>{const h=L*4+s;return`<i class="${h<S.floors?'on':h===S.floors?'nx':''}">${h<S.floors?h+1:h===S.floors?'+':''}</i>`;}).join('')).join('')}</div>
+      ${next&&S.floors>=houseCap()?`<h3>House ${S.floors+1}</h3><p>${lockChip(HOUSE_CAP.findIndex(c=>c>S.floors))}</p><p style="margin-top:8px;color:var(--mute)">Hit your yearly goals to open more houses. See the Ledger tab.</p>`:next?`<h3>Build house ${S.floors+1} (${levelName(lvOf(S.floors))})</h3><p>${fmt(next)}${S.cash<next?` (you're ${fmt(next-S.cash)} short)`:' now'}, then ${fmt(nextHouseOH())} more upkeep each period. Eight more benches and more orders each round. You can't keep up with two houses alone, so hire crew before the next period.</p><button class="btn sun" type="button" id="buildB"${plan?'':' disabled'}>Build for ${fmt(next)}</button>${plan?'':'<p style="margin-top:8px">You can build between periods.</p>'}`:'<h3>Every lot and floor is built</h3>'}</div>
+    <h3 class="uh3">Your greenhouses</h3>${specNote}
+    ${Array.from({length:S.floors},(_,h)=>houseCardHTML(h,plan)).join('')}
+    <h3 class="uh3">Showcase house</h3>
+    <div class="showb">${ribbonSVG('rosette',54)}<div><p>A grand glass house for prize flowers: orchids, roses, peonies and calla lilies, grown for the Best Homes and Gardens shows. Only you can work in it, and its plants need misting, staking and deadheading on time. At year end every entry you shipped is judged together, and a high average wins ribbons and prize money.</p>
+    ${S.show?'<b class="ok">Built</b>':S.showOpen?`<p>${fmt(SHOW_COST)}, then ${fmt(SHOW_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="showB"${plan?'':' disabled'}>Build for ${fmt(SHOW_COST)}</button>`:`<span class="lockc" style="--sc:#8a6a12">${tico('lock',14)}Opens the first time you earn 5 stars</span>`}</div></div>
+    ${S.showOpen?premHTML(plan):''}
+    <h3 class="uh3">Succulent house</h3>
+    <div class="showb sucb"><img src="${spriteURL('suc_echeveria_3','12 -4 40 40')}" alt="" style="width:54px;height:54px;flex:none"><div><p>A shop beside the greenhouses. Plant pups on its tables; they need little care, keep growing from year to year, and get more valuable as they grow. Customers walk in to buy them, and only you can serve them.</p>
+    ${sucOn()?'<b class="ok">Built</b>':stage()<SUC_LV?lockChip(SUC_LV):`<p>${fmt(SUC_COST)}, then ${fmt(SUC_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="sucB"${plan?'':' disabled'}>Build for ${fmt(SUC_COST)}</button>`}</div></div>
+    <h3 class="uh3">Greenhouse cats</h3><p class="imeta">Cats are adopted at the homestead between years, with stars. Each one helps in her own way.</p>
+    <div class="catnote">${liveCats().map(c=>`<span><img src="${catURL(c.id)}" alt=""><b>${c.name}</b>&nbsp;${CAT_BONUS[c.id].toLowerCase()}</span>`).join('')}</div>`;
+}
+// ---------------- Decor: pick a piece, then where it goes ----------------
+function placeModal(k){
+  S.place=S.place||{};const b=dBase(k),free=decOwned(k)-decUsed(k);
+  const rows=decoHouses().map(h=>{const sl=S.place[h]||[];const spots=[0,2,3,1,4].filter(i=>decFits(k,i));if(!spots.length)return'';
+    return`<div class="phouse"><b>${hName(h)}</b><div class="pspots">${spots.map(i=>{const cur=sl[i],lk=!spotOpen(i)&&!cur,here=cur===k;
+      return`<button type="button" class="pspot${here?' here':''}${lk?' lk':''}" data-ps="${h}:${i}"${lk||here?' disabled':''}><span class="pth">${cur?`<img src="${spriteURL('deco_'+dBase(cur),'8 4 48 48')}" alt="">`:lk?tico('lock',18):'<em>+</em>'}</span><b>${DSPOT[i].n}</b><small>${here?'Up here now':lk?`Opens at level ${DSPOT_LV[i]}`:cur?`Swap out the ${dName(cur).toLowerCase()}`:'Empty'}</small></button>`;}).join('')}</div></div>`;}).join('');
+  const placed=[];decoHouses().forEach(h=>((S.place[h]||[])).forEach((x,i)=>{if(x===k)placed.push([h,i]);}));
+  modal(`<div class="phd"><span class="ic">${`<img src="${spriteURL('deco_'+b,'8 4 48 48')}" alt="" style="width:54px">`}</span><div><h2>Put up the ${dName(k).toLowerCase()}</h2><p class="imeta">It goes on: ${decWhere(b).toLowerCase()}. ${free>0?`${free} in your collection to put up.`:'All of them are up: picking a spot moves one.'} A piece you swap out goes back to your collection.</p></div></div>
+    ${rows||'<p>None of your houses has a spot it fits yet.</p>'}
+    ${placed.length?`<div class="pdown">${placed.map(([h,i])=>`<button type="button" class="btn sm" data-pdown="${h}:${i}">Take it down from ${hName(h)} (${DSPOT[i].n.toLowerCase()})</button>`).join('')}</div>`:''}
+    <div class="ab2"><button class="btn go" type="button" id="plDone">Done</button></div>`);
+  const put=(h,i)=>{S.place[h]=S.place[h]||[null,null,null,null,null];
+    if(decOwned(k)-decUsed(k)<=0){const from=placed.find(([a,j])=>!(a===h&&j===i));if(!from)return;S.place[from[0]][from[1]]=null;}
+    const was=S.place[h][i];S.place[h][i]=k;save();toast('good',`${dName(k)} is up in ${hName(h)}${was?`; the ${dName(was).toLowerCase()} went back to your collection`:''}`);closeModal();renderSheet();};
+  $('mbox').querySelectorAll('[data-ps]').forEach(e=>e.onclick=()=>{const [h,i]=e.dataset.ps.split(':').map(Number);put(h,i);});
+  $('mbox').querySelectorAll('[data-pdown]').forEach(e=>e.onclick=()=>{const [h,i]=e.dataset.pdown.split(':').map(Number);S.place[h][i]=null;save();closeModal();renderSheet();toast('good',`${dName(k)} taken down and back in your collection`);});
+  $('plDone').onclick=closeModal;
+}
 function buyDeco(k){const D=DECO[k];if(!D||!D.st||!spendStars(D.st))return;S.deco=S.deco||{};S.deco[k]=(S.deco[k]||0)+1;save();toast('good',`${D.n} bought. Place it in a house`);renderSheet();hud();}
 function decoHTML(plan){
   S.place=S.place||{};
-  const fest=Object.keys(DECO).filter(k=>!DECO[k].st&&!DECO[k].wk),store=Object.keys(DECO).filter(k=>DECO[k].st),wkd=Object.keys(DECO).filter(k=>DECO[k].wk&&decOwned(k));
-  const houses=decoHouses().map(h=>`<div class="dhouse"><b>${hName(h)}</b><div class="dslots">${[0,2,3,1,4].map(i=>{const k=(S.place[h]||[])[i];if(!spotOpen(i)&&!k)return`<button type="button" class="dslot lk" disabled aria-label="${DSPOT[i].n}, opens at level ${DSPOT_LV[i]}">🔒<i>Lv ${DSPOT_LV[i]}</i></button>`;return`<button type="button" class="dslot${k?' has':''}${isGold(k)?' gold':''}" data-ds="${h}:${i}" aria-label="${DSPOT[i].n}">${k?`<img src="${spriteURL('deco_'+dBase(k),'8 4 48 48')}" alt="${dName(k)}">`:'+'}<i>${DSPOT[i].s}</i></button>`;}).join('')}</div></div>`).join('');
-  return`<p style="margin:0 2px 10px;color:var(--mute);font-size:14px">Each house starts with two spots on its frame, the doorway and a garland along the back wall. More open as the nursery grows. Festival decorations give a small boost to their house.${spoil()||Object.keys(S.goldD||{}).length?' Every second win of a festival brings its decoration in gold, with twice the boost.':''} Most store items are just for fun.</p>
-    ${houses}
+  return`<p class="imeta" style="margin:0 2px 4px">Tap a piece to see it and put it up. Each house has spots on its frame: the doorway and a back-wall garland to start, then a wall piece (level 6), a side garland (9) and a side ledge (12). Festival decorations give a small boost to their house${Object.keys(S.goldD||{}).length?', gold ones twice as much':''}. An orange dot means it isn’t up yet.</p>
     ${invHTML()}
     <p class="imeta" style="margin-top:12px">Everyday pieces and the odd rare find are sold at the decor shop, on the lane beside the homestead.</p>`;
 }
@@ -3768,7 +3846,7 @@ const TIPS=[
  {id:'veg',tag:'VEGETABLES',when:()=>inPlan()&&stage()>=VEG_LV&&!vegOn()&&S.period<=1,steps:[
    {el:'[data-tab="build"]',t:'You can now grow vegetable starts. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
-   {el:()=>sel$('[data-spec$=":veg"]')||sel$('.uprow'),t:'Turn an empty house into a vegetable house. Vegetables only grow there, at half the upkeep, and their jobs go faster. It brings a spring vegetable contract (the big money), a smaller fall run, and herb and greens orders all year.',ok:1}]},
+   {el:()=>sel$('[data-spec$=":veg"]')||sel$('.hcard'),t:'Turn an empty house into a vegetable house. Vegetables only grow there, at half the upkeep, and their jobs go faster. It brings a spring vegetable contract (the big money), a smaller fall run, and herb and greens orders all year.',ok:1}]},
  {id:'vegord',tag:'VEGETABLE ORDERS',when:()=>inPlan()&&tab==='orders'&&S.offers.some(o=>o.veg),steps:[
    {el:()=>sel$('.pbar')||sel$('.hc:not(.empty)'),t:'Your vegetable orders come first. They\u2019re ready the period you plant them. Plant or bin each one; every line you bin cuts the contract bonus by a third.',ok:1}]},
  {id:'sucb',tag:'SUCCULENT HOUSE',when:()=>inPlan()&&stage()>=SUC_LV&&!sucOn(),steps:[
@@ -3783,10 +3861,12 @@ const TIPS=[
    {el:'#holdB',t:'Can\u2019t fit this one now? Your office manager can hold it until the next planning step, as long as there\u2019s still time to grow it. Two at a time.',ok:1}]},
  {id:'fest',tag:'FESTIVALS',when:()=>inPlan()&&tab==='orders'&&S.offers.some(o=>o.fest),steps:[
    {el:()=>sel$('.pbar')||sel$('.hc:not(.empty)'),t:'Festival orders come first, like vegetable orders, and are ready the period you plant them. Ship most of them and you earn the festival\u2019s decoration.',ok:1}]},
- {id:'decor',tag:'DECORATIONS',when:()=>inPlan()&&Object.keys(S.deco||{}).some(k=>decOwned(k)>decUsed(k)),steps:[
+ {id:'decor',tag:'DECORATIONS',modal:1,when:()=>inPlan()&&Object.keys(S.deco||{}).some(k=>decOwned(k)>decUsed(k)),steps:[
    {el:'[data-tab="build"]',t:'You have a decoration to place. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="decor"]',t:'Open Decor.',guide:1,done:()=>upSub==='decor'},
-   {el:'.dslot',t:'Each house starts with two spots on its frame: the doorway and a garland along the back wall. More open as the nursery grows. Tap one to place a decoration that fits there.',ok:1}]},
+   {el:()=>{const e=document.querySelector('.ibub .ifree');return e?sel$(`[data-inv="${e.closest('.ibub').dataset.inv}"]`):null;},t:'An orange dot means a piece isn\u2019t up yet. Tap it.',guide:1,done:()=>!!sel$('#iiPut')},
+   {el:'#iiPut',t:'Put it up.',guide:1,done:()=>!!sel$('.pspots')},
+   {el:()=>sel$('.pspots'),t:'Each house has spots on its frame: the doorway and a garland along the back wall to start, more as the nursery grows. Pick one. Anything already there goes back to your collection.',ok:1}]},
  {id:'glv',tag:'GROWER LEVEL',when:()=>inPlan()&&skPts()>0,steps:[
    {el:'[data-tab="crew"]',t:'You have a skill point to spend. Open the Crew tab.',guide:1,done:()=>tab==='crew'},
    {el:'#skB',t:'Every job you do yourself earns experience, and each level gives a skill point. Open your skills.',guide:1,done:()=>!!$('sktree')}]},
@@ -3842,7 +3922,7 @@ const TIPS=[
  {id:'propb',tag:'PROPAGATION HOUSE',when:()=>inPlan()&&stage()>=PROP_LV&&!propOn()&&S.period<=1,steps:[
    {el:'[data-tab="build"]',t:'You can now build a propagation house. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
-   {el:()=>sel$('[data-spec$=":prop"]')||sel$('.uprow'),t:'A propagation house takes no orders. Its benches grow plugs for your other houses, so planting is free while its strike rate stays at 85% or more. A propagator runs it.',ok:1}]},
+   {el:()=>sel$('[data-spec$=":prop"]')||sel$('.hcard'),t:'A propagation house takes no orders. Its benches grow plugs for your other houses, so planting is free while its strike rate stays at 85% or more. A propagator runs it.',ok:1}]},
  {id:'propjob',tag:'PROPAGATION',when:()=>running()&&hasT(t=>t.type==='prop'),steps:[
    {el:iconOf(t=>t.type==='prop'),t:'Your propagation house needs sticking, misting and cleaning. Missed jobs lower the strike rate. Below 85% it goes on probation and you pay 35% of planting costs until it runs well two periods in a row. Bought varieties owe a 10% royalty per plug until you’ve paid their genetics price once.',ok:1}]},
  {id:'build',tag:'BUILD SOMETHING',when:()=>S.phase==='home'&&$('modal').hidden&&!HJ.length&&S.tips.home&&LOTS.some(l=>!l.pre&&lotState(l.id).clear&&!lotState(l.id).b),steps:[
@@ -3858,7 +3938,7 @@ const TIPS=[
  {id:'golddeco',tag:'GOLD DECORATION',when:()=>inPlan()&&Object.keys(S.goldD||{}).some(k=>decOwned('g:'+k)>decUsed('g:'+k)),steps:[
    {el:'[data-tab="build"]',t:'You won a festival for the second time and earned its decoration in gold. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="decor"]',t:'Open Decor.',guide:1,done:()=>upSub==='decor'},
-   {el:()=>sel$('.dopt.gold')||sel$('.dslot'),t:'Gold decorations give twice the boost of the plain one. Place it on the house where that boost helps most.',ok:1}]},
+   {el:()=>sel$('.ibub.gold')||sel$('.ibub'),t:'Gold decorations give twice the boost of the plain one. Place it on the house where that boost helps most.',ok:1}]},
  {id:'hats',tag:'CAT HATS',when:()=>S.phase==='home'&&$('modal').hidden&&!HJ.length&&Object.keys(S.hats||{}).length>0&&S.cats.length>0,steps:[
    {el:()=>lotFocus(lotOf('L01')),t:'You have a hat for the cats (they come with gold festival wins and weekly prizes). Tap the cat house and open the wardrobe: cats can wear each festival’s hat while it’s on, or one hat every day. Just for looks.',ok:1}]},
  {id:'adopt',tag:'CATS',when:()=>S.phase==='home'&&$('modal').hidden&&(S.stars||0)>=CAT_COST&&S.cats.length<catCap()&&!HJ.length,steps:[
@@ -4397,21 +4477,8 @@ function renderSheet(){
     const subs=upSubs();if(!subs.some(x=>x[0]===upSub))upSub='equip';
     body=`<div class="bhead"><h2>Build and upgrade ${plan?'':'<span class="paused">Paused</span>'}<small>Upgrades work in every greenhouse, last for good and show up in the houses. You can buy them any time.</small></h2></div>
       <div class="usub" role="tablist">${subs.map(([k,n,b])=>`<button type="button" data-sub="${k}" class="${upSub===k?'on':''}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</div>
-      ${upSub==='bank'&&false?bankHTML(plan):upSub==='decor'?decoHTML(plan):upSub==='veg'?vegHTML(plan):upSub==='gen'?`<h3 style="margin:4px 2px 0;font-size:18px">Genetics</h3><p style="margin:2px 2px 0;color:var(--mute);font-size:14px">Customers ask for every variety. You can only take orders for the ones you grow.</p>
-      <div class="gens">${Object.entries(CROPS).filter(([k])=>!notFlower(k)).map(([k,C])=>`<div class="gen${owns(k)?' own':''}">${cropPill(k)}<span class="gi">${C.g} period${C.g>1?'s':''} · ${fmt(C.price)}/flat<br>Ships ${C.sell.length>=7?'all year':C.sell.map(p=>PSH[p]).join(', ')}</span>${owns(k)?'<b class="ok">Growing</b>':!cropOpen(k)?lockChip(GATE_GEN[k]):`<button class="btn sun" type="button" data-gen="${k}">${fmt(GEN[k])}${S.cash<GEN[k]?'<small class="oc">short</small>':''}</button>`}</div>`).join('')}</div>`:upSub==='houses'?`<h3 style="margin:4px 2px 0;font-size:18px">Greenhouses</h3><p style="margin:2px 2px 0;color:var(--mute);font-size:14px">Build up to four greenhouses side by side, then add floors on top of them. Each house adds eight benches with its own heater, pests and watering. Upper floors are reached by a lift. Trucks load at ${bayCount()} loading bay${bayCount()>1?'s':''} on the dock behind houses 1 and 2; more bays open at 2, 4 and 7 houses, and each needs someone to load it.</p>
-      <div class="build"><div class="hgrid">${[2,1,0].map(L=>`<span class="hl">${L?'Floor '+(L+1):'Ground'}</span>`+[0,1,2,3].map(s=>{const h=L*4+s;return`<i class="${h<S.floors?'on':h===S.floors?'nx':''}">${h<S.floors?h+1:h===S.floors?'+':''}</i>`;}).join('')).join('')}</div>
-      ${next&&S.floors>=houseCap()?`<h3>House ${S.floors+1}</h3><p>${lockChip(HOUSE_CAP.findIndex(c=>c>S.floors))}</p><p style="margin-top:8px;color:var(--mute)">Hit your yearly goals to open more houses. See the Ledger tab.</p>`:next?`<h3>Build house ${S.floors+1} (${levelName(lvOf(S.floors))})</h3><p>${fmt(next)}${S.cash<next?` (you're ${fmt(next-S.cash)} short, see the bank above)`:' now'}, then ${fmt(nextHouseOH())} more upkeep each period (each house costs a little more to run than the last). Brings more orders each round. You can't keep up with two houses alone, so hire crew before you start the next period.</p><button class="btn sun" type="button" id="buildB"${plan?'':' disabled'}>Build for ${fmt(next)}</button>${plan?'':'<p style="margin-top:8px">You can build between periods.</p>'}`:'<h3>Every lot and floor is built</h3>'}</div>
-      ${specHTML(plan)}
-      ${S.floors>1?`<h3 style="margin:18px 2px 0;font-size:18px">Sell a greenhouse</h3><div class="uprow">${svgIcon('floor',40)}<div class="rn"><b>Sell ${floorName(S.floors-1)}</b><span>${fmt(sellValue())} now. Its crew${specOf(S.floors-1)?' and its specialty':''} go with it; decorations come back to storage. Only your newest house can be sold, and it has to be empty.</span></div><button class="btn" type="button" id="sellH"${plan&&!S.plots.some(pl=>!pl.done&&plotF(pl)===S.floors-1)?'':' disabled'}>Sell · ${fmt(sellValue())}</button></div>`:''}
-      <h3 style="margin:18px 2px 0;font-size:18px">Showcase house</h3>
-      <div class="showb">${ribbonSVG('rosette',54)}<div><p>A grand glass house for prize flowers: orchids, roses, peonies and calla lilies, grown for the Best Homes and Gardens shows. Only you can work in it, and its plants need misting, staking and deadheading on time. They sell for a lot. At year end every entry you shipped is judged together, and a high average wins ribbons and prize money.</p>
-      ${S.show?'<b class="ok">Built</b>':S.showOpen?`<p>${fmt(SHOW_COST)}, then ${fmt(SHOW_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="showB"${plan?'':' disabled'}>Build for ${fmt(SHOW_COST)}</button>`:`<span class="lockc" style="--sc:#8a6a12">${tico('lock',14)}Opens the first time you earn 5 stars</span>`}</div></div>
-      ${S.showOpen?premHTML(plan):''}
-      <h3 style="margin:18px 2px 0;font-size:18px">Succulent house</h3>
-      <div class="showb sucb"><img src="${spriteURL('suc_echeveria_3','12 -4 40 40')}" alt="" style="width:54px;height:54px;flex:none"><div><p>A shop beside the greenhouses. Plant pups on its tables; they need little care, keep growing from year to year, and get more valuable as they grow. Customers walk in to buy them, and only you can serve them.</p>
-      ${sucOn()?'<b class="ok">Built</b>':stage()<SUC_LV?lockChip(SUC_LV):`<p>${fmt(SUC_COST)}, then ${fmt(SUC_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="sucB"${plan?'':' disabled'}>Build for ${fmt(SUC_COST)}</button>`}</div></div>
-      <h3 style="margin:18px 2px 0;font-size:18px">Greenhouse cats</h3><p style="margin:2px 2px 0;color:var(--mute);font-size:14px">Cats are adopted at the homestead between years, with stars. Each one helps in her own way.</p>
-      <div class="catnote">${liveCats().map(c=>`<span><img src="${catURL(c.id)}" alt=""><b>${c.name}</b>&nbsp;${CAT_BONUS[c.id].toLowerCase()}</span>`).join('')}</div>`:`${upRowsHTML()}`}`;
+      ${upSub==='bank'&&false?bankHTML(plan):upSub==='decor'?decoHTML(plan):upSub==='gen'?`<h3 style="margin:4px 2px 0;font-size:18px">Genetics</h3><p style="margin:2px 2px 0;color:var(--mute);font-size:14px">Customers ask for every variety. You can only take orders for the ones you grow.</p>
+      <div class="gens">${Object.entries(CROPS).filter(([k])=>!notFlower(k)).map(([k,C])=>`<div class="gen${owns(k)?' own':''}">${cropPill(k)}<span class="gi">${C.g} period${C.g>1?'s':''} · ${fmt(C.price)}/flat<br>Ships ${C.sell.length>=7?'all year':C.sell.map(p=>PSH[p]).join(', ')}</span>${owns(k)?'<b class="ok">Growing</b>':!cropOpen(k)?lockChip(GATE_GEN[k]):`<button class="btn sun" type="button" data-gen="${k}">${fmt(GEN[k])}${S.cash<GEN[k]?'<small class="oc">short</small>':''}</button>`}</div>`).join('')}</div>`:upSub==='houses'?housesHTML(plan):`${upRowsHTML()}`}`;
   }
   const hint=tab==='cust'?'Your reputation in the top bar is the average across customers. Standing slips a little every period, more on higher magazine ladders; full, on-time trucks keep it up.':tab==='orders'?(placing?(HOVER?'Each square is one bench for one period. Point at the board to preview, click to place. Press R or ⟳ to rotate.':'Each square is one bench for one period. Tap or slide to preview, then tap it again or press Place. ⟳ rotates.'):(sel?(sel.offer?'Tap a row to drop it. Green cells are free.':`Drag it to another row, or tap × to remove it.<br><span class="grow"><button class="btn" type="button" id="gUp">+ bench (10 more)</button><button class="btn" type="button" id="gDn">− bench</button></span>`):'Hatched blocks are planned, solid ones are growing. The black line is now. Each block shows flats you have over flats ordered, and what the order pays.')):tab==='trees'?'Tree sales count toward this year\u2019s revenue.':`Upkeep ${fmt(upkeep())}${taxOn()?` (half price until the end of year ${TAX_Y}, then ${fmt(upkeepFull())})`:''} + crew ${fmt(crewCost())} each period.`;
   const prevScr=$('scr'),keep=prevScr&&lastTab===tab?prevScr.scrollTop:0;lastTab=tab;
@@ -4785,7 +4852,7 @@ function spriteURL(id,vb){const k='s_'+id+vb;if(fURL[k])return fURL[k];const d=a
 let upSub='equip';
 function upSubs(){
   const gens=Object.keys(CROPS).filter(k=>!notFlower(k)&&!owns(k)&&cropOpen(k)).length,house=(S.floors<MAXF&&S.floors<houseCap()?1:0)+(S.showOpen&&!S.show?1:0)+(stage()>=SUC_LV&&!sucOn()?1:0);
-  return[['equip','Equipment',0],['gen','Varieties',gens],['houses','Houses',house],['veg','Veg',stage()>=VEG_LV&&!vegOn()?1:0],...(decorOpen()?[['decor','Decor',Object.keys(S.deco||{}).reduce((a,k)=>a+Math.max(0,decOwned(k)-decUsed(k)),0)]]:[])];
+  return[['equip','Equipment',0],['gen','Varieties',gens],['houses','Houses',house+(stage()>=VEG_LV&&!vegOn()?1:0)],...(decorOpen()?[['decor','Decor',Object.keys(S.deco||{}).reduce((a,k)=>a+Math.max(0,decOwned(k)-decUsed(k)),0)]]:[])];
 }
 const PNS=ps=>ps.map(p=>PN[p].toLowerCase()).join(', ').replace(/, ([^,]*)$/,' and $1');
 // ---- the almanac: good-to-know data for the year ahead ----
