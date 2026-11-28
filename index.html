@@ -249,6 +249,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gres{text-align:center}.gres .burst{display:grid;place-items:center;margin:4px auto 8px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#fff6c8 0 45%,transparent 46%),repeating-conic-gradient(#f2c230 0 10deg,#fff3b0 10deg 20deg)}
 .gres.no .burst{background:radial-gradient(circle,#f1ede2 0 45%,transparent 46%),repeating-conic-gradient(#ddd6c4 0 10deg,#eee8da 10deg 20deg);filter:grayscale(.4)}
 .gres .rws{justify-content:center}
+.ycoach{background:#fff7e6;border:2px solid #f0c977;border-radius:14px;padding:10px 12px;margin:10px 0;text-align:left}.ycoach>b{display:block;font-size:15px;color:#7a4b00;margin-bottom:4px}.ycoach>div{display:flex;gap:10px;align-items:flex-start;margin-top:8px;font-size:14px;line-height:1.4;color:#4a3a1a}.ycoach>div .ic{flex:none}
 .taxb{display:flex;gap:12px;align-items:center;background:#eef6ea;border:2px solid #b9dfc0;color:#244a30;border-radius:14px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.4;text-align:left}.taxb b{display:block;color:#1d3326;font-size:15px}.taxb.last{background:#fff6e0;border-color:#ecd48e;color:#5a4300}.taxb.over{background:#f4f1e8;border-color:#ddd6c4;color:#4a4a40}.taxb .ic{flex:none}.taxb>span{flex:1;text-align:left}
 .taxpips{display:flex;gap:5px;margin-top:6px}.taxpips em{width:26px;height:7px;border-radius:4px;background:#2f8a4e}.taxpips em.used{background:#cfd8cc}.taxpips em.now{background:#2f8a4e;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #2f8a4e}.taxb.last .taxpips em.now{background:#e0a020;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #e0a020}
 .hmg button.sp-veg{box-shadow:inset 0 -4px 0 #5f8f2a}.hmg button.sp-prop{box-shadow:inset 0 -4px 0 #2f9b8f}
@@ -999,6 +1000,11 @@ const PROP_LV=13,SPEC_COST={veg:5000,prop:8000},SPEC_BACK=3000,SPEC_MAX={veg:2,p
 const SPEC_UP={veg:-.5,prop:.4};// change to that house's share of upkeep
 const specOf=h=>(S&&S.spec&&S.spec[h])||'';
 const specHouses=k=>{if(!S)return[];const a=[];for(let h=0;h<S.floors;h++)if(specOf(h)===k)a.push(h);return a;};
+// from level 11, a nursery with 3+ flower houses and room for another specialty house gets nudged toward one
+const SPEC_NUDGE_LV=11;
+const specRoom=()=>!!S&&stage()>=SPEC_NUDGE_LV&&regHouses().length>=3&&((specOpen('veg')&&specHouses('veg').length<SPEC_MAX.veg)||(specOpen('prop')&&specHouses('prop').length<SPEC_MAX.prop));
+const specNudgeTxt=()=>{const v=specHouses('veg').length,pOK=specOpen('prop')&&!specHouses('prop').length;
+  return(v===0?'A vegetable house runs at half the upkeep and brings its own contracts, so its benches earn more than a flower house’s.':v<SPEC_MAX.veg?'A second vegetable house doubles the size of the vegetable contracts you’re offered, at half the upkeep of a flower house.':'')+(pOK?' A propagation house cuts your planting costs by 60% while it runs well.':'');};
 const regHouses=()=>{const a=[];for(let h=0;h<S.floors;h++)if(!specOf(h))a.push(h);return a;};
 const specOpen=k=>stage()>=(k==='veg'?VEG_LV:PROP_LV);
 const homeOK=(role,h)=>role==='olr'?specOf(h)==='veg':role==='prop'?specOf(h)==='prop':h===SH||specOf(h)!=='prop';
@@ -3551,20 +3557,52 @@ function sellHouse(){
   toast('cash',`Sold ${floorName(h)} for ${fmt(v)}${gone.length?`. ${gone.length} crew went with it`:''}${owed?`, and their ${fmt(owed)} back pay was settled`:''}`);
   return true;
 }
+// ---- coaching after a year that ended broke: what went wrong on this try, in numbers, and what to change ----
+function coachOf(short){
+  const y=S.ys||{},rev=y.rev||0,pc=v=>rev>0?Math.round(v/rev*100):0,idle=S.crew.filter(r=>r.role!=='prize'&&((r.rust||0)>0||r.slack));
+  let util=null;try{const cap=(y.cap||[]).reduce((a,c)=>a+(c||0),0),used=S.plots.filter(pl=>plotF(pl)!==SH&&!specOf(plotF(pl))).reduce((a,pl)=>a+pl.rows.length*(Math.min(7,pl.e)-Math.max(0,pl.s)+1),0);if(cap)util=Math.min(100,Math.round(used/cap*100));}catch(e){}
+  return{short,build:Math.round(y.build||0),missed:y.missed||0,wages:pc(y.crew||0),crew:S.crew.length,houses:S.floors,idle:idle.length,idleW:idle.reduce((a,r)=>a+wageOf(r),0),loans:Math.round((S.loans||[]).reduce((a,l)=>a+l.left,0)),interest:Math.round(y.interest||0),borrowed:Math.round(y.loanIn||0),util};
+}
+function coachTips(c){
+  const t=[];
+  if(c.build>=1500&&c.build>=c.short*.4)t.push(['floor',`You spent <b>${fmt(c.build)}</b> on houses, equipment and other buys this try, and ended ${fmt(c.short)} short. Next try, buy only with a payroll and a period of upkeep still in hand. You’ll get a warning before a purchase or a hire cuts into that.`]);
+  if(c.missed)t.push(['cash',`You missed <b>${c.missed} payday${c.missed>1?'s':''}</b>. Back pay piles up, crew unpaid twice in a row may quit, and on-the-spot replacements cost more.`]);
+  if(c.idle>=2)t.push(['crew',`Wages took <b>${c.wages}%</b> of sales, and ${c.idle} of your ${c.crew} crew had little to do (${fmt(c.idleW)} a period between them). Let some go on the Crew tab, or book more benches for them.`]);
+  else if(c.wages>=45)t.push(['crew',`Wages took <b>${c.wages}%</b> of sales with ${c.crew} crew for ${c.houses} house${c.houses>1?'s':''}. Fewer, busier crew go further.`]);
+  if(c.loans>0&&(c.interest>0||c.borrowed>0))t.push(['bad',`You still owe <b>${fmt(c.loans)}</b> on loans${c.interest?` and paid ${fmt(c.interest)} in interest`:''}. Payments come out every period, so borrowing to buy rarely pays back the same year.`]);
+  if(c.util!=null&&c.util<65)t.push(['bench',`Your benches were only <b>${c.util}%</b> full. Empty benches still cost upkeep, so book more orders before each period starts.`]);
+  return t.slice(0,3);
+}
+// on a retry after a broke try, warn before a purchase or hire leaves less than next period's bills
+const billsNext=()=>payroll()+upkeep()+loanPay();
+let guardBtn=null;
+try{document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('button');if(b&&!b.closest('#guardBox'))guardBtn=b;},true);}catch(e){}
+function guardSpend(cost,what,addWage){
+  if(window.__quiet||S.phase!=='plan'||!(S.fail&&S.fail.year===S.year&&(S.fail.broke||0)>=1)||S.guardOK===S.year*10+S.period)return true;
+  const need=billsNext()+(addWage||0),left=S.cash-cost;if(left>=need)return true;
+  const btn=guardBtn;
+  modal(`<div id="guardBox"><h2>Keep enough for the bills?</h2><p>${cost?`${esc(what)} leaves you ${fmt(left)}.`:`Hiring adds ${fmt(addWage)} a period.`} Next period’s payroll${loanPay()?', upkeep and loan payments':' and upkeep'} come to about <b>${fmt(need)}</b>${cost?'':`, and you have ${fmt(S.cash)}`}. Your last try at this year ran out of money.</p>
+    <div class="ab2"><button class="btn" type="button" id="gdGo">Do it anyway</button><button class="btn go" type="button" id="gdNo">Keep the cash</button></div></div>`);
+  $('gdNo').onclick=closeModal;
+  $('gdGo').onclick=()=>{S.guardOK=S.year*10+S.period;closeModal();if(btn&&document.body.contains(btn)&&!btn.closest('#mbox'))btn.click();else toast('good','Tap it again to go ahead');};
+  return false;
+}
 function failYear(why,rv){
   const ck=yearCk||(()=>{try{return localStorage.getItem('gy8ck');}catch(e){return null;}})();
   let d=null;try{d=ck&&JSON.parse(ck);}catch(e){}
   if(!d||d.year!==S.year){S.lost=why==='rep'?'rep':'bank';gameOver();return;}
   let carry=null;if(why!=='rep'){try{const st0=stage(),g0=stg(st0).goal,y0=S.ys,rp0=avgRep(),m0=magScore(y0,rp0),rk0=rivalTable(S.year,m0).findIndex(x=>x.me)+1;if(g0.k!=='learn'&&goalMet(g0,y0,m0,rk0,rp0))carry={st:st0,g:g0};}catch(e){}}
   const yy=S.ys||{},cause=yy.rev>0?`Wages were ${Math.round((yy.crew||0)/yy.rev*100)}% of your sales and upkeep ${Math.round((yy.overhead||0)/yy.rev*100)}%.`:'';
-  const y=S.year,prev=S.fail&&S.fail.year===y?S.fail:{n:0,worst:0},n=prev.n+1,short=Math.max(0,yearShort()),worst=Math.max(prev.worst,short,why==='rep'?Math.round(payroll()*4):0);
+  const y=S.year,prev=S.fail&&S.fail.year===y?S.fail:{n:0,worst:0},n=prev.n+1,short=Math.max(0,yearShort()),broke=(prev.broke||0)+(why==='red'?1:0),coach=why==='red'?coachOf(short):null,worst=Math.max(prev.worst,short,why==='rep'?Math.round(payroll()*4):0);
   S.failLog=(S.failLog||[]).concat([{year:y,why,period:S.period,cash:Math.round(S.cash),owed:unpaid(),floors:S.floors,crew:S.crew.length,roles:S.crew.map(r=>r.role).join(','),rev:Math.round(yy.rev||0),wages:Math.round(yy.crew||0),up:Math.round(yy.overhead||0),plugs:Math.round(yy.plugs||0),rep:Math.round(avgRep())}]);
   const keep={};KEEP.forEach(k=>{if(S[k]!==undefined)keep[k]=S[k];});
   if(d.assist&&d.assist.year===y){d.cash-=d.assist.amt;delete d.assist;}// take back the last stipend so they don't stack
-  decoFix(d);S=d;Object.assign(S,keep);S.fail={year:y,n,worst};
+  decoFix(d);S=d;Object.assign(S,keep);S.fail={year:y,n,worst,broke};
   if(carry){const g=carry.g;if(g.yrs>1){const run=(S.gRun&&S.gRun.st===carry.st?S.gRun.n:0)+1;if(run>=g.yrs){S.stage=carry.st+1;S.gRun={st:carry.st+1,n:0};}else S.gRun={st:carry.st,n:run};S.gDone={year:y};}else{S.stage=carry.st+1;}
     if(S.stage>carry.st){S.lvCarry={year:y,from:carry.st};const cr=rewardsOf(carry.st+1).find(r=>r.t==='cash');if(cr)S.cash+=cr.n;}}
   const stip=0;
+  // a restart at a big nursery with room for specialty houses: show the specialty-house tour again (once per failed year)
+  const specNudge=specRoom();if(specNudge&&S.tips&&S.tips.spec11&&S.specNudgeY!==y){delete S.tips.spec11;S.specNudgeY=y;}
   yearCk=JSON.stringify(S);try{localStorage.setItem('gy8ck',yearCk);}catch(e){}
   viewF=0;staff=[];syncStaff();syncRobo();me.task=null;me.path=[];
   if(window.__quiet){S.phase='home';return;}
@@ -3572,7 +3610,9 @@ function failYear(why,rv){
   const carryTxt=carry?(S.stage>carry.st?`<div class="taxb">${stageBadge(S.stage,40)}<span><b>Your goal carries over: you’re now ${stg(S.stage).n.toLowerCase()}</b> You hit “${esc(goalText(carry.g))}” on this try, so the level-up stands and its unlocks are yours for the replay. The replay only has to pass the year review.</span></div>`:`<div class="taxb">${svgIcon('star',40)}<span><b>Your goal year counts</b> You hit “${esc(goalText(carry.g))}” on this try; it counts toward the years in a row.</span></div>`):'';
   modal(`<h2>Year ${y} starts over</h2><p>${why==='review'?`The year review came up short: you hit ${rv.hit} of 4 targets (${rv.items.filter(i=>!i.ok).map(i=>`${i.n.toLowerCase()} ${i.now} against ${i.goal}`).join('; ')}).`:why==='rep'?'Every customer wrote you off.':`You ended the year ${fmt(short)} in the red${unpaid()?', counting wages you still owe':''}.`} ${cause} The year starts again from the homestead, the way you left it. Your grower keeps the experience and skills from this try.</p>
     ${carryTxt}
-    ${S.floors>1?`<div class="taxb last">${svgIcon('floor',40)}<span><b>Too big to keep up?</b> You can sell ${floorName(S.floors-1)} for ${fmt(sellValue())}. Its crew${specOf(S.floors-1)?' and its specialty':''} go with it; decorations come back to storage. A smaller nursery is cheaper to run.</span></div>`:''}
+    ${coach&&broke>=2?`<div class="ycoach"><b>Coach: ${broke} tries at this year ended broke</b>${coachTips(coach).map(([ic,t])=>`<div>${svgIcon(ic,32)}<span>${t}</span></div>`).join('')||`<div>${svgIcon('cash',32)}<span>Keep a payroll and a period of upkeep in hand before you buy or hire. You’ll get a warning before a purchase cuts into that.</span></div>`}</div>`:coach?`<p class="dim">Next try, you’ll get a warning before a purchase or a hire leaves less than next period’s bills.</p>`:''}
+    ${specNudge?`<div class="taxb">${svgIcon('soil',40)}<span><b>Room for a specialty house</b> ${specNudgeTxt()} ${S.tipsOff?'Convert one in Upgrades > Houses.':'You’ll get a short tour when you start planning.'}</span></div>`:''}
+    ${S.floors>1?`<div class="taxb last">${svgIcon('floor',40)}<span><b>Too big to keep up?</b> You can sell ${floorName(S.floors-1)} for ${fmt(sellValue())}. Its crew, equipment${specOf(S.floors-1)?' and specialty':''} go with it; decorations come back to storage. A smaller nursery is cheaper to run.</span></div>`:''}
     <p class="dim">Try ${n+1} at year ${y}.</p>
     <div class="ab2">${S.floors>1?`<button class="btn" type="button" id="fySell">Sell ${floorName(S.floors-1)}</button>`:''}<button class="btn go" type="button" id="fyOk">Back to the homestead</button></div>`);
   if($('fySell'))$('fySell').onclick=()=>{sellHouse();closeModal();};
@@ -4073,6 +4113,11 @@ const TIPS=[
    {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
    {el:()=>sel$('.btile.on:not(.ex):not(.sp-veg):not(.sp-prop)'),t:'Tap a house to open it.',guide:1,done:()=>!!sel$('#mbox [data-spec]')},
    {el:()=>sel$('#mbox [data-spec$=":prop"]')||sel$('#mbox .hcs'),t:'A propagation house takes no orders. Its benches grow plugs for your other houses, so planting from its plugs costs 60% less while its strike rate stays at 85% or more. A propagator runs it.',ok:1}]},
+ {id:'spec11',tag:'SPECIALTY HOUSES',modal:1,when:()=>inPlan()&&S.period<=1&&specRoom()&&!!(S.tips||{}).veg&&(stage()<PROP_LV||!!(S.tips||{}).propb),steps:[
+   {el:'[data-tab="build"]',t:()=>`Big nurseries lean on specialty houses. ${specNudgeTxt()} Open Upgrades.`,guide:1,done:()=>tab==='build'},
+   {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
+   {el:()=>sel$('.btile.on:not(.ex):not(.sp-veg):not(.sp-prop)'),t:'Tap a flower house to open it. It has to be empty to convert.',guide:1,done:()=>!!sel$('#mbox [data-spec]')},
+   {el:()=>sel$('#mbox .spb')||sel$('#mbox .hcs'),t:'Pick a specialty here. A specialty house takes no flower orders, so keep enough flower houses for your customers.',ok:1}]},
  {id:'propjob',tag:'PROPAGATION',when:()=>running()&&hasT(t=>t.type==='prop'),steps:[
    {el:iconOf(t=>t.type==='prop'),t:'Your propagation house needs sticking, misting and cleaning. Missed jobs lower the strike rate. Below 85% it goes on probation and you pay 35% of planting costs until it runs well two periods in a row. Bought varieties owe a 10% royalty per plug until you’ve paid their genetics price once.',ok:1}]},
  {id:'build',tag:'BUILD SOMETHING',when:()=>S.phase==='home'&&$('modal').hidden&&!HJ.length&&S.tips.home&&LOTS.some(l=>!l.pre&&lotState(l.id).clear&&!lotState(l.id).b),steps:[
@@ -4123,9 +4168,9 @@ function tipsTick(dt){
   pos('tring',x0,y0,x1-x0,y1-y0);
   const g=!!st.guide;['td1','td2','td3','td4'].forEach(id=>$(id).hidden=!g);
   if(g){pos('td1',0,0,innerWidth,y0);pos('td2',0,y1,innerWidth,innerHeight-y1);pos('td3',0,y0,x0,y1-y0);pos('td4',x1,y0,innerWidth-x1,y1-y0);}
-  const B=$('tbub');$('ttg').textContent=tipCur.tag||'';if($('ttx').textContent!==st.t)$('ttx').textContent=st.t;$('tok').hidden=!st.ok;
+  const B=$('tbub');$('ttg').textContent=tipCur.tag||'';{const tx=typeof st.t==='function'?st.t():st.t;if($('ttx').textContent!==tx)$('ttx').textContent=tx;}$('tok').hidden=!st.ok;
   // reading time: OK unlocks after a moment that scales with the text (longer in the first year), so tips don't get clicked away unread
-  if(tipReadFor!==st){tipReadFor=st;tipTaps0=bTaps;tipRead=Math.min(3.2,(S.year<=1?.9:.5)+st.t.length/(S.year<=1?70:110));const k=$('tok');k.style.setProperty('--rt',tipRead+'s');k.disabled=true;}
+  if(tipReadFor!==st){tipReadFor=st;tipTaps0=bTaps;tipRead=Math.min(3.2,(S.year<=1?.9:.5)+(typeof st.t==='function'?st.t():st.t).length/(S.year<=1?70:110));const k=$('tok');k.style.setProperty('--rt',tipRead+'s');k.disabled=true;}
   if(tipRead>0&&(tipRead-=dt)<=0)$('tok').disabled=false;$('tsk').textContent=g?'Skip':'Turn off tips';
   const bw=Math.min(320,innerWidth-24),bh=B.offsetHeight||110;B.style.width=bw+'px';
   const below=y1+14+bh<innerHeight-8||y0-14-bh<8,top=below?y1+14:y0-14-bh,left=clamp((x0+x1)/2-bw/2,12,innerWidth-bw-12);
@@ -4656,7 +4701,7 @@ function renderSheet(){
   el.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{const v=b.dataset.bt;bPanel(/^\d+$/.test(v)?+v:v);});
   el.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{const [h,i]=b.dataset.ds.split(':').map(Number);decoSlot(h,i);});{const w=el.querySelector('#wrB');if(w)w.onclick=wardrobeModal;}el.querySelectorAll('[data-invf]').forEach(b=>b.onclick=()=>{invF=b.dataset.invf;renderSheet();});el.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>invInfo(b.dataset.inv));el.querySelectorAll('[data-invq]').forEach(b=>b.onclick=()=>{const [f,w]=b.dataset.invq.split(':');toast('good',w==='hat'?`Win ${FESTS[f].n} twice for its cat hat`:w==='gold'?`Win ${FESTS[f].n} twice for its gold decoration`:`Win ${FESTS[f].n} to earn this one`);});
   el.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{upSub=b.dataset.sub;renderSheet();$('scr').scrollTop=0;});
-  el.querySelectorAll('[data-hire]').forEach(b=>b.onclick=()=>{if(S.phase!=='plan'||!crewRoom())return;hire(b.dataset.hire);const r=S.crew[S.crew.length-1];toast('good',`${r.name} joins as a ${ROLES[r.role].name.toLowerCase()}`);renderSheet();traySig='';renderTray();});
+  el.querySelectorAll('[data-hire]').forEach(b=>b.onclick=()=>{if(S.phase!=='plan'||!crewRoom())return;if(!guardSpend(0,'',roleCost(b.dataset.hire)))return;hire(b.dataset.hire);const r=S.crew[S.crew.length-1];toast('good',`${r.name} joins as a ${ROLES[r.role].name.toLowerCase()}`);renderSheet();traySig='';renderTray();});
   el.querySelectorAll('[data-fire]').forEach(b=>b.onclick=()=>{const r=fireCrew(b.dataset.fire);if(r)toast('bad',`You let ${r.name} go`);renderSheet();traySig='';renderTray();});
   el.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{setHome(b.dataset.home,+b.dataset.f);renderSheet();traySig='';renderTray();});
   const x=$('shX');if(x)x.onclick=closeSheet;
@@ -4684,7 +4729,7 @@ function renderSheet(){
   el.querySelectorAll('.tk').forEach(t=>t.addEventListener('click',e=>{if(e.target.closest('[data-dx],[data-gen]'))return;const of=S.offers.find(o=>o.id==t.dataset.of);if(of)startPlacing(of);}));
 }
 function spend(cost,what){
-  if(S.cash>=cost){S.cash-=cost;return true;}
+  if(S.cash>=cost){if(!guardSpend(cost,what))return false;S.cash-=cost;return true;}
   toast('bad',`Not enough cash for ${what}`);return false;
 }
 // ---------------- money: loans and payday ----------------
