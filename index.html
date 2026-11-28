@@ -1035,7 +1035,7 @@ function sucExpand(){if(!sucOn()||sucCap()>12||S.phase!=='plan')return;if(!spend
 function drawSucGround(){
   if(!sucOn()||viewF!==0)return;const ox=SUCO.ox,oy=SUCO.oy;
   box(ox-.25,oy-.25,0,9.5,7.5,6,['#eadcbc','#cdb88c','#b9a274']);
-  for(let u=0;u<9;u++)spr('wall_back|desert',u+ox,oy,6);for(let v=0;v<7;v++)spr('wall_left|desert',ox,v+oy,6);
+  for(let u=0;u<9;u++)if(u!==4)spr('wall_back|desert',u+ox,oy,6);for(let v=0;v<7;v++)spr('wall_left|desert',ox,v+oy,6);
 
 }
 function sucItems(now){
@@ -1077,21 +1077,27 @@ const treeVal=(t,k)=>{const T=TREES[t.sp],q=.4+.6*clamp(t.g,0,100)/100;return k=
 const treeWindow=()=>[2,3,6,7].includes(S.period);
 const gradeL=g=>g>=90?'A':g>=75?'B':g>=55?'C':'D';
 const treeAt=(x,y)=>{if(!fieldOpen())return false;for(const k in treesOf()){const p=spotXY(+k);if(p.x===x&&p.y===y)return true;}return false;};
+// Each spot in the field keeps its own care calendar, shifted round the year, so pruning and root-pruning don't all land
+// in late winter. Spots 0-7 each get a different period; the field never has more than a few routine jobs at once.
+const treeOff=sp=>(sp*3)%8;
+const treeDue=(list,c,sp)=>list.some(p=>(p+treeOff(sp))%8===c);
 function schedTreeJobs(c){
   if(!fieldOpen()||window.__quiet)return;
   if(S.ys.wx==null)almGen();
-  const storm=c===5&&S.ys.storm?Object.keys(treesOf()).sort(()=>rnd()-.5).slice(0,ri(1,3)).map(Number):[];
+  const storm=c===5&&S.ys.storm?Object.keys(treesOf()).sort(()=>rnd()-.5).slice(0,ri(1,3)).map(Number):[],jobs=[];
   for(const k in treesOf()){const t=treesOf()[k],T=TREES[t.sp],sp=+k,left=treeTot(t)-t.age;let job=null;
     if(t.sell)job='dig';
     else if(c===2&&T.frost&&S.ys.frost)job='frost';
     else if(storm.includes(sp))job='storm';
     else if(!t.staked||(T.stake2&&t.age>=8&&t.staked<2))job='stake';
-    else if(!t.rp&&left<=8&&left>2&&(c===1||c===6))job='root';
-    else if(T.prune.includes(c)&&t.age>=4)job='prune';
-    else if(c===4&&S.ys.dry&&t.age<16)job='water';
+    else if(!t.rp&&left<=8&&left>2&&treeDue([1,5],c,sp))job='root';
+    else if(treeDue(T.prune,c,sp)&&t.age>=4)job='prune';
+    else if(c===4+sp%2&&S.ys.dry&&t.age<16)job='water';// the dry spell runs all summer: half the field needs water early, half late
     else if(c===3&&rnd()<.08)job='borer';
-    if(job)S.events.push({at:PSEC*(.05+rnd()*.35),k:'tree',spot:sp,job});
+    if(job)jobs.push([sp,job]);
   }
+  // spaced out across the first 60% of the period rather than bunched at the start
+  jobs.sort(()=>rnd()-.5).forEach(([sp,job],i)=>S.events.push({at:PSEC*(.05+.55*(i+rnd())/jobs.length),k:'tree',spot:sp,job}));
 }
 function treeMiss(t){const tr=treesOf()[t.spot];if(!tr)return;const T=TREES[tr.sp];
   if(t.job==='dig'){toast('bad',`The buyer will come back for your ${T.n.toLowerCase()} next period`);return;}
@@ -1180,12 +1186,12 @@ const CREW_SPR={olr:'pot',prop:'water'},crewSpr=k=>CREW_SPR[k]||k;
 const WAGE_CUT=.95;
 // wages rise with the cost of living each new year; crop prices don't, so a nursery has to keep getting better to stay ahead
 const WAGE_INFL=.03,inflF=(y=S.year)=>Math.pow(1+WAGE_INFL,Math.max(0,y-1)),roleCost=k=>Math.round(ROLES[k].cost*inflF()/5)*5;// wages came down 5%; older saves get the cut once on load
-const SLOW0=1.6,SLOW_STEP=.06,VET=10;
+const SLOW0=1.6,SLOW_STEP=.06,VET=10,LOAD_MAX=1.25;// loaders top out at 80% speed: one good loader shouldn't carry three houses' trucks alone
 const NAMES=['Ana','Luis','Mara','Dev','Rosa','Jun','Tess','Omar','Kira','Ben','Lupe','Nate','Ivy','Raj','Sol','Wren','Cruz','Tam','Abby','Adel','Aiden','Alma','Amir','Andre','Anya','Archie','Ari','Ava','Beau','Bea','Bianca','Billie','Bo','Brooke','Caleb','Cam','Carmen','Cass','Cece','Chen','Cleo','Cody','Cora','Dale','Dana','Dante','Darius','Dee','Della','Dom','Eddie','Eli','Ella','Elena','Emeka','Emmy','Enzo','Esme','Faith','Farah','Felipe','Fern','Finn','Flo','Frankie','Gabe','Gemma','Gil','Gina','Grace','Gus','Hana','Hank','Harper','Hector','Hollis','Hugo','Ines','Ira','Isla','Jada','Jake','Jamal','Jay','Jess','Jo','Joel','Josie','June','Kai','Kat','Keisha','Kenji','Kit','Lars','Leah','Lena','Leo','Lia','Lila','Lou','Lucy','Mack','Mae','Malik','Manny','Marisol','Mateo','Maya','Mei','Milo','Mina','Moe','Nadia','Nell','Nico','Nina','Noor','Ola','Olive','Oscar','Pablo','Paz','Pearl','Pete','Pia','Quinn','Rafa','Ray','Reba','Remy','Rhea','Rico','Rita','Roo','Ruth','Sage','Sam','Sana','Santi','Sela','Shay','Sid','Sky','Sofia','Stan','Suki','Tariq','Tate','Teo','Theo','Tia','Tilly','Toby','Toni','Uma','Val','Vera','Vic','Vince','Wade','Willa','Xavi','Yara','Yusuf','Zane','Zara','Zeke','Zoe'];
 // a name nobody on the crew has; recent leavers are skipped too so a familiar name doesn't come straight back
 function freshName(avoid=[]){const used=new Set([...S.crew.map(r=>r.name),...(S.pastNames||[]),...avoid]);const free=NAMES.filter(n=>!used.has(n));const pool=free.length?free:NAMES.filter(n=>!S.crew.some(r=>r.name===n));if(!pool.length)return'Hand '+(S.crew.length+1);return pool[Math.floor(Math.random()*pool.length)];}
 const RUST_MAX=5,RUST_MIN=3;
-const slowOf=r=>r?(1+.05*(r.role!=='prize'?r.rust||0:0))*(S&&S.slowCrew===ckey()&&r.role!=='prize'?1.25:1)*(r.role==='prize'?[1,1.5,1.35,1.2,1.08,1][clamp(r.att||1,1,5)]:Math.max(1,SLOW0-SLOW_STEP*r.n*(catOn('gremlin')?1.5:1)*(1+.3*sk('mentor')))):1;
+const slowOf=r=>r?(1+.05*(r.role!=='prize'?r.rust||0:0))*(S&&S.slowCrew===ckey()&&r.role!=='prize'?1.25:1)*(r.role==='prize'?[1,1.5,1.35,1.2,1.08,1][clamp(r.att||1,1,5)]:Math.max(r.role==='load'?LOAD_MAX:1,SLOW0-SLOW_STEP*r.n*(catOn('gremlin')?1.5:1)*(1+.3*sk('mentor')))):1;
 const spd=r=>Math.round(100/slowOf(r));
 const UPS={
   pots:{name:'Pots',icon:'pot',lv:['Terracotta pots','Glazed pots','Designer pots'],does:l=>`Sell for ${l*10}% more per flat`,cost:[1500,3000,5000]},
@@ -2685,16 +2691,76 @@ function stepTrucks(now){
 const truckShown=k=>k.x!=null&&k.state!=='coming'&&!(k.state==='gone'&&k.x>=40);
 function truckItems(){return S.trucks.filter(truckShown).map(k=>{const t=truckUV(k);return{d:t.u+t.v,f:()=>sprFlip('truck',t.u,t.v,0,t.fl)};});}
 // the dirt drive: a horseshoe from the main road, up past the showcase and succulent houses, across in front of the homestead and back down past the tree field
-let drivePts=null;
-function driveShape(){
-  if(drivePts)return drivePts;const R=DRIVE_R,c=[],arc=(cx0,cy0,a0,a1)=>{for(let i=0;i<=8;i++){const a=a0+(a1-a0)*i/8;c.push([cx0+R*Math.cos(a),cy0+R*Math.sin(a)]);}};
+const drivePts={};
+function driveShape(hw=1.05){
+  if(drivePts[hw])return drivePts[hw];const R=DRIVE_R,c=[],arc=(cx0,cy0,a0,a1)=>{for(let i=0;i<=8;i++){const a=a0+(a1-a0)*i/8;c.push([cx0+R*Math.cos(a),cy0+R*Math.sin(a)]);}};
   const xl=-13,xr=33,yt=-2;
   c.push([xl,APRON1]);arc(xl+R,yt+R,Math.PI,Math.PI*1.5);arc(xr-R,yt+R,Math.PI*1.5,Math.PI*2);c.push([xr,APRON1]);
   const off=s=>c.map((p,i)=>{const a=c[Math.max(0,i-1)],b=c[Math.min(c.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[p[0]-dy/l*s,p[1]+dx/l*s];});
-  return drivePts=[...off(1.05),...off(-1.05).reverse()];
+  return drivePts[hw]=[...off(hw),...off(-hw).reverse()];
 }
 const DIRT={winter:['#ddd3c0','#c9bda6'],spring:['#c9ab7c','#ad8f61'],summer:['#c7a874','#a98a58'],fall:['#bf9e6a','#a2834f']};
-function drawDrive(){const [f,e]=DIRT[season()]||DIRT.summer;poly(driveShape().map(([u,v])=>P(u,v,0)),f,e);}
+// Farm roads: dirt tracks from the back door of every building out to the drive in front of the homestead.
+// They follow lanes through the open ground: up through each lot, along the alley between the two rows of houses,
+// and up the gaps between the columns. A built ground-floor house closes the lane through its lot, so the road goes round it.
+// With one house it's a straight track from its back door to the homestead; later houses join on where they meet a road.
+const RD_HW=.55,RD_FIL=.45,RD_EDGE=.05,RD_ALLEY=8,RD_TOP=-2,RD_LX=[-13,-6.5,-1,4.5,10,15.5,20.97];
+let roadKey=null,roadNet=null;
+function roadEdges(){
+  const g=Math.min(S.floors,4),show=hasShow(),suc=sucOn(),key=g+'|'+show+'|'+suc;
+  if(roadKey===key)return roadNet;
+  const id=(x,y)=>x+','+y,adj={},link=(a,b,w)=>{(adj[a]=adj[a]||[]).push([b,w]);(adj[b]=adj[b]||[]).push([a,w]);};
+  const shut=x=>x===4.5&&g>2||x===15.5&&g>3||x===-6.5&&show; // the lane up through a lot closes once a house stands on it
+  RD_LX.forEach((x,i)=>{
+    if(x!==-13&&!shut(x))link(id(x,RD_TOP),id(x,RD_ALLEY),(RD_ALLEY-RD_TOP)*(x===10?1:1.03));// the middle gap is the preferred way up
+    if(i<RD_LX.length-1)link(id(x,RD_ALLEY),id(RD_LX[i+1],RD_ALLEY),RD_LX[i+1]-x);
+  });
+  const onDrive=n=>{const [x,y]=n.split(',').map(Number);return y===RD_TOP||x===-13;};
+  const used=new Set(),ek=(a,b)=>a<b?a+'|'+b:b+'|'+a,out=[];
+  // each door: [x, door y (just under the slab), the lane it steps out onto]
+  const doors=[];
+  if(g>0)doors.push([4.5,9,RD_ALLEY]);if(g>1)doors.push([15.5,9,RD_ALLEY]);
+  if(g>2)doors.push([4.5,0,RD_TOP]);if(g>3)doors.push([15.5,0,RD_TOP]);
+  if(show)doors.push([-6.5,0,RD_TOP]);if(suc)doors.push([-6.5,9,RD_ALLEY]);
+  for(const [x,dy,ly] of doors){
+    out.push([x,dy,x,ly]);const st=id(x,ly);if(onDrive(st))continue;
+    // cheapest way to the drive; road that's already there costs next to nothing, so new tracks join it
+    const dist={[st]:0},prev={},done=new Set();let end=null;
+    while(true){let n=null;for(const k in dist)if(!done.has(k)&&(n===null||dist[k]<dist[n]))n=k;if(n===null)break;
+      done.add(n);if(onDrive(n)){end=n;break;}
+      for(const [m,w] of adj[n]||[]){const c=dist[n]+(used.has(ek(n,m))?.001:w);if(dist[m]==null||c<dist[m]){dist[m]=c;prev[m]=n;}}}
+    for(let n=end;n&&prev[n];n=prev[n])used.add(ek(n,prev[n]));
+  }
+  for(const e of used){const [a,b]=e.split('|').map(n=>n.split(',').map(Number));out.push([a[0],a[1],b[0],b[1]]);}
+  roadKey=key;return roadNet=out;
+}
+// Draw the drive and the farm roads together: every outline first, then every fill, so the joins don't show.
+function drawDrive(){
+  const [f,e]=DIRT[season()]||DIRT.summer,Q=(pts,c)=>poly(pts.map(([u,v])=>P(u,v,0)),c),edges=roadEdges();
+  // which way roads leave each crossing, and how wide (the drive counts as a wide road at the crossings on it)
+  const nodes={},dirs=(x,y)=>nodes[x+','+y]=nodes[x+','+y]||{x,y,d:{}};
+  for(const [x0,y0,x1,y1] of edges){const a=dirs(x0,y0),b=dirs(x1,y1),dx=Math.sign(x1-x0),dy=Math.sign(y1-y0);a.d[dx+','+dy]=RD_HW;b.d[-dx+','+-dy]=RD_HW;}
+  for(const k in nodes){const n=nodes[k];if(n.y===RD_TOP){n.d['1,0']=n.d['-1,0']=1.05;n.drive=1;}else if(n.x===-13){n.d['0,1']=n.d['0,-1']=1.05;n.drive=1;}}
+  const pass=(ex,col)=>{
+    for(const [x0,y0,x1,y1] of edges){const ux=Math.sign(x1-x0),uy=Math.sign(y1-y0),px=-uy,py=ux,h=RD_HW+ex,t=.03+ex;
+      Q([[x0-ux*t+px*h,y0-uy*t+py*h],[x1+ux*t+px*h,y1+uy*t+py*h],[x1+ux*t-px*h,y1+uy*t-py*h],[x0-ux*t-px*h,y0-uy*t-py*h]],col);}
+    for(const k in nodes){const n=nodes[k],has=(a,b)=>n.d[a+','+b];
+      for(const sx of [-1,1])for(const sy of [-1,1]){
+        const wx=has(sx,0),wy=has(0,sy);
+        if(wx&&wy){// inner corner between two roads: a curved fillet
+          const w1=wx,w2=wy,cxu=n.x+sx*(w2+RD_FIL),cyv=n.y+sy*(w1+RD_FIL),r=RD_FIL-ex,pts=[[n.x+sx*(w2+ex),n.y+sy*(w1+ex)]];
+          for(let i=0;i<=6;i++){const a=Math.PI/2*i/6;pts.push([cxu-sx*r*Math.sin(a),cyv-sy*r*Math.cos(a)]);}
+          Q(pts,col);
+        }else if(!n.drive&&!wx&&!wy&&has(-sx,0)&&has(0,-sy)){// outside of a bend: round it off
+          const r=RD_HW+ex,pts=[[n.x,n.y]];for(let i=0;i<=6;i++){const a=Math.PI/2*i/6;pts.push([n.x+sx*r*Math.cos(a),n.y+sy*r*Math.sin(a)]);}
+          Q(pts,col);
+        }
+      }
+    }
+  };
+  Q(driveShape(1.05+RD_EDGE),e);pass(RD_EDGE,e);
+  Q(driveShape(1.05),f);pass(0,f);
+}
 // the paved apron in front of the dock, its painted bay lines, and the dock itself
 function drawDockGround(){
   poly([P(-.8,PLAT1,0),P(11.2,PLAT1,0),P(11.2,APRON1,0),P(-.8,APRON1,0)],'#bdb8ad','rgba(0,0,0,.12)');
@@ -4567,7 +4633,7 @@ function almanacHTML(){
   const out=[];
   out.push(sec(`Year ${S.year} at a glance`,row('Your level',`${stg(st).n} (${st} of ${STAGES.length})`)+row('This year’s goal',esc(goalText(stg(st).goal)))+(!catOn('smokey')&&smokeyHere()?'<p class="alnote">Smokey, the cream-coloured herding cat, has been spotted around the homestead this year. She doesn\u2019t turn up every year.</p>':'')));
   if(last)out.push(sec(`Year ${last.year} in review`,row('Sales',fmt(last.rev))+row('Operating profit',fmt(last.op))+row('Trucks',`${last.full} full, ${last.short} short, ${last.failed} missed`)+row(ED(last.ed||0).n,`${last.stars} ★`)+(last.plan?row('Planning',`${last.plan.pct}%${last.plan.tier?' · '+last.plan.tier:''}`):'')));
-  const wx=[A.wx.dry?'<li><b>A dry early summer.</b> Young trees will need watering through it.</li>':'<li><b>Normal rain</b> through the summer.</li>',
+  const wx=[A.wx.dry?'<li><b>A dry summer.</b> Young trees will need watering through it, some early in the summer and some late.</li>':'<li><b>Normal rain</b> through the summer.</li>',
     A.wx.frost?'<li><b>A late frost</b> in early spring. Magnolias will need covering.</li>':'<li><b>No late frost</b> expected.</li>',
     A.wx.storm?'<li><b>A summer storm</b> in late summer may knock trees over; be ready to re-stake.</li>':'<li><b>A calm late summer.</b></li>'];
   out.push(sec('Festivals this year',festAlmHTML()));
