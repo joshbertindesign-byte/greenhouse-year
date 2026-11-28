@@ -481,6 +481,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tgA{color:#2e7d4a}.tgB{color:#7a8a2a}.tgC{color:#c98a00}.tgD{color:#c8402f}
 .tcard .btn{margin-left:auto}.tnext{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;margin:10px 2px}
 .tkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:13px;color:var(--mute)}
+.bmap{display:grid;gap:8px}.brow{display:flex;align-items:center;gap:8px}.bl{flex:none;width:44px;font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
+.bcells{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.btile{position:relative;border:2px solid var(--line);background:#fff;border-radius:14px;min-height:74px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;color:inherit;cursor:pointer;transition:transform .1s}
+.btile:active{transform:scale(.96)}@media(hover:hover){.btile:not(.no):hover{border-color:#e0b23a}}
+.btile b{font-size:20px;line-height:1}.btile small{font-size:11.5px;color:var(--mute);white-space:nowrap}
+.btile .bico{position:absolute;top:5px;right:5px;width:20px;height:20px}.bico svg{width:100%;height:100%;display:block}
+.btile.on{background:#f0f8f2;border-color:#9fd0ae}.btile.sp-veg{background:#fff3e6;border-color:#f2b47a}.btile.sp-prop{background:#eef8f5;border-color:#8fcabd}
+.btile.nx{border-style:dashed;border-color:#e0b23a;background:#fffaf0}.btile.nx em{font-style:normal;font-size:22px;line-height:1;color:#c08a10;position:absolute;top:4px;right:8px}.btile.nx b{color:#8a6a12}
+.btile.lk{background:#f4f1e8;color:var(--mute)}.btile.lk b{color:#b0a68c}
+.btile.no{border-style:dashed;background:transparent;cursor:default;border-color:#e6dfcc}
+.bkey{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:8px 2px 0;font-size:12px;color:var(--mute)}.bkey .bico{width:16px;height:16px;display:inline-block;vertical-align:-3px}
+.bother{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.btile.wide{flex-direction:row;justify-content:flex-start;gap:10px;padding:10px 12px;min-height:60px;text-align:left}.btile.wide .bico{position:static;width:30px;height:30px;flex:none}.btile.wide b{font-size:15px;display:block}.btile.wide small{display:block}
+.bpanel .hcard{margin-top:0;border:0;padding:0}.bpanel .hch .bico{width:40px;height:40px}.bpanel>p.imeta{margin-top:10px}
 .uh3{margin:20px 2px 4px;font-size:18px}
 .hcard{background:#fff;border:2px solid var(--line);border-radius:18px;padding:12px 14px;margin-top:10px}.hcard.sp-veg{border-color:#b9d99a}.hcard.sp-prop{border-color:#9fd3c9}
 .hch{display:flex;align-items:center;gap:12px}.hch b{display:block;font-size:16px}.hch small{color:var(--mute);font-size:13px}
@@ -1999,23 +2013,78 @@ function houseCardHTML(h,plan){
     ${specOpen('veg')?`<div class="hcs"><small>${busy&&!k?'Has orders on its benches: clear them to change what it grows.':k?'Change it back to flowers (it has to be empty):':'Turn it into a specialty house (it has to be empty):'}</small><span class="spb">${specBtns(h,plan)}</span></div>`:''}
     ${last?`<div class="hcs"><small>Sell it for ${fmt(sellValue())}. Its crew${k?' and specialty':''} go with it; decorations come back to your collection. Only your newest house can be sold, and it has to be empty.</small><button class="btn sm" type="button" id="sellH"${plan&&!busy?'':' disabled'}>Sell · ${fmt(sellValue())}</button></div>`:''}</div>`;
 }
+// ---------------- Upgrades > Houses: a map of everything you can build ----------------
+// One tappable tile per building: the greenhouses floor by floor, then the showcase house, succulent shop and tree field.
+// A small icon says what each house grows. Tapping a tile opens that building's panel with its data and every option for it,
+// so anything new for a building goes in one place.
+const BI={
+  flower:'<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#f06a9a"><circle cx="12" cy="6.5" r="3.6"/><circle cx="17.5" cy="10.5" r="3.6"/><circle cx="15.4" cy="16.8" r="3.6"/><circle cx="8.6" cy="16.8" r="3.6"/><circle cx="6.5" cy="10.5" r="3.6"/></g><circle cx="12" cy="12" r="3" fill="#ffd23a"/></svg>',
+  veg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 9.4 L5 21 Q3.4 20.6 3 19 L14.6 9.4z" fill="#f07a24"/><path d="M14.6 9.4 L5 21 Q3.4 20.6 3 19 Z" fill="none" stroke="#b8501a" stroke-width=".9"/><path d="M8 15.6l1.6 1.2M10.4 12.8l1.4 1.1" stroke="#b8501a" stroke-width=".9"/><path d="M14.4 9.6 Q14 5 16.6 2.6 Q16.8 7 14.4 9.6z M14.8 9.4 Q19 7.4 21.6 9 Q17.6 11.2 14.8 9.4z M14.6 9.4 Q17 4.6 20.6 4.2 Q19.6 8.2 14.6 9.4z" fill="#4aa83a"/></svg>',
+  prop:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="14" width="19" height="6.5" rx="1.2" fill="#7a5a3a"/><path d="M5 14v6.5M9.6 14v6.5M14.4 14v6.5M19 14v6.5" stroke="#5a3e24" stroke-width=".8"/><g fill="#4aa83a"><path d="M7.3 14 V10.4"/><path d="M7.3 11.4 q-2.6 -.2 -3 -2.4 q2.4 0 3 2.4z M7.3 11 q2.4 -.6 2.8 -2.8 q-2.4 .2 -2.8 2.8z"/><path d="M12 11.4 q-2.6 -.2 -3 -2.4 q2.4 0 3 2.4z M12 11 q2.4 -.6 2.8 -2.8 q-2.4 .2 -2.8 2.8z"/><path d="M16.7 11.4 q-2.6 -.2 -3 -2.4 q2.4 0 3 2.4z M16.7 11 q2.4 -.6 2.8 -2.8 q-2.4 .2 -2.8 2.8z"/></g><path d="M7.3 14V10.6M12 14V10.6M16.7 14V10.6" stroke="#3f8a2e" stroke-width="1"/></svg>',
+  show:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20l1.4-6.4L2.7 9.2l6.5-.7z" fill="#f2c230" stroke="#a87a10" stroke-width="1"/></svg>',
+  suc:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15h12l-1.4 6.5H7.4z" fill="#d0683a"/><g fill="#6fb39a" stroke="#3f7a66" stroke-width=".7"><path d="M12 15 Q8.6 11 12 5 Q15.4 11 12 15z"/><path d="M12 15 Q6 13.4 4.6 9.2 Q9.6 9.6 12 15z"/><path d="M12 15 Q18 13.4 19.4 9.2 Q14.4 9.6 12 15z"/></g></svg>',
+  tree:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l6 8h-3.2l4.6 6H4.6l4.6-6H6z" fill="#3f8a4a" stroke="#246332" stroke-width=".8"/><rect x="10.8" y="16.4" width="2.4" height="5" fill="#7a5a3a"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="#b0a68c"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="#b0a68c" stroke-width="2.2"/></svg>'};
+const bIco=k=>`<span class="bico">${BI[k]}</span>`;
+function bTile(h){
+  const built=h<S.floors,next=h===S.floors&&h<MAXF,cap=S.floors>=houseCap(),k=specOf(h);
+  if(built){const used=k==='prop'?null:BENCH.slice(h*8,h*8+8).filter(b=>liveAt(b.i,S.period)).length;
+    return`<button type="button" class="btile on${k?' sp-'+k:''}" data-bt="${h}" aria-label="${floorName(h)}${k?', '+SPEC_N[k]:''}">${bIco(k||'flower')}<b>${h+1}</b><small>${k==='veg'?'Veg':k==='prop'?'Plugs':used!=null?`${used}/8 planted`:'Flowers'}</small></button>`;}
+  if(next)return cap?`<button type="button" class="btile lk" data-bt="${h}" aria-label="House ${h+1}, locked">${bIco('lock')}<b>${h+1}</b><small>Level ${HOUSE_CAP.findIndex(c=>c>S.floors)}</small></button>`
+    :`<button type="button" class="btile nx" data-bt="${h}" aria-label="Build house ${h+1}"><em>+</em><b>${h+1}</b><small>${S.freeHouse?'Free':fmt(FLOOR_COST[h])}</small></button>`;
+  return`<span class="btile no" aria-hidden="true"></span>`;
+}
 function housesHTML(plan){
-  const next=S.floors<MAXF?FLOOR_COST[S.floors]:0;
-  const specNote=!specOpen('veg')?`<p class="imeta">${lockChip(VEG_LV)} At ${stg(VEG_LV).n} a house can become a vegetable house, and at ${stg(PROP_LV).n} a propagation house.</p>`
-    :`<p class="imeta">A <b>vegetable house</b> grows only vegetable starts: a spring contract (the big money), a smaller fall run, and herbs and greens for grocers all year; its jobs go 40% faster.${specOpen('prop')?' A <b>propagation house</b> takes no orders: its benches grow plugs for your other houses, so planting is free while it runs well.':` Propagation houses open at ${stg(PROP_LV).n}.`}</p>`;
-  return`<div class="build"><div class="hgrid">${[2,1,0].map(L=>`<span class="hl">${L?'Floor '+(L+1):'Ground'}</span>`+[0,1,2,3].map(s=>{const h=L*4+s;return`<i class="${h<S.floors?'on':h===S.floors?'nx':''}">${h<S.floors?h+1:h===S.floors?'+':''}</i>`;}).join('')).join('')}</div>
-      ${next&&S.floors>=houseCap()?`<h3>House ${S.floors+1}</h3><p>${lockChip(HOUSE_CAP.findIndex(c=>c>S.floors))}</p><p style="margin-top:8px;color:var(--mute)">Hit your yearly goals to open more houses. See the Ledger tab.</p>`:next?`<h3>Build house ${S.floors+1} (${levelName(lvOf(S.floors))})</h3><p>${fmt(next)}${S.cash<next?` (you're ${fmt(next-S.cash)} short)`:' now'}, then ${fmt(nextHouseOH())} more upkeep each period. Eight more benches and more orders each round. You can't keep up with two houses alone, so hire crew before the next period.</p><button class="btn sun" type="button" id="buildB"${plan?'':' disabled'}>Build for ${fmt(next)}</button>${plan?'':'<p style="margin-top:8px">You can build between periods.</p>'}`:'<h3>Every lot and floor is built</h3>'}</div>
-    <h3 class="uh3">Your greenhouses</h3>${specNote}
-    ${Array.from({length:S.floors},(_,h)=>houseCardHTML(h,plan)).join('')}
-    <h3 class="uh3">Showcase house</h3>
-    <div class="showb">${ribbonSVG('rosette',54)}<div><p>A grand glass house for prize flowers: orchids, roses, peonies and calla lilies, grown for the Best Homes and Gardens shows. Only you can work in it, and its plants need misting, staking and deadheading on time. At year end every entry you shipped is judged together, and a high average wins ribbons and prize money.</p>
-    ${S.show?'<b class="ok">Built</b>':S.showOpen?`<p>${fmt(SHOW_COST)}, then ${fmt(SHOW_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="showB"${plan?'':' disabled'}>Build for ${fmt(SHOW_COST)}</button>`:`<span class="lockc" style="--sc:#8a6a12">${tico('lock',14)}Opens the first time you earn 5 stars</span>`}</div></div>
-    ${S.showOpen?premHTML(plan):''}
-    <h3 class="uh3">Succulent house</h3>
-    <div class="showb sucb"><img src="${spriteURL('suc_echeveria_3','12 -4 40 40')}" alt="" style="width:54px;height:54px;flex:none"><div><p>A shop beside the greenhouses. Plant pups on its tables; they need little care, keep growing from year to year, and get more valuable as they grow. Customers walk in to buy them, and only you can serve them.</p>
-    ${sucOn()?'<b class="ok">Built</b>':stage()<SUC_LV?lockChip(SUC_LV):`<p>${fmt(SUC_COST)}, then ${fmt(SUC_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="sucB"${plan?'':' disabled'}>Build for ${fmt(SUC_COST)}</button>`}</div></div>
+  const top=Math.min(2,Math.max(0,lvOf(Math.min(S.floors,MAXF-1))));
+  const row=L=>`<div class="brow"><span class="bl">${L?'Floor '+(L+1):'Ground'}</span><div class="bcells">${[0,1,2,3].map(s=>bTile(L*4+s)).join('')}</div></div>`;
+  const other=(id,icon,name,sub,cls)=>`<button type="button" class="btile wide ${cls}" data-bt="${id}">${bIco(icon)}<span><b>${name}</b><small>${sub}</small></span></button>`;
+  return`<p class="imeta" style="margin:0 2px 8px">Tap a building to see what’s in it and everything you can do with it.</p>
+    <div class="bmap">${Array.from({length:top+1},(_,i)=>row(top-i)).join('')}</div>
+    <div class="bkey">${bIco('flower')}Flowers ${specOpen('veg')||vegOn()?bIco('veg')+'Vegetables ':''}${specOpen('prop')||propOn()?bIco('prop')+'Propagation':''}</div>
+    <h3 class="uh3">Around the nursery</h3>
+    <div class="bother">${other('show','show','Showcase house',S.show?'Built':S.showOpen?fmt(SHOW_COST):'Earn 5 stars',S.show?'on':S.showOpen?'nx':'lk')}${other('suc','suc','Succulent shop',sucOn()?`${sucCap()} tables`:stage()<SUC_LV?'Level '+SUC_LV:fmt(SUC_COST),sucOn()?'on':stage()<SUC_LV?'lk':'nx')}${other('field','tree','Tree field',fieldOpen()?`${Object.keys(treesOf()).length} of ${fieldCap()} planted`:'Level '+FIELD_LV,fieldOpen()?'on':'lk')}</div>
     <h3 class="uh3">Greenhouse cats</h3><p class="imeta">Cats are adopted at the homestead between years, with stars. Each one helps in her own way.</p>
     <div class="catnote">${liveCats().map(c=>`<span><img src="${catURL(c.id)}" alt=""><b>${c.name}</b>&nbsp;${CAT_BONUS[c.id].toLowerCase()}</span>`).join('')}</div>`;
+}
+// the panel for one building
+function bPanel(id){
+  const plan=S.phase==='plan';let body='';
+  if(typeof id==='number'&&id<S.floors){
+    body=houseCardHTML(id,plan)+(specOpen('veg')?'':`<p class="imeta">${lockChip(VEG_LV)} At ${stg(VEG_LV).n} a house can become a vegetable house, and at ${stg(PROP_LV).n} a propagation house.</p>`)
+      +(specOpen('veg')?`<p class="imeta">A <b>vegetable house</b> grows only vegetable starts: a spring contract (the big money), a smaller fall run, and herbs and greens for grocers all year; its jobs go 40% faster.${specOpen('prop')?' A <b>propagation house</b> takes no orders: its benches grow plugs for your other houses, so planting is free while it runs well.':''}</p>`:'');
+  }else if(typeof id==='number'){
+    const next=FLOOR_COST[id],cap=S.floors>=houseCap();
+    body=`<div class="hcard"><div class="hch">${bIco(cap?'lock':'flower')}<div><b>House ${id+1}</b><small>${levelName(lvOf(id))}${id<4?(HOUSES[id].oy>0?' · front row, by the dock':' · back row, toward the homestead'):''}</small></div></div>
+      ${cap?`<p>${lockChip(HOUSE_CAP.findIndex(c=>c>S.floors))}</p><p class="imeta">Hit your yearly goals to open more houses. See the Ledger tab.</p>`
+      :`<p>${S.freeHouse?'Free: Permian Ag Partners is paying for it.':`${fmt(next)}${S.cash<next?` (you're ${fmt(next-S.cash)} short)`:''}`}, then ${fmt(nextHouseOH())} more upkeep each period. Eight more benches and more orders each round. You can't keep up with two houses alone, so hire crew before the next period.</p><button class="btn sun" type="button" id="buildB"${plan?'':' disabled'}>Build for ${S.freeHouse?'free':fmt(next)}</button>${plan?'':'<p class="imeta">You can build between periods.</p>'}`}</div>`;
+  }else if(id==='show'){
+    body=`<div class="hcard"><div class="hch">${bIco('show')}<div><b>Showcase house</b><small>${S.show?'Built':S.showOpen?'Ready to build':'Locked'}</small></div></div>
+      <p>A grand glass house for prize flowers: orchids, roses, peonies and calla lilies, grown for the Best Homes and Gardens shows. Only you can work in it, and its plants need misting, staking and deadheading on time. At year end every entry you shipped is judged together, and a high average wins ribbons and prize money.</p>
+      ${S.show?`<div class="hcd"><span><i>Decor</i>${((S.place||{})[SH]||[]).filter(Boolean).length?`<button type="button" class="hcdec" data-gosub="decor">${((S.place||{})[SH]||[]).filter(Boolean).map(d=>`<img src="${spriteURL('deco_'+dBase(d),'8 4 48 48')}" alt="">`).join('')}</button>`:'<button type="button" class="hcdec none" data-gosub="decor">None up yet</button>'}</span></div>`:S.showOpen?`<p>${fmt(SHOW_COST)}, then ${fmt(SHOW_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="showB"${plan?'':' disabled'}>Build for ${fmt(SHOW_COST)}</button>`:`<span class="lockc" style="--sc:#8a6a12">${tico('lock',14)}Opens the first time you earn 5 stars</span>`}
+      ${S.showOpen?premHTML(plan):''}</div>`;
+  }else if(id==='suc'){
+    const cap=sucOn()?sucCap():0;
+    body=`<div class="hcard"><div class="hch">${bIco('suc')}<div><b>Succulent shop</b><small>${sucOn()?`${cap} display tables`:stage()<SUC_LV?'Locked':'Ready to build'}</small></div></div>
+      <p>A shop beside the greenhouses. Plant pups on its tables; they need little care, keep growing from year to year, and get more valuable as they grow. Customers walk in to buy them, and only you can serve them.${sucOn()?' Planting and serving are on its Shop tab.':''}</p>
+      ${sucOn()?(cap<17?`<div class="hcrow">${svgIcon('bench',32)}<div class="rn"><b>More display tables</b><span>5 more spots for plants and one more customer each period.</span></div><button class="btn sm sun" type="button" id="sucX"${plan?'':' disabled'}>${fmt(SUC_EXP)}</button></div>`:'<p class="imeta">Every table is built.</p>'):stage()<SUC_LV?lockChip(SUC_LV):`<p>${fmt(SUC_COST)}, then ${fmt(SUC_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="sucB"${plan?'':' disabled'}>Build for ${fmt(SUC_COST)}</button>`}</div>`;
+  }else if(id==='field'){
+    const nxt=FIELD_CAP.find(([lv])=>lv>stage()),ts=Object.values(treesOf());
+    body=`<div class="hcard"><div class="hch">${bIco('tree')}<div><b>Tree field</b><small>${fieldOpen()?`${ts.length} of ${fieldCap()} spots planted`:'Locked'}</small></div></div>
+      <p>Comes with the nursery at level ${FIELD_LV}: nothing to build. Trees are planted and sold right on the map, in spring and fall: tap an empty spot to plant, a grown tree to sell. They grow for 2 to 5 years and need a few jobs a year that only your grower can do.</p>
+      ${fieldOpen()?`<div class="hcd"><span><i>Grown</i>${ts.filter(treeReady).length} ready to sell</span><span><i>Season</i>${treeWindow()?'Planting and selling now':'Next window: '+treeNext()}</span></div>`:lockChip(FIELD_LV)}
+      ${nxt?`<p class="imeta">${tico('lock',14)} ${nxt[1]-fieldCap()} more spots at ${stg(nxt[0]).n} (level ${nxt[0]}).</p>`:''}
+      ${fieldOpen()?'<button class="btn sun" type="button" id="bfGo">Go to the field</button>':''}</div>`;
+  }
+  modal(`<div class="bpanel">${body}</div><div class="ab2"><button class="btn go" type="button" id="bpX">Done</button></div>`);
+  const M=$('mbox'),again=()=>{if(!$('modal').hidden)closeModal();renderSheet();if(S.phase==='plan'&&tab==='build'&&upSub==='houses'&&(typeof id!=='number'||id<S.floors))bPanel(id);};
+  const on=(sel,f)=>M.querySelectorAll(sel).forEach(b=>b.onclick=()=>{f(b);again();});
+  on('[data-spec]',b=>{const [h,k]=b.dataset.spec.split(':');convertHouse(+h,k);});
+  on('[data-veg]',b=>buyVeg(b.dataset.veg));on('[data-lic]',b=>buyLic(b.dataset.lic));on('[data-prem]',b=>buyPrem(b.dataset.prem));
+  M.querySelectorAll('[data-gosub]').forEach(b=>b.onclick=()=>{closeModal();upSub=b.dataset.gosub;renderSheet();});
+  const q=(i,f)=>{const b=$(i);if(b)b.onclick=f;};
+  q('buildB',()=>{closeModal();buildFloor();});q('showB',()=>{buildShow();again();});q('sucB',()=>{sucBuild();again();});q('sucX',()=>{sucExpand();again();});
+  q('sellH',()=>{closeModal();sellHouse();renderSheet();});q('bpX',closeModal);
+  q('bfGo',()=>{closeModal();closeSheet();if(focusMode())focusHouse(FIELD_H);});
 }
 // ---------------- Decor: pick a piece, then where it goes ----------------
 function placeModal(k){
@@ -3822,17 +3891,19 @@ const TIPS=[
    {el:'[data-tab="build"]',t:'You can afford your first upgrade. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="equip"]',t:'Open Equipment.',guide:1,done:()=>upSub==='equip'},
    {el:'.uprow',t:'Upgrades help in every house, every period, for good. More open as you level up.',ok:1}]},
- {id:'house',tag:'ROOM TO GROW',when:()=>inPlan()&&S.floors===1&&houseCap()>1&&S.cash>=FLOOR_COST[1]+1500,steps:[
+ {id:'house',tag:'ROOM TO GROW',modal:1,when:()=>inPlan()&&S.floors===1&&houseCap()>1&&S.cash>=FLOOR_COST[1]+1500,steps:[
    {el:'[data-tab="build"]',t:'You can build a second greenhouse. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
+   {el:'.btile.nx',t:'The dashed tile is your next house. Tap it.',guide:1,done:()=>!!sel$('#buildB')},
    {el:'#buildB',t:'Another house means 8 more benches and more orders. It adds upkeep every period, so keep the benches full.',ok:1}]},
  {id:'gen',tag:'NEW VARIETY',when:()=>inPlan()&&Object.keys(GATE_GEN).some(k=>GATE_GEN[k]<=stage()&&GATE_GEN[k]>1&&!S.owned.includes(k)),steps:[
    {el:'[data-tab="build"]',t:'A new variety is available. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="gen"]',t:'Open Varieties.',guide:1,done:()=>upSub==='gen'},
    {el:'.gens',t:'Buy genetics to grow a crop. Each variety brings its own orders and seasons.',ok:1}]},
- {id:'show',tag:'SHOWCASE HOUSE',when:()=>inPlan()&&S.showOpen&&!S.show,steps:[
+ {id:'show',tag:'SHOWCASE HOUSE',modal:1,when:()=>inPlan()&&S.showOpen&&!S.show,steps:[
    {el:'[data-tab="build"]',t:'Your showcase house is ready to build. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
+   {el:'[data-bt="show"]',t:'Tap the showcase house.',guide:1,done:()=>!!sel$('#showB')},
    {el:'#showB',t:'Prize flowers sell high and compete for ribbons, but only you can care for them until you hire a prize grower.',ok:1}]},
  {id:'prize',tag:'PRIZE GROWER',when:()=>inPlan()&&prizeOpen()&&!prizeR(),steps:[
    {el:'[data-tab="crew"]',t:'You can hire a prize grower now. Open the Crew tab.',guide:1,done:()=>tab==='crew'},
@@ -3843,16 +3914,18 @@ const TIPS=[
    {el:'#hmGo',t:'Spend your stars, then start the year whenever you’re ready. Come back between years to spend more.',ok:1}]},
  {id:'mail',tag:'YOU\u2019VE GOT MAIL',when:()=>S.phase==='home'&&$('modal').hidden&&mailReady()&&!HJ.length&&S.tips.home,steps:[
    {el:()=>{if(tipPan!=='mail'){tipPan='mail';homeLookAt({x:MAIL.x-1.5,y:MAIL.y-2});}const [X,Y]=P(MAIL.x,MAIL.y,30);return{x:X-28,y:Y-46,w:56,h:70};},t:'The flag on your mailbox is up. Tap it to get the mail. Mail turns up at random times, usually with a few stars inside.',guide:1,done:()=>HJ.some(j=>j.kind==='mail')||!mailReady()}]},
- {id:'veg',tag:'VEGETABLES',when:()=>inPlan()&&stage()>=VEG_LV&&!vegOn()&&S.period<=1,steps:[
+ {id:'veg',tag:'VEGETABLES',modal:1,when:()=>inPlan()&&stage()>=VEG_LV&&!vegOn()&&S.period<=1,steps:[
    {el:'[data-tab="build"]',t:'You can now grow vegetable starts. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
-   {el:()=>sel$('[data-spec$=":veg"]')||sel$('.hcard'),t:'Turn an empty house into a vegetable house. Vegetables only grow there, at half the upkeep, and their jobs go faster. It brings a spring vegetable contract (the big money), a smaller fall run, and herb and greens orders all year.',ok:1}]},
+   {el:()=>sel$('.btile.on:not(.sp-veg):not(.sp-prop)'),t:'Tap a house to open it.',guide:1,done:()=>!!sel$('#mbox [data-spec]')},
+   {el:()=>sel$('#mbox [data-spec$=":veg"]')||sel$('#mbox .hcs'),t:'Turn an empty house into a vegetable house. Vegetables only grow there, at half the upkeep, and their jobs go faster. It brings a spring vegetable contract (the big money), a smaller fall run, and herb and greens orders all year.',ok:1}]},
  {id:'vegord',tag:'VEGETABLE ORDERS',when:()=>inPlan()&&tab==='orders'&&S.offers.some(o=>o.veg),steps:[
    {el:()=>sel$('.pbar')||sel$('.hc:not(.empty)'),t:'Your vegetable orders come first. They\u2019re ready the period you plant them. Plant or bin each one; every line you bin cuts the contract bonus by a third.',ok:1}]},
- {id:'sucb',tag:'SUCCULENT HOUSE',when:()=>inPlan()&&stage()>=SUC_LV&&!sucOn(),steps:[
+ {id:'sucb',tag:'SUCCULENT HOUSE',modal:1,when:()=>inPlan()&&stage()>=SUC_LV&&!sucOn(),steps:[
    {el:'[data-tab="build"]',t:'You can build a succulent house. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
-   {el:'.sucb',t:'Succulents keep growing from year to year and sell to customers who walk in. Read the almanac before each year to see what\u2019s in.',ok:1}]},
+   {el:'[data-bt="suc"]',t:'Tap the succulent shop.',guide:1,done:()=>!!sel$('#sucB')||!!sel$('#mbox .bpanel')},
+   {el:()=>sel$('#sucB')||sel$('#mbox .bpanel'),t:'Succulents keep growing from year to year and sell to customers who walk in. Read the almanac before each year to see what\u2019s in.',ok:1}]},
  {id:'shopc',tag:'A CUSTOMER',when:()=>running()&&hasT(t=>t.type==='shop'),steps:[
    {el:()=>sel$('#railL [data-rk="suc"]')||iconOf(t=>t.type==='shop')(),t:'Someone walked into the succulent house. Tap them to serve: your grower rings up the best plant you have for what they asked. Wait too long and they leave.',ok:1,done:()=>!hasT(t=>t.type==='shop'&&!S.queue.includes(t))}]},
  {id:'cup',tag:'COFFEE BREAK',when:()=>running()&&!!cup&&cup.sx!=null,steps:[
@@ -3913,16 +3986,17 @@ const TIPS=[
    {el:()=>sel$('.cust')||sel$('.bhead'),t:'Once a year per customer you can send a thank-you gift or make a site visit to win them over. A visit takes your grower away for the start of the next period.',ok:1}]},
  {id:'mgr',tag:'OFFICE MANAGER',when:()=>onTab('crew')&&stage()>=8&&!mgrOn()&&!!(sel$('#mgrB')||sel$('.pgate')),steps:[
    {el:()=>sel$('#mgrB')||sel$('.pgate'),t:'You can now hire an office manager (it needs the bigger office at the homestead). They hold up to two offers you can’t fit for the next planning step, and can make amends with customers who’ve turned wary or lost.',ok:1}]},
- {id:'sellh',tag:'SELLING A HOUSE',when:()=>onTab('build')&&upSub==='houses'&&S.floors>=2&&!!sel$('#sellH'),steps:[
+ {id:'sellh',tag:'SELLING A HOUSE',modal:1,when:()=>S.floors>=2&&!!sel$('#mbox #sellH'),steps:[
    {el:'#sellH',t:'Too much to run? You can sell your newest house for 75% of what it cost. Its crew and specialty go with it, and its decorations go back to storage. It’s a good way back from a hard year.',ok:1}]},
  {id:'taxend',tag:'THE TAX BREAK IS OVER',when:()=>inPlan()&&S.year===TAX_Y+1&&S.period===0,steps:[
    {el:()=>sel$('.ttop .wallet')||sel$('.ttop .tw'),t:`From now on upkeep is full price, you pay income tax on each year’s operating profit, and crew wages rise ${Math.round(WAGE_INFL*100)}% a year. Keep an eye on your profit margin: it’s one of your four health targets.`,ok:1}]},
  {id:'healthwarn',tag:'HEALTH CHECK',when:()=>running()&&S.year>1&&S.period>=3&&!reviewNow().pass,steps:[
    {el:'#hGoalB',t:'You’re on track for fewer than 3 of your 4 health targets this year. If it stays that way at year end, the year starts over. Tap here to see which ones need work.',ok:1}]},
- {id:'propb',tag:'PROPAGATION HOUSE',when:()=>inPlan()&&stage()>=PROP_LV&&!propOn()&&S.period<=1,steps:[
+ {id:'propb',tag:'PROPAGATION HOUSE',modal:1,when:()=>inPlan()&&stage()>=PROP_LV&&!propOn()&&S.period<=1,steps:[
    {el:'[data-tab="build"]',t:'You can now build a propagation house. Open Upgrades.',guide:1,done:()=>tab==='build'},
    {el:'[data-sub="houses"]',t:'Open Houses.',guide:1,done:()=>upSub==='houses'},
-   {el:()=>sel$('[data-spec$=":prop"]')||sel$('.hcard'),t:'A propagation house takes no orders. Its benches grow plugs for your other houses, so planting is free while its strike rate stays at 85% or more. A propagator runs it.',ok:1}]},
+   {el:()=>sel$('.btile.on:not(.sp-veg):not(.sp-prop)'),t:'Tap a house to open it.',guide:1,done:()=>!!sel$('#mbox [data-spec]')},
+   {el:()=>sel$('#mbox [data-spec$=":prop"]')||sel$('#mbox .hcs'),t:'A propagation house takes no orders. Its benches grow plugs for your other houses, so planting is free while its strike rate stays at 85% or more. A propagator runs it.',ok:1}]},
  {id:'propjob',tag:'PROPAGATION',when:()=>running()&&hasT(t=>t.type==='prop'),steps:[
    {el:iconOf(t=>t.type==='prop'),t:'Your propagation house needs sticking, misting and cleaning. Missed jobs lower the strike rate. Below 85% it goes on probation and you pay 35% of planting costs until it runs well two periods in a row. Bought varieties owe a 10% royalty per plug until you’ve paid their genetics price once.',ok:1}]},
  {id:'build',tag:'BUILD SOMETHING',when:()=>S.phase==='home'&&$('modal').hidden&&!HJ.length&&S.tips.home&&LOTS.some(l=>!l.pre&&lotState(l.id).clear&&!lotState(l.id).b),steps:[
@@ -4501,6 +4575,7 @@ function renderSheet(){
   el.querySelectorAll('[data-spec]').forEach(b=>b.onclick=()=>{const [h,k]=b.dataset.spec.split(':');convertHouse(+h,k);});
   el.querySelectorAll('[data-lic]').forEach(b=>b.onclick=()=>buyLic(b.dataset.lic));
   el.querySelectorAll('[data-gosub]').forEach(b=>b.onclick=()=>{upSub=b.dataset.gosub;renderSheet();});
+  el.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{const v=b.dataset.bt;bPanel(/^\d+$/.test(v)?+v:v);});
   el.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{const [h,i]=b.dataset.ds.split(':').map(Number);decoSlot(h,i);});{const w=el.querySelector('#wrB');if(w)w.onclick=wardrobeModal;}el.querySelectorAll('[data-invf]').forEach(b=>b.onclick=()=>{invF=b.dataset.invf;renderSheet();});el.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>invInfo(b.dataset.inv));el.querySelectorAll('[data-invq]').forEach(b=>b.onclick=()=>{const [f,w]=b.dataset.invq.split(':');toast('good',w==='hat'?`Win ${FESTS[f].n} twice for its cat hat`:w==='gold'?`Win ${FESTS[f].n} twice for its gold decoration`:`Win ${FESTS[f].n} to earn this one`);});
   el.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{upSub=b.dataset.sub;renderSheet();$('scr').scrollTop=0;});
   el.querySelectorAll('[data-hire]').forEach(b=>b.onclick=()=>{if(S.phase!=='plan'||!crewRoom())return;hire(b.dataset.hire);const r=S.crew[S.crew.length-1];toast('good',`${r.name} joins as a ${ROLES[r.role].name.toLowerCase()}`);renderSheet();traySig='';renderTray();});
