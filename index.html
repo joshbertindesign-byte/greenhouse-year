@@ -399,11 +399,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gqr{display:flex;gap:12px;align-items:center;margin:4px 0 12px;text-align:left}.gqr canvas{width:46%;max-width:230px;height:auto;aspect-ratio:1;border-radius:12px;border:3px solid #173426;flex:none}.gqr>div{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.4}.gqr b{font-size:15px}.gqr small{color:var(--mute);font-size:12.5px}
 .gscan{position:relative;background:#173426;border-radius:14px;overflow:hidden;aspect-ratio:1;max-height:50dvh;margin:6px auto 12px;display:grid;place-items:center}.gscan video{width:100%;height:100%;object-fit:cover}.gscan span{position:absolute;left:10px;right:10px;bottom:10px;color:#fff;background:rgba(0,0,0,.55);border-radius:10px;padding:8px 10px;font-size:14px;text-align:center}
 .gfrow{display:flex;gap:8px;margin-top:8px}.gfrow .btn{flex:1;background:#fff;border:2px solid var(--line);color:var(--ink)}.gthx{text-align:center;font-size:16px}
-.usub{display:flex;gap:4px;background:#ece5d2;border-radius:12px;padding:4px;margin:12px 0 14px;overflow-x:auto;scrollbar-width:none;position:sticky;top:-16px;z-index:6;box-shadow:0 -16px 0 8px var(--paper),0 6px 10px -4px rgba(60,50,30,.18)}
+.usub{display:flex;gap:4px;background:#ece5d2;border-radius:12px;padding:4px;margin:18px 0 14px;overflow-x:auto;scrollbar-width:none;position:sticky;top:-16px;z-index:6;box-shadow:0 -16px 0 0 var(--paper),0 6px 10px -4px rgba(60,50,30,.18)}
 .usub button{flex:1 1 0;min-width:0;white-space:nowrap;border:0;background:transparent;border-radius:9px;padding:9px 14px;font:inherit;font-weight:600;font-size:15px;color:var(--mute);display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .usub button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}.usub .n{background:#e2552f;color:#fff;border-radius:99px;font-size:12px;min-width:20px;height:20px;display:inline-grid;place-items:center;padding:0 5px}
-@media (max-width:860px){.usub{top:-10px;box-shadow:0 -10px 0 6px var(--paper),0 6px 10px -4px rgba(60,50,30,.18)}}
-@media (max-width:600px){.usub{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible;margin:8px 0 12px}.usub button{padding:9px 2px;font-size:13px;gap:3px;min-width:0}.usub .n{min-width:17px;height:17px;font-size:11px;padding:0 4px}}
+@media (max-width:860px){.usub{top:-10px;box-shadow:0 -10px 0 0 var(--paper),0 6px 10px -4px rgba(60,50,30,.18)}}
+@media (max-width:600px){.usub{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible;margin:12px 0 12px}.usub button{padding:9px 2px;font-size:13px;gap:3px;min-width:0}.usub .n{min-width:17px;height:17px;font-size:11px;padding:0 4px}}
 .tbh{flex-wrap:wrap}
 .alfest{display:flex;gap:10px;align-items:center;padding:4px 0;font-family:Outfit,sans-serif}.alfest img{width:42px;height:42px;flex:none}.alfest span{display:flex;flex-direction:column;font-size:14.5px}.alfest small{font-size:12.5px;color:#5d6b62;line-height:1.35}.alfest em{color:#a0612a;font-style:normal}
 .dhouse{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:6px;flex-wrap:wrap}.dhouse>b{min-width:80px}.dslots{display:flex;gap:6px;flex-wrap:wrap}
@@ -2011,7 +2011,7 @@ function houseCardHTML(h,plan){
       ${decorOpen()?`<span><i>Decor</i>${dec.length?`<button type="button" class="hcdec" data-gosub="decor">${dec.map(d=>`<img src="${spriteURL('deco_'+dBase(d),'8 4 48 48')}" alt="${esc(dName(d))}" title="${esc(dName(d))}">`).join('')}</button>`:'<button type="button" class="hcdec none" data-gosub="decor">None up yet</button>'}</span>`:''}</div>
     ${k==='veg'?vegPanelHTML(plan):''}${k==='prop'?propPanelHTML(plan):''}
     ${specOpen('veg')?`<div class="hcs"><small>${busy&&!k?'Has orders on its benches: clear them to change what it grows.':k?'Change it back to flowers (it has to be empty):':'Turn it into a specialty house (it has to be empty):'}</small><span class="spb">${specBtns(h,plan)}</span></div>`:''}
-    ${last?`<div class="hcs"><small>Sell it for ${fmt(sellValue())}. Its crew${k?' and specialty':''} go with it; decorations come back to your collection. Only your newest house can be sold, and it has to be empty.</small><button class="btn sm" type="button" id="sellH"${plan&&!busy?'':' disabled'}>Sell · ${fmt(sellValue())}</button></div>`:''}</div>`;
+    ${last?`<div class="hcs"><small>Your newest house can be sold, empty, for ${fmt(sellValue())}. Its crew${k?' and specialty':''} go with it.</small><button class="btn sm" type="button" id="sellH"${plan&&!busy?'':' disabled'}>Sell · ${fmt(sellValue())}</button></div>`:''}</div>`;
 }
 // ---------------- Upgrades > Houses: a map of everything you can build ----------------
 // One tappable tile per building: the greenhouses floor by floor, then the showcase house, succulent shop and tree field.
@@ -2051,7 +2051,7 @@ function bPanel(id){
   const plan=S.phase==='plan';let body='';
   if(typeof id==='number'&&id<S.floors){
     body=houseCardHTML(id,plan)+(specOpen('veg')?'':`<p class="imeta">${lockChip(VEG_LV)} At ${stg(VEG_LV).n} a house can become a vegetable house, and at ${stg(PROP_LV).n} a propagation house.</p>`)
-      +(specOpen('veg')?`<p class="imeta">A <b>vegetable house</b> grows only vegetable starts: a spring contract (the big money), a smaller fall run, and herbs and greens for grocers all year; its jobs go 40% faster.${specOpen('prop')?' A <b>propagation house</b> takes no orders: its benches grow plugs for your other houses, so planting is free while it runs well.':''}</p>`:'');
+      +(specOpen('veg')?`<p class="imeta">${howy('About specialty houses',`A <b>vegetable house</b> grows only vegetable starts: a spring contract (the big money), a smaller fall run, and herbs and greens for grocers all year; its jobs go 40% faster.${specOpen('prop')?' A <b>propagation house</b> takes no orders: its benches grow plugs for your other houses, so planting is free while it runs well.':''}`)}</p>`:'');
   }else if(typeof id==='number'){
     const next=FLOOR_COST[id],cap=S.floors>=houseCap();
     body=`<div class="hcard"><div class="hch">${bIco(cap?'lock':'flower')}<div><b>House ${id+1}</b><small>${levelName(lvOf(id))}${id<4?(HOUSES[id].oy>0?' · front row, by the dock':' · back row, toward the homestead'):''}</small></div></div>
@@ -2059,18 +2059,18 @@ function bPanel(id){
       :`<p>${S.freeHouse?'Free: Permian Ag Partners is paying for it.':`${fmt(next)}${S.cash<next?` (you're ${fmt(next-S.cash)} short)`:''}`}, then ${fmt(nextHouseOH())} more upkeep each period. Eight more benches and more orders each round. You can't keep up with two houses alone, so hire crew before the next period.</p><button class="btn sun" type="button" id="buildB"${plan?'':' disabled'}>Build for ${S.freeHouse?'free':fmt(next)}</button>${plan?'':'<p class="imeta">You can build between periods.</p>'}`}</div>`;
   }else if(id==='show'){
     body=`<div class="hcard"><div class="hch">${bIco('show')}<div><b>Showcase house</b><small>${S.show?'Built':S.showOpen?'Ready to build':'Locked'}</small></div></div>
-      <p>A grand glass house for prize flowers: orchids, roses, peonies and calla lilies, grown for the Best Homes and Gardens shows. Only you can work in it, and its plants need misting, staking and deadheading on time. At year end every entry you shipped is judged together, and a high average wins ribbons and prize money.</p>
+      <p>Prize flowers for the Best Homes and Gardens shows. ${howy('How it works','Orchids, roses, peonies and calla lilies. Only you can work in it, and its plants need misting, staking and deadheading on time. At year end every entry you shipped is judged together, and a high average wins ribbons and prize money.')}</p>
       ${S.show?`<div class="hcd"><span><i>Decor</i>${((S.place||{})[SH]||[]).filter(Boolean).length?`<button type="button" class="hcdec" data-gosub="decor">${((S.place||{})[SH]||[]).filter(Boolean).map(d=>`<img src="${spriteURL('deco_'+dBase(d),'8 4 48 48')}" alt="">`).join('')}</button>`:'<button type="button" class="hcdec none" data-gosub="decor">None up yet</button>'}</span></div>`:S.showOpen?`<p>${fmt(SHOW_COST)}, then ${fmt(SHOW_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="showB"${plan?'':' disabled'}>Build for ${fmt(SHOW_COST)}</button>`:`<span class="lockc" style="--sc:#8a6a12">${tico('lock',14)}Opens the first time you earn 5 stars</span>`}
       ${S.showOpen?premHTML(plan):''}</div>`;
   }else if(id==='suc'){
     const cap=sucOn()?sucCap():0;
     body=`<div class="hcard"><div class="hch">${bIco('suc')}<div><b>Succulent shop</b><small>${sucOn()?`${cap} display tables`:stage()<SUC_LV?'Locked':'Ready to build'}</small></div></div>
-      <p>A shop beside the greenhouses. Plant pups on its tables; they need little care, keep growing from year to year, and get more valuable as they grow. Customers walk in to buy them, and only you can serve them.${sucOn()?' Planting and serving are on its Shop tab.':''}</p>
+      <p>Succulents that walk-in customers buy.${sucOn()?' Planting and serving are on its Shop tab.':''} ${howy('How it works','Plant pups on its tables; they need little care, keep growing from year to year, and get more valuable as they grow. Customers walk in to buy them, and only you can serve them.')}</p>
       ${sucOn()?(cap<17?`<div class="hcrow">${svgIcon('bench',32)}<div class="rn"><b>More display tables</b><span>5 more spots for plants and one more customer each period.</span></div><button class="btn sm sun" type="button" id="sucX"${plan?'':' disabled'}>${fmt(SUC_EXP)}</button></div>`:'<p class="imeta">Every table is built.</p>'):stage()<SUC_LV?lockChip(SUC_LV):`<p>${fmt(SUC_COST)}, then ${fmt(SUC_OH)} more upkeep each period.</p><button class="btn sun" type="button" id="sucB"${plan?'':' disabled'}>Build for ${fmt(SUC_COST)}</button>`}</div>`;
   }else if(id==='field'){
     const nxt=FIELD_CAP.find(([lv])=>lv>stage()),ts=Object.values(treesOf());
     body=`<div class="hcard"><div class="hch">${bIco('tree')}<div><b>Tree field</b><small>${fieldOpen()?`${ts.length} of ${fieldCap()} spots planted`:'Locked'}</small></div></div>
-      <p>Comes with the nursery at level ${FIELD_LV}: nothing to build. Trees are planted and sold right on the map, in spring and fall: tap an empty spot to plant, a grown tree to sell. They grow for 2 to 5 years and need a few jobs a year that only your grower can do.</p>
+      <p>Opens by itself at level ${FIELD_LV}. ${howy('How it works','Trees are planted and sold right on the map, in spring and fall: tap an empty spot to plant, a grown tree to sell. They grow for 2 to 5 years and need a few jobs a year that only your grower can do.')}</p>
       ${fieldOpen()?`<div class="hcd"><span><i>Grown</i>${ts.filter(treeReady).length} ready to sell</span><span><i>Season</i>${treeWindow()?'Planting and selling now':'Next window: '+treeNext()}</span></div>`:lockChip(FIELD_LV)}
       ${nxt?`<p class="imeta">${tico('lock',14)} ${nxt[1]-fieldCap()} more spots at ${stg(nxt[0]).n} (level ${nxt[0]}).</p>`:''}
       ${fieldOpen()?'<button class="btn sun" type="button" id="bfGo">Go to the field</button>':''}</div>`;
@@ -2107,9 +2107,9 @@ function placeModal(k){
 function buyDeco(k){const D=DECO[k];if(!D||!D.st||!spendStars(D.st))return;S.deco=S.deco||{};S.deco[k]=(S.deco[k]||0)+1;save();toast('good',`${D.n} bought. Place it in a house`);renderSheet();hud();}
 function decoHTML(plan){
   S.place=S.place||{};
-  return`<p class="imeta" style="margin:0 2px 4px">Tap a piece to see it and put it up. Each house has spots on its frame: the doorway and a back-wall garland to start, then a wall piece (level 6), a side garland (9) and a side ledge (12). Festival decorations give a small boost to their house${Object.keys(S.goldD||{}).length?', gold ones twice as much':''}. An orange dot means it isn’t up yet.</p>
+  return`<p class="imeta" style="margin:0 2px 4px">Tap a piece to put it up. An orange dot means it isn’t up yet. ${howy('How decorations work',`Each house has spots on its frame: the doorway and a back-wall garland to start, then a wall piece (level 6), a side garland (9) and a side ledge (12). Festival decorations give a small boost to their house${Object.keys(S.goldD||{}).length?', gold ones twice as much':''}. Everyday pieces are just for looks.`)}</p>
     ${invHTML()}
-    <p class="imeta" style="margin-top:12px">Everyday pieces and the odd rare find are sold at the decor shop, on the lane beside the homestead.</p>`;
+    <p class="imeta" style="margin-top:12px">More at the decor shop, beside the homestead.</p>`;
 }
 // more offers than benches: choosing what to turn down is part of planning
 const OFFER_MULT=1.5;
@@ -4061,6 +4061,7 @@ $('tsk').onclick=()=>{if(tipStepNow()&&tipStepNow().guide){endTip(true);return;}
 // ---------------- attention rail (phones, one house at a time) ----------------
 const railOn=()=>!!S&&focusMode()&&S.phase==='run';
 const RAIL_W=()=>S&&focusMode()?68:0;
+const howy=(sum,txt)=>`<details class="howy"${isPhone()?'':' open'}><summary>${sum}</summary>${txt}</details>`;
 const DOCK_GLYPH=()=>glyph('load',18).replace(/#fff/g,'currentColor');
 const dockLoad0=()=>{const ts=S.tasks.filter(t=>t.type==='load'&&truckById(t.truck)?.state==='dock');return{n:ts.length,hot:ts.some(t=>t.due!=null&&!engaged(t)&&(t.due-S.t)<(t.due-t.born)*.35)};};
 const hShort=h=>h===SH?'★':h===FIELD_H?'Trees':h===SUC_H?'Shop':'H'+(h+1);
@@ -4528,10 +4529,10 @@ function renderSheet(){
     }else body=`<div class="olay"><div class="ocol">${popB}${stHTML}${leftCol}</div><div class="bp">${coach}<div class="bh"><b>Benches</b>${ft}<span style="flex:1"></span>${lossPill}</div><div class="bwrap"><div class="board" id="board"></div>${legend}</div></div></div>`;
   }else if(tab==='cust'){
     const log=(S.repLog||[]).slice(-7).reverse();
-    body=`<div class="bhead"><h2>Your customers<small><details class="howy"${isPhone()?'':' open'}><summary>How customers work</summary>Full, on-time trucks win them over. Shorts, missed trucks and broken promises cost you. You'll be asked first before you knowingly drop someone to a lower tier. Between periods you can send one thank-you gift and make one site visit per customer each year; a visit takes your grower away for the first part of the next period. ${mgrOn()?'Your office manager can make amends with customers who\u2019ve turned wary or lost.':`An office manager can make amends with customers who\u2019ve turned wary or lost.`}</details></small></h2></div>
+    body=`<div class="bhead"><h2>Your customers<small><details class="howy"${isPhone()?'':' open'}><summary>How customers work</summary>Your reputation in the top bar is the average across customers. Full, on-time trucks win them over. Shorts, missed trucks and broken promises cost you. Standing slips a little every period (more on higher magazine ladders), gains slow down near the top, and each new year everyone drifts partway back toward Steady. You'll be asked first before you knowingly drop someone to a lower tier. Between periods you can send one thank-you gift and make one site visit per customer each year; a visit takes your grower away for the first part of the next period. ${mgrOn()?'Your office manager can make amends with customers who\u2019ve turned wary or lost.':`An office manager can make amends with customers who\u2019ve turned wary or lost.`}</details></small></h2></div>
       <div class="cl"><div class="cg">${CUST.slice().sort((a,b)=>custR(b)-custR(a)).map(n=>{const r=custR(n),ti=tierIx(r),T=TIERS[ti];return`<div class="cust">${custAv(n,46)}<div class="rn"><b>${esc(n)} ${tierChip(n)}</b><span class="meter"><i style="width:${Math.max(3,r)}%;background:${T.c}"></i>${TIERS.slice(1).map(t=>`<b style="left:${t.min}%"></b>`).join('')}</span><span>${PERK[ti]}</span>${crmButtons(n,plan)}</div><b class="rv">${Math.round(r)}</b></div>`;}).join('')}</div>
       <div class="cs"><div class="panel"><b>Tiers</b>${TIERS.slice().reverse().map((t,k)=>`<div class="tierrow"><span class="tchip" style="background:${t.c}">${t.n}</span>${PERK[4-k]} · from ${t.min}</div>`).join('')}</div>
-      <div class="panel"><b>Last period</b>${log.length?log.map(e=>{const d=Math.round(e.d);return`<div class="lg"><b class="${d>0?'p':d<0?'n':''}">${d>0?'+':''}${d}</b><span>${esc(short1(e.n))}: ${esc(e.why)}</span></div>`;}).join(''):'<span style="font-size:14px;color:var(--mute)">No changes yet. Ship some trucks!</span>'}<span style="background:#f6f3ea;border-radius:12px;padding:10px 12px;font-size:13px;color:#33463a">Gains slow down near the top. Each new year, everyone drifts partway back toward Steady.</span></div></div></div>`;
+      <div class="panel"><b>Last period</b>${log.length?log.map(e=>{const d=Math.round(e.d);return`<div class="lg"><b class="${d>0?'p':d<0?'n':''}">${d>0?'+':''}${d}</b><span>${esc(short1(e.n))}: ${esc(e.why)}</span></div>`;}).join(''):'<span style="font-size:14px;color:var(--mute)">No changes yet. Ship some trucks!</span>'}</div></div></div>`;
   }else if(tab==='trees'){
     tab='orders';body='';
   }else if(tab==='suc'){
@@ -4549,12 +4550,12 @@ function renderSheet(){
   }else{
     const next=S.floors<MAXF?FLOOR_COST[S.floors]:0;
     const subs=upSubs();if(!subs.some(x=>x[0]===upSub))upSub='equip';
-    body=`<div class="bhead"><h2>Build and upgrade ${plan?'':'<span class="paused">Paused</span>'}<small>Upgrades work in every greenhouse, last for good and show up in the houses. You can buy them any time.</small></h2></div>
+    body=`<div class="bhead"><h2>Build and upgrade ${plan?'':'<span class="paused">Paused</span>'}<small>${howy('How upgrades work','Equipment works in every greenhouse, lasts for good and shows up in the houses; you can buy it any time. Varieties let you take orders for new plants. Houses is everything you can build, and each building’s own options. Decor is your collection of decorations.')}</small></h2></div>
       <div class="usub" role="tablist">${subs.map(([k,n,b])=>`<button type="button" data-sub="${k}" class="${upSub===k?'on':''}">${n}${b?`<span class="n">${b}</span>`:''}</button>`).join('')}</div>
       ${upSub==='bank'&&false?bankHTML(plan):upSub==='decor'?decoHTML(plan):upSub==='gen'?`<h3 style="margin:4px 2px 0;font-size:18px">Genetics</h3><p style="margin:2px 2px 0;color:var(--mute);font-size:14px">Customers ask for every variety. You can only take orders for the ones you grow.</p>
       <div class="gens">${Object.entries(CROPS).filter(([k])=>!notFlower(k)).map(([k,C])=>`<div class="gen${owns(k)?' own':''}">${cropPill(k)}<span class="gi">${C.g} period${C.g>1?'s':''} · ${fmt(C.price)}/flat<br>Ships ${C.sell.length>=7?'all year':C.sell.map(p=>PSH[p]).join(', ')}</span>${owns(k)?'<b class="ok">Growing</b>':!cropOpen(k)?lockChip(GATE_GEN[k]):`<button class="btn sun" type="button" data-gen="${k}">${fmt(GEN[k])}${S.cash<GEN[k]?'<small class="oc">short</small>':''}</button>`}</div>`).join('')}</div>`:upSub==='houses'?housesHTML(plan):`${upRowsHTML()}`}`;
   }
-  const hint=tab==='cust'?'Your reputation in the top bar is the average across customers. Standing slips a little every period, more on higher magazine ladders; full, on-time trucks keep it up.':tab==='orders'?(placing?(HOVER?'Each square is one bench for one period. Point at the board to preview, click to place. Press R or ⟳ to rotate.':'Each square is one bench for one period. Tap or slide to preview, then tap it again or press Place. ⟳ rotates.'):(sel?(sel.offer?'Tap a row to drop it. Green cells are free.':`Drag it to another row, or tap × to remove it.<br><span class="grow"><button class="btn" type="button" id="gUp">+ bench (10 more)</button><button class="btn" type="button" id="gDn">− bench</button></span>`):'Hatched blocks are planned, solid ones are growing. The black line is now. Each block shows flats you have over flats ordered, and what the order pays.')):tab==='trees'?'Tree sales count toward this year\u2019s revenue.':`Upkeep ${fmt(upkeep())}${taxOn()?` (half price until the end of year ${TAX_Y}, then ${fmt(upkeepFull())})`:''} + crew ${fmt(crewCost())} each period.`;
+  const hint=tab==='cust'?'':tab==='orders'?(placing?(HOVER?'Each square is one bench for one period. Point at the board to preview, click to place. Press R or ⟳ to rotate.':'Each square is one bench for one period. Tap or slide to preview, then tap it again or press Place. ⟳ rotates.'):(sel?(sel.offer?'Tap a row to drop it. Green cells are free.':`Drag it to another row, or tap × to remove it.<br><span class="grow"><button class="btn" type="button" id="gUp">+ bench (10 more)</button><button class="btn" type="button" id="gDn">− bench</button></span>`):'Hatched blocks are planned, solid ones are growing. The black line is now. Each block shows flats you have over flats ordered, and what the order pays.')):tab==='trees'?'Tree sales count toward this year\u2019s revenue.':`Upkeep ${fmt(upkeep())}${taxOn()?` (half price until the end of year ${TAX_Y}, then ${fmt(upkeepFull())})`:''} + crew ${fmt(crewCost())} each period.`;
   const prevScr=$('scr'),keep=prevScr&&lastTab===tab?prevScr.scrollTop:0;lastTab=tab;
   el.innerHTML=`<div class="tscr">${tabs}<div class="scr" id="scr">${body}${dock?'':`<div class="bfoot"><span class="hint">${hint}</span></div>`}</div>${dock}</div><div class="bzl">${esc(nurseryName()).toUpperCase()}</div>`;
   if(keep)$('scr').scrollTop=keep;
@@ -4975,7 +4976,7 @@ function sucHTML(plan){
     return`<div class="tcard"><div class="tpic"><img src="${spriteURL(`suc_${p.sp}_${z}`,'12 -4 40 40')}" alt=""></div><div class="tinf"><b>${SIZES[z]} ${SUCS[p.sp].n.toLowerCase()}</b>
       <span class="tbar"><i style="width:${Math.round(pct*100)}%;background:${SUCS[p.sp].c}"></i></span>
       <small>${z<3?`${SIZES[z+1]} in ${nx} period${nx>1?'s':''}`:'Fully grown'} · ${z?`sells for ${fmt(sucPrice(p.sp,z))}`:'too small to sell'}</small></div></div>`;};
-  return`<div class="bhead tbh"><h2>Succulent house<small>Customers walk in through the day; tap them to serve. They ask for a size, sometimes a favorite kind: match both and they tip, match the size and they pay full price, otherwise they take the closest thing you have for less. Pups grow into smalls in ${SIZE_AT[1]} periods, mediums in ${SIZE_AT[2]} and specimens in ${SIZE_AT[3]}.</small></h2><button class="btn sm" type="button" data-alm="1">Almanac</button></div>
+  return`<div class="bhead tbh"><h2>Succulent house<small>${howy('How the shop works',`Customers walk in through the day; tap them to serve. They ask for a size, sometimes a favorite kind: match both and they tip, match the size and they pay full price, otherwise they take the closest thing you have for less. Pups grow into smalls in ${SIZE_AT[1]} periods, mediums in ${SIZE_AT[2]} and specimens in ${SIZE_AT[3]}.`)}</small></h2><button class="btn sm" type="button" data-alm="1">Almanac</button></div>
     ${A?`<p class="trend">${tico('sun',15,'#c98a00')} This year <b>${SUCS[A.hot].n.toLowerCase()}</b> is in (+40%) and <b>${SUCS[A.cold].n.toLowerCase()}</b> is out (−20%). Next year: <b>${SUCS[A.next].n.toLowerCase()}</b>.</p>`:''}
     <p class="trend">This year: ${fmt(y.sucRev||0)} from ${sold} sale${sold===1?'':'s'}${y.sucPerfect?`, ${y.sucPerfect} perfect`:''}${y.sucLost?`, ${y.sucLost} left without buying`:''}.</p>
     <div class="tgrid">${Array.from({length:cap},(_,i)=>card(i)).join('')}</div>
@@ -5306,7 +5307,7 @@ function ledgerHTML(){
   if(S.cash<0)warn.push(`<div class="warnb">${tico('lock',18)}<span><b>You're in the red.</b> End this year below zero and it starts over.</span></div>`);
   if(lostCount()>=CUST.length-2)warn.push(`<div class="warnb">${tico('cust',18)}<span><b>Only ${CUST.length-lostCount()} customers still buy from you.</b> Lose them all and you're out of business.</span></div>`);
   if(taxOn())warn.unshift(taxBoxHTML());
-  else warn.unshift(`<div class="taxb over">${svgIcon('cash',40)}<span><b>Income tax: about ${fmt(taxDue())} so far this year</b> Paid at year end on operating profit: nothing on the first ${fmt(ITAX[0][0])}, then ${ITAX.slice(1).map(([hi,r],i)=>`${Math.round(r*100)}%${hi<Infinity?` up to ${fmt(hi)}`:' above that'}`).join(', ')}. Crew wages rise ${Math.round(WAGE_INFL*100)}% each new year.</span></div>`);
+  else warn.unshift(`<div class="taxb over">${svgIcon('cash',40)}<span><b>Income tax: about ${fmt(taxDue())} so far this year</b> ${howy('How tax works',`Paid at year end on operating profit: nothing on the first ${fmt(ITAX[0][0])}, then ${ITAX.slice(1).map(([hi,r],i)=>`${Math.round(r*100)}%${hi<Infinity?` up to ${fmt(hi)}`:' above that'}`).join(', ')}. Crew wages rise ${Math.round(WAGE_INFL*100)}% each new year.`)}</span></div>`);
   return`<div class="bhead"><h2>${esc(nurseryName())} <button type="button" class="rnm" id="giftB">Gift cards</button><button type="button" class="rnm" data-alm="1">Almanac</button><small><details class="howy"${isPhone()?'':' open'}><summary>How years work</summary>Each year has two parts. Level up: hit the year's goal to reach the next level and unlock more upgrades, varieties, houses and crew (miss it and you try again next year). Stay healthy: hit 3 of the 4 review targets, or the year starts over. A year also starts over if you end it below zero or every customer writes you off; you keep your grower's experience, and a goal you hit on a failed try still counts. Operating profit is sales minus plugs, crew, upkeep, buy-ins and interest; building, upgrades and genetics don't count against it.</details></small></h2></div>
     ${yearCardHTML()}${warn.join('')}
     <h3 class="lh3">The road ahead</h3>
@@ -5347,8 +5348,8 @@ function growerCardHTML(){
   const l=glv(),mx=l>=GLV_MAX,need=gNeed(l),xp=S.gxp||0,pc=n=>Math.round((n-1)*100);
   return`<div class="grc"><span class="face" style="width:52px;height:52px;background:#e9c46a"><img src="${personURL(growerId()+'_front_0'+gsk())}" alt=""></span>
     <div class="rn"><b>You · Level ${l}${mx?' (top level)':''}</b>
-    ${mx?'':`<span class="gxpb"><i style="width:${Math.round(xp/need*100)}%"></i></span><span>${Math.floor(xp)} of ${need} experience to level ${l+1}. Every job you do yourself counts; tree and showcase jobs count extra.${xpMult()<1?` <b>Experience is at ${Math.round(xpMult()*100)}%</b> until your nursery reaches its next level.`:''}</span>`}
-    <span>Each level gives a skill point. Skills can make you faster, help your plants, win over customers and crew, or bring luck.</span>
+    ${mx?'':`<span class="gxpb"><i style="width:${Math.round(xp/need*100)}%"></i></span><span>${Math.floor(xp)} of ${need} experience to level ${l+1}.${xpMult()<1?` <b>Experience is at ${Math.round(xpMult()*100)}%</b> until your nursery reaches its next level.`:''}</span>`}
+    <span>${howy('How levels work','Every job you do yourself earns experience; tree and showcase jobs count extra. Each level gives a skill point, and skills can make you faster, help your plants, win over customers and crew, or bring luck.')}</span>
     <span class="skrow"><button class="btn sm${skPts()?' sun':''}" type="button" id="skB">Skills${skPts()?` <span class="skn">${skPts()}</span>`:''}</button><small>${skSpent()} point${skSpent()===1?'':'s'} spent</small></span></div></div>`;
 }
 // ---- the office manager: holds offers for later and handles costly make-amends ----
@@ -5388,7 +5389,7 @@ function crmButtons(n,plan){
 }
 function mgrHTML(plan){
   if(stage()<MGR_LV)return'';
-  if(!mgrOn())return`<div class="prizec">${svgIcon('crew',44)}<div class="rn"><b>Office manager</b><span>Works out of the homestead office. Holds up to ${HOLD_MAX} offers you can’t fit for the next planning step, and can make amends with customers who’ve turned on you. ${fmt(Math.round(MGR_WAGE*inflF()/5)*5)} a period.</span>
+  if(!mgrOn())return`<div class="prizec">${svgIcon('crew',44)}<div class="rn"><b>Office manager</b><span>${fmt(Math.round(MGR_WAGE*inflF()/5)*5)} a period. ${howy('What they do',`Works out of the homestead office. Holds up to ${HOLD_MAX} offers you can’t fit for the next planning step, and can make amends with customers who’ve turned on you.`)}</span>
     ${(S.office||1)<2?`<span class="pgate"><span>○ Needs the bigger office at the homestead</span></span>`:`<button class="btn sun" type="button" id="mgrB"${plan?'':' disabled'}>Hire</button>`}</div></div>`;
   return`<div class="prizec on"><span class="face" style="width:44px;height:44px;background:#9fb4d0"><img src="${personURL('mgr_front_0')}" alt=""></span><div class="rn"><b>${esc(S.mgr.name)} · Office manager</b><span>${fmt(S.mgr.wage)}/period · holding ${(S.held||[]).length}/${HOLD_MAX} offers</span><span>Use Hold on an offer to keep it for next period. Make amends from the Customers tab.</span>
     <button class="btn sm" type="button" id="mgrX"${plan?'':' disabled'}>Let go</button></div></div>`;
@@ -5397,7 +5398,7 @@ function prizeHTML(plan){
   const r=prizeR();
   if(!hasShow())return'';
   if(!r){const ok=prizeOpen(),ys=showYears(),rib=S.hist.some(h=>h.ribbon!=null&&h.ribbon>=0&&h.ribbon<=2);
-    return`<div class="prizec">${svgIcon('prize',44)}<div class="rn"><b>Prize grower</b><span>Runs the showcase house for you: misting, staking, deadheading, watering, pests and the heater. ${fmt(roleCost('prize'))} a period plus a ${fmt(5000)} hiring fee. Starts out distracted; horticulture classes make them sharper.</span>
+    return`<div class="prizec">${svgIcon('prize',44)}<div class="rn"><b>Prize grower</b><span>${fmt(roleCost('prize'))} a period plus a ${fmt(5000)} hiring fee. ${howy('What they do','Runs the showcase house for you: misting, staking, deadheading, watering, pests and the heater. Starts out distracted; horticulture classes make them sharper.')}</span>
       ${ok?`<button class="btn sun" type="button" id="prizeB"${plan?'':' disabled'}>Hire for ${fmt(5000)}</button>`:`<div class="pgate"><span class="${ys>=3?'gok':''}">${ys>=3?'✓':'○'} Three years of showcase judging (${Math.min(ys,3)}/3)</span><span class="${rib?'gok':''}">${rib?'✓':'○'} A Silver ribbon or better</span></div>`}</div></div>`;}
   const a=r.att||1,C=CLASSES[a-1];
   return`<div class="prizec on">${svgIcon('prize',44)}<div class="rn"><b>${esc(r.name)} · Prize grower</b><span>Attentiveness ${attStars(a)} ${ATT_N[a]} · ${fmt(r.wage)}/period${r.missed?` · <b class="neg">missed ${r.missed} payday${r.missed>1?'s':''}</b>`:''}</span>
@@ -5411,7 +5412,7 @@ function buyPrem(k){
 }
 function premHTML(plan){
   const ks=Object.keys(SHOWC).filter(k=>SHOWC[k].prem);
-  return`<h3 style="margin:14px 2px 2px;font-size:16px">Prize genetics</h3><p style="margin:0 2px 6px;color:var(--mute);font-size:13.5px">Rare showcase varieties. They sell for far more, judges add 5 points for them, and they come up first in show entries. Their care is fussier.</p>
+  return`<h3 style="margin:14px 2px 2px;font-size:16px">Prize genetics</h3><p style="margin:0 2px 6px;color:var(--mute);font-size:13.5px">Rare showcase varieties: higher prices and +5 with the judges, but fussier care.</p>
     <div class="gens">${ks.map(k=>{const C=SHOWC[k],own=S.owned.includes(k);return`<div class="gen${own?' own':''}">${cropPill(k)}<span class="gi">${C.g} periods · ${fmt(C.price)}/flat<br>${C.care.length} care jobs</span>${own?'<b class="ok">Growing</b>':!hasShow()?'<small class="oc">Build the showcase first</small>':stage()<C.lv?lockChip(C.lv):`<button class="btn sun" type="button" data-prem="${k}"${plan?'':' disabled'}>${fmt(C.prem)}${S.cash<C.prem?'<small class="oc">short</small>':''}</button>`}</div>`;}).join('')}</div>`;
 }
 function buildShow(){
