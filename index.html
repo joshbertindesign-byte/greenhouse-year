@@ -1228,17 +1228,25 @@ const loaders=()=>S.crew.filter(r=>r.role==='load').length;
 const bayUse=()=>Math.min(bayCount(),1+loaders());
 // how many pickups a period's trucks can take: a small seeded simulation of trucks arriving, waiting in line and loading
 const LOAD_OH=.3,DOCK_MC=40;
+// driver detention: from level 7, a driver kept waiting past the free time charges for it (a share of the order's value per
+// second, capped), and one kept waiting past DET_GRIPE seconds complains to the customer. The wait runs from the truck
+// pulling in until someone starts loading it, so more bays and loaders pay for themselves as pickups bunch up.
+const DET_LV=7,DET_RATE=.006,DET_CAP=.12,DET_GRIPE=22,DET_W=2;
+const detOn=()=>stage()>=DET_LV;
+const detFree=()=>stage()>=13?8:10;
+const detFrac=w=>Math.min(DET_CAP,Math.max(0,w-detFree())*DET_RATE);
 function dockSim(qs,open,nl,seed){
   if(!qs.length)return 0;const tw=Math.min(.6,.36+.022*(S.floors-1)),fm=[1,.7,.5][upLv('fork')],ls=S.crew.filter(r=>r.role==='load'),sl=ls.length?ls.reduce((a,r)=>a+slowOf(r),0)/ls.length:1.3;
-  let a=seed>>>0||1,miss=0;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};
+  let a=seed>>>0||1,miss=0,ex=0;const det=detOn();const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};
   for(let k=0;k<DOCK_MC;k++){
     const tr=qs.map(q=>({at:PSEC*(.14+r()*tw),q})).sort((x,y)=>x.at-y.at),free=Array(open).fill(0);
     for(const t of tr){let b=0;for(let i=1;i<open;i++)if(free[i]<free[b])b=i;
       // a truck's clock stops once someone takes the job, so it only has to be started in time.
       // Bays past the loaders are covered by the grower, who has the rest of the nursery to run too.
       const own=b>=nl,dur=(1.2+t.q*.09)*fm*(own?1.6:sl)+(own?6:LOAD_OH),st=Math.max(t.at,free[b])+(own?8:0);
-      if(st>t.at+TRUCK_WAIT*.95)miss++;else free[b]=st+dur;}}
-  return miss/DOCK_MC;
+      if(st>t.at+TRUCK_WAIT*.95)miss++;else{free[b]=st+dur;if(det){const w=st-t.at;ex+=detFrac(w)+(w>=DET_GRIPE?.05:0);}}}}
+  // empty trucks, plus driver waits counted as a share of a truck
+  return (miss+DET_W*ex)/DOCK_MC;
 }
 const pickups=(p,extra)=>{const qs=S.plots.filter(pl=>pl.e===p&&!pl.done&&!pl.fail&&(!extra||pl!==extra.skip)).map(pl=>orderOf(pl).qty);if(extra&&extra.q)qs.push(extra.q);return qs;};
 // expected empty trucks for period p, and what would fix it
@@ -2680,11 +2688,20 @@ function fire(e){
   if(e.k==='tree'){const tr=treesOf()[e.spot];if(tr&&!S.tasks.some(t=>t.type==='tree'&&t.spot===e.spot)){addTask({type:'tree',spot:e.spot,job:e.job,born:S.t,due:Math.min(S.t+PSEC*.6*(1+.25*sk('arbor')),PSEC*.97)});toast('tree',`Tree field: ${TJOBL[e.job]} (${TREES[tr.sp].n.toLowerCase()})`,()=>jumpTo(FIELD_H));}}
   if(e.k==='star'){const hs=houseIds().filter(h=>h!==SH);for(let k=0;k<40;k++){const h=herdPick(hs,h=>({x:HOUSES[h].ox+4,y:HOUSES[h].oy+3,f:HOUSES[h].L})),H=HOUSES[h],tx=H.ox+ri(0,8),ty=H.oy+ri(1,6);if(walkableL(tx,ty,H.L)&&!S.tasks.some(t=>t.type==='star')){addTask({type:'star',h,x:tx,y:ty,born:S.t,due:S.t+16*(1+.3*sk('starspot'))});toast('star',`A star turned up in ${hName(h).toLowerCase()}! Tap it before it fades`,()=>jumpTo(h));break;}}}
 }
+function detain(t){
+  t.st=1;const k=truckById(t.truck),pl=S.plots.find(p=>p.id===t.plot);if(!k||k.arrived==null||!pl||!detOn())return;
+  const w=S.t-k.arrived,f=detFrac(w);if(f<=0)return;const o=orderOf(pl),fee=Math.max(10,Math.round(o.qty*o.price*potM(plotF(pl))*f/10)*10);
+  S.cash-=fee;S.ys.buy+=fee;S.ys.detain=(S.ys.detain||0)+fee;S.ys.detN=(S.ys.detN||0)+1;
+  if(w>=DET_GRIPE){custRep(o.cust,-1,'driver kept waiting');S.ys.gripes=(S.ys.gripes||0)+1;}
+  floats.push({x:BAYS[t.bay||0].x+.5,y:17,f:0,text:`Driver waited ${Math.round(w)}s: −${fmt(fee)}`,color:'#c8402f',t0:performance.now()});
+  if(!window.__quiet&&!S.detSeen){S.detSeen=1;toast('load',`${short1(o.cust)}'s driver waited ${Math.round(w)}s and charged ${fmt(fee)}. Drivers wait ${detFree()}s free, then charge by the second`);}
+}
 function hurt(pl,r,frac,min){const k=pl.rows.indexOf(r);if(k<0||!pl.potted[k])return 0;const n=Math.min(pl.alive[k],Math.max(min||0,Math.round(pl.alive[k]*frac)));pl.alive[k]-=n;return n;}
 function tick(dt){
   // engaged jobs stop counting down
   const held=me.task&&sk('multi')?S.queue.filter(t=>t!==me.task&&S.tasks.includes(t)).slice(0,sk('multi')):[];
   for(const t of [...[me,...staff,...roboL()].map(w=>w.task).filter(Boolean),...held])if(t.due!=null){t.due+=dt;t.born+=dt;if(t.type==='load'){const k=truckById(t.truck);if(k)k.deadline=t.due;}}
+  for(const t of S.tasks)if(t.type==='load'&&!t.st&&engaged(t))detain(t);
   S.t+=dt;
   while(S.events.length&&S.events[0].at<=S.t)fire(S.events.shift());
   for(const k of S.trucks)if((k.state==='line'||k.state==='dock')&&S.t>=k.deadline&&!(ask&&ask.truckId===k.id))truckLeaves(k,true);
@@ -2767,7 +2784,7 @@ function settleBooks(){
   if(lp+li){S.cash-=lp+li;S.ys.interest+=li;S.ys.loanP=(S.ys.loanP||0)+lp;}
   if(S.cash<0){od=Math.round(-S.cash*OVERDRAFT_RATE);S.cash-=od;S.ys.interest+=od;}
   const a=S.snap||S.ys,y=S.ys;
-  S.stmt={sales:y.rev-a.rev,plugs:y.plugs-a.plugs,upkeep:y.overhead-a.overhead,tax:(y.taxSaved||0)>(a.taxSaved||0),crew:y.crew-a.crew,buyin:y.buy-a.buy,build:(y.build||0)-(a.build||0),loanIn:(y.loanIn||0)-(a.loanIn||0),loanP:lp,interest:li,overdraft:od,cash:S.cash,start:a.cash??S.cash};
+  S.stmt={sales:y.rev-a.rev,plugs:y.plugs-a.plugs,upkeep:y.overhead-a.overhead,tax:(y.taxSaved||0)>(a.taxSaved||0),crew:y.crew-a.crew,buyin:(y.buy-a.buy)-((y.detain||0)-(a.detain||0)),detain:(y.detain||0)-(a.detain||0),build:(y.build||0)-(a.build||0),loanIn:(y.loanIn||0)-(a.loanIn||0),loanP:lp,interest:li,overdraft:od,cash:S.cash,start:a.cash??S.cash};
   if(lp)toast('cash',`Loan payment: ${fmt(lp)} plus ${fmt(li)} interest`);
 }
 // customers' standing slips a little every period (more on higher magazine ladders); full, on-time trucks keep it up
@@ -4090,7 +4107,9 @@ const TIPS=[
  {id:'orchard',tag:'RIPE FRUIT',when:()=>S.phase==='home'&&$('modal').hidden&&!HJ.length&&LOTS.some(l=>ripe(l.id)),steps:[
    {el:()=>lotFocus(LOTS.find(l=>ripe(l.id))),t:'Your fruit trees are ripe. Tap them and your grower gives them a shake: there\u2019s a star or two in there every 6 hours.',ok:1,done:()=>HJ.some(j=>j.kind==='shake')}]},
  {id:'pickups',tag:'TRUCKS AND BAYS',when:()=>onTab('orders')&&!!(sel$('#board .tk.warn')||sel$('#board .tk.bad')),steps:[
-   {el:()=>sel$('#board .tk.bad')||sel$('#board .tk.warn'),t:'This bottom row counts the trucks picking up each period. Amber or red means your loading bays can’t load them all in time. Hire a loader, build another bay in Upgrades > Equipment, or spread pickups across periods.',ok:1}]},
+   {el:()=>sel$('#board .tk.bad')||sel$('#board .tk.warn'),t:()=>`This bottom row counts the trucks picking up each period. Amber or red means your loading bays can’t load them all in time${detOn()?', or drivers will wait long enough to charge you':''}. Hire a loader, build another bay in Upgrades > Equipment, or spread pickups across periods.`,ok:1}]},
+ {id:'detain',tag:'DRIVER WAITS',when:()=>onTab('orders')&&inPlan()&&!!S.detSeen&&!!sel$('#board .tk'),steps:[
+   {el:()=>sel$('#board .tk.bad')||sel$('#board .tk.warn')||sel$('#board .tk'),t:()=>`Drivers now charge for waiting: ${detFree()} seconds free from when they pull in, then a share of the order’s value every second until someone starts loading, and a driver kept waiting over ${DET_GRIPE} seconds complains to the customer. This row turns amber when your bays and loaders can’t start every truck in time. Loaders and more bays keep busy periods moving.`,ok:1}]},
  {id:'shorttruck',tag:'A SHORT TRUCK',modal:1,when:()=>!!$('askBuy')&&!!$('askShort'),steps:[
    {el:'#mbox .opts',t:'This order came up short. Buy the missing flats in to ship it full and keep the customer happy, or ship short: cheaper now, but their standing drops. The game waits while you choose.',ok:1}]},
  {id:'nopot',tag:'NOT POTTED YET',when:()=>running()&&hasT(t=>t.type==='load'&&!potOK(t)),steps:[
@@ -4633,7 +4652,7 @@ function renderSheet(){
   if(tab==='orders'){
     const lossPill=`<span class="pill">Extra for losses <span class="s2">${[0,.1,.2].map(b=>`<button type="button" data-buf="${b}" class="${S.buf===b?'on':''}">${b*100}%</button>`).join('')}</span></span>`;
     const st=S.stmt,stHTML=plan&&st?`<details class="stmt"><summary><b>Last period</b> <span class="${st.cash-st.start<0?'neg':'pos'}">${st.cash-st.start<0?'':'+'}${fmt(st.cash-st.start)}</span> · cash now ${fmt(st.cash)}${S.crew.some(r=>r.missed)?' · <span class="neg">payroll missed</span>':''}</summary><div class="kv">
-        <span>Sales</span><b>${fmt(st.sales)}</b><span>Plugs and pots</span><b>${fmt(-st.plugs)}</b><span>Upkeep${st.tax?' (half: tax break)':''}</span><b>${fmt(-st.upkeep)}</b>${st.crew?`<span>Crew</span><b>${fmt(-st.crew)}</b>`:''}${st.buyin?`<span>Bought in</span><b>${fmt(-st.buyin)}</b>`:''}${st.build>0?`<span>Building and upgrades</span><b>${fmt(-st.build)}</b>`:''}${st.loanIn?`<span>Loans taken</span><b>${fmt(st.loanIn)}</b>`:''}${st.loanP?`<span>Loan payments</span><b>${fmt(-st.loanP)}</b>`:''}${st.interest?`<span>Loan interest</span><b>${fmt(-st.interest)}</b>`:''}${st.overdraft?`<span>Overdraft interest</span><b>${fmt(-st.overdraft)}</b>`:''}</div></details>`:'';
+        <span>Sales</span><b>${fmt(st.sales)}</b><span>Plugs and pots</span><b>${fmt(-st.plugs)}</b><span>Upkeep${st.tax?' (half: tax break)':''}</span><b>${fmt(-st.upkeep)}</b>${st.crew?`<span>Crew</span><b>${fmt(-st.crew)}</b>`:''}${st.buyin?`<span>Bought in</span><b>${fmt(-st.buyin)}</b>`:''}${st.detain?`<span>Driver waits</span><b>${fmt(-st.detain)}</b>`:''}${st.build>0?`<span>Building and upgrades</span><b>${fmt(-st.build)}</b>`:''}${st.loanIn?`<span>Loans taken</span><b>${fmt(st.loanIn)}</b>`:''}${st.loanP?`<span>Loan payments</span><b>${fmt(-st.loanP)}</b>`:''}${st.interest?`<span>Loan interest</span><b>${fmt(-st.interest)}</b>`:''}${st.overdraft?`<span>Overdraft interest</span><b>${fmt(-st.overdraft)}</b>`:''}</div></details>`:'';
     const q=queue(),hof=placing?placing.of:q[0],inQ=placing&&placing.of.contract,peek=(inQ?q:q.slice(1)).slice(0,2),left=q.length+(inQ?1:0);
     const okNow=placing&&pv&&evalPv(pv.top).ok;
     const nxt=`<div class="nx"><div class="h"><span>NEXT UP</span><span>${left} offer${left===1?'':'s'} left</span></div><div class="g">${peek.length?peek.map(nxHTML).join(''):'<div class="m"><span><small>Nothing after this one</small></span></div>'}</div></div>`;
