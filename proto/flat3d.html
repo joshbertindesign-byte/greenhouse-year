@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flat of petunias in 3D</title>
+<style>
+/* VOICE: quiet, tactile, a grower's close look at one finished flat
+   IDEA: the shipping bench: one flat of petunias, ready to go out the door
+   PICTURE: the flat itself, in 3D, filling the screen; drag to turn it
+   COLOUR and TYPE: soft greenhouse daylight, black plastic, wood, petunia purples; Fraunces for the one line of text
+   LAYOUT: full-bleed scene, a small caption bottom-left */
+:root{color-scheme:light dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#dfe7dc;font:15px/1.4 system-ui,sans-serif;color:#22302a}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.cap{position:fixed;left:16px;bottom:14px;background:#ffffffd0;border-radius:12px;padding:8px 12px;max-width:min(360px,calc(100vw - 32px));box-shadow:0 2px 10px #0002}
+.cap b{display:block;font-size:16px}
+.cap span{color:#5d6b63;font-size:13px}
+.err{position:fixed;inset:0;display:grid;place-items:center;padding:20px;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="cap"><b>18 petunias, ready to ship</b><span>A shuttle tray of 4-inch pots on the shipping bench. Drag to turn it, pinch or scroll to zoom.</span></div>
+<script>
+{
+// ---------- tiny matrix kit (column-major, like WebGL) ----------
+const I=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+const mul=(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;};
+const T=(x,y,z)=>{const m=I();m[12]=x;m[13]=y;m[14]=z;return m;};
+const S=(x,y,z)=>{const m=I();m[0]=x;m[5]=y;m[10]=z;return m;};
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1];};
+const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1];};
+const RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1];};
+const M=(...ms)=>ms.reduce((a,b)=>mul(a,b));
+const persp=(f,a,n,fa)=>{const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0];};
+function look(e,c,u){let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];const nz=Math.hypot(...z);z=z.map(v=>v/nz);
+  let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];const nx=Math.hypot(...x);x=x.map(v=>v/nx);
+  const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+  return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1];}
+
+// ---------- seeded random so the flat looks the same every visit ----------
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
+const rr=(a,b)=>a+rnd()*(b-a);
+
+// ---------- shapes, as plain triangle lists ----------
+function sphere(ws,hs){const P=[],N=[];const v=(i,j)=>{const t=i/hs*Math.PI,p=j/ws*2*Math.PI;return[Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)];};
+  for(let i=0;i<hs;i++)for(let j=0;j<ws;j++){const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1);P.push(a,b,c,a,c,d);N.push(a,b,c,a,c,d);}return{P,N};}
+function cyl(rb,rt,h,seg,top,bot){const P=[],N=[],sl=(rb-rt)/h;
+  for(let j=0;j<seg;j++){const a0=j/seg*2*Math.PI,a1=(j+1)/seg*2*Math.PI,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+    const p=[[rb*c0,0,rb*s0],[rt*c0,h,rt*s0],[rt*c1,h,rt*s1],[rb*c1,0,rb*s1]],n=[[c0,sl,s0],[c0,sl,s0],[c1,sl,s1],[c1,sl,s1]];
+    P.push(p[0],p[1],p[2],p[0],p[2],p[3]);N.push(n[0],n[1],n[2],n[0],n[2],n[3]);
+    if(top){P.push([0,h,0],p[1],p[2]);N.push([0,1,0],[0,1,0],[0,1,0]);}
+    if(bot){P.push([0,0,0],p[0],p[3]);N.push([0,-1,0],[0,-1,0],[0,-1,0]);}}return{P,N};}
+function box(){const P=[],N=[],f=(n,u,v)=>{const c=(a,b)=>[n[0]*.5+u[0]*a+v[0]*b,n[1]*.5+u[1]*a+v[1]*b,n[2]*.5+u[2]*a+v[2]*b];
+    const q=[c(-.5,-.5),c(.5,-.5),c(.5,.5),c(-.5,.5)];P.push(q[0],q[1],q[2],q[0],q[2],q[3]);for(let i=0;i<6;i++)N.push(n);};
+  f([1,0,0],[0,1,0],[0,0,1]);f([-1,0,0],[0,1,0],[0,0,1]);f([0,1,0],[1,0,0],[0,0,1]);f([0,-1,0],[1,0,0],[0,0,1]);f([0,0,1],[1,0,0],[0,1,0]);f([0,0,-1],[1,0,0],[0,1,0]);return{P,N};}
+const G={sph:sphere(10,7),pet:sphere(7,4),leaf:sphere(8,5),box:box()};
+
+// ---------- the scene: everything is baked into one buffer, drawn in one call ----------
+const pos=[],nor=[],col=[];
+function add(g,m,color,spec=0,shade){
+  const a0=[m[0],m[1],m[2]],a1=[m[4],m[5],m[6]],a2=[m[8],m[9],m[10]];
+  const cr=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const c12=cr(a1,a2),c20=cr(a2,a0),c01=cr(a0,a1);
+  for(let i=0;i<g.P.length;i++){const p=g.P[i],n=g.N[i];
+    const x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],z=m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14];
+    let nx=n[0]*c12[0]+n[1]*c20[0]+n[2]*c01[0],ny=n[0]*c12[1]+n[1]*c20[1]+n[2]*c01[1],nz=n[0]*c12[2]+n[1]*c20[2]+n[2]*c01[2];const l=Math.hypot(nx,ny,nz)||1;
+    const k=shade?shade(x,y,z):1;pos.push(x,y,z);nor.push(nx/l,ny/l,nz/l);col.push(color[0]*k,color[1]*k,color[2]*k,spec);}}
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const vary=(c,a)=>c.map(v=>Math.max(0,Math.min(1,v*(1+rr(-a,a)))));
+
+// units are inches. The bench: wooden slats running the long way
+const wood=hex('#b88c5a');
+for(let i=-4;i<=4;i++)add(G.box,M(T(0,-.75,i*3.4),S(44,1.5,2.9)),vary(wood,.06),.05);
+for(const x of[-18,18])add(G.box,M(T(x,-2.2,0),S(2.5,1.5,32)),hex('#8d6a42'));
+// a soft shadow under the tray, in a few darker layers
+[[1.14,.92],[1.09,.86],[1.05,.8],[1.02,.74]].forEach(([s,k],i)=>add(G.box,M(T(0,.004+i*.002,0),S(21.5*s,.01,11.5*s)),wood.map(v=>v*k)));
+
+// the shuttle tray: black plastic, 21 × 11 inches, 2.5 inches deep, with a rolled lip
+const black=hex('#1f2321'),tray=(m)=>add(G.box,m,black,.35);
+tray(M(T(0,.15,0),S(21,.3,11)));
+tray(M(T(0,1.35,5.4),S(21,2.4,.2)));tray(M(T(0,1.35,-5.4),S(21,2.4,.2)));
+tray(M(T(10.4,1.35,0),S(.2,2.4,11)));tray(M(T(-10.4,1.35,0),S(.2,2.4,11)));
+tray(M(T(0,2.6,5.55),S(21.4,.18,.5)));tray(M(T(0,2.6,-5.55),S(21.4,.18,.5)));tray(M(T(10.55,2.6,0),S(.5,.18,11.4)));tray(M(T(-10.55,2.6,0),S(.5,.18,11.4)));
+// the 3×6 grid that holds each pot
+for(let i=1;i<6;i++)tray(M(T(-10.5+i*3.5,1.2,0),S(.12,1.8,10.6)));for(let j=1;j<3;j++)tray(M(T(0,1.2,-5.25+j*3.5),S(20.6,1.8,.12)));
+
+// petunias: three colours across the rows, like a mixed shipping flat
+const BLOOMS=[['#7a3fb8','#f2e9ff'],['#d6418f','#ffe1ef'],['#f4f0f6','#f7d24a']];
+const LEAF=hex('#4c8a3a'),LEAF2=hex('#3a7330'),SOIL=hex('#3b2a1e'),POT=hex('#151716');
+for(let r=0;r<3;r++)for(let c=0;c<6;c++){
+  const x=-8.75+c*3.5,z=-3.5+r*3.5,[bloom,eye]=BLOOMS[r].map(hex);
+  // pot, rim and soil
+  add(cyl(1.35,1.72,3.4,24,false,true),M(T(x,.3,z)),POT,.4);
+  add(cyl(1.78,1.78,.25,24,false,false),M(T(x,3.55,z)),POT,.4);
+  add(cyl(1.62,1.62,.05,20,true,false),M(T(x,3.35,z)),SOIL);
+  // a mound of leaves, darker underneath
+  const lean=rr(0,6.28);
+  for(let k=0;k<16;k++){const a=k/16*6.28+rr(-.2,.2),rad=rr(.5,1.6),h=3.5+rr(.4,1.6)-rad*.3;
+    add(G.leaf,M(T(x+Math.cos(a)*rad,h,z+Math.sin(a)*rad),RY(-a),RZ(rr(-.5,-.15)),S(1.05,.14,.55)),vary(rnd()<.5?LEAF:LEAF2,.1),.15,(X,Y)=>.65+.35*Math.min(1,(Y-3.5)/1.6));}
+  for(let k=0;k<6;k++){const a=rr(0,6.28),rad=rr(0,.8);add(G.leaf,M(T(x+Math.cos(a)*rad,4.9+rr(0,.5),z+Math.sin(a)*rad),RY(-a),RZ(rr(-.3,.1)),S(.8,.12,.45)),vary(LEAF,.1),.15);}
+  // blooms: five-lobed trumpets facing up and out
+  const nb=9+Math.floor(rnd()*4);
+  for(let k=0;k<nb;k++){const a=k/nb*6.28+rr(-.3,.3)+lean,rad=k<3?rr(0,.6):rr(.7,1.9),h=5.2+rr(0,.7)-rad*.35;
+    const fm=M(T(x+Math.cos(a)*rad,h,z+Math.sin(a)*rad),RY(-a),RZ(-rad*.35),RX(rr(-.2,.2)));
+    const tint=vary(bloom,.08);
+    for(let p=0;p<5;p++)add(G.pet,M(fm,RY(p*1.2566),T(.38,0,0),RZ(.18),S(.42,.06,.34)),tint,.25,(X,Y,Z)=>1);
+    add(G.sph,M(fm,T(0,.03,0),S(.14,.06,.14)),eye,.1);}
+  // plant tags in the back row
+  if(r===0&&c%2===0){const tag=M(T(x-.6,3.6,z-1.1),RX(-.25),RZ(.12));add(G.box,M(tag,T(0,1.2,0),S(.9,2.6,.05)),hex('#f7f7f2'),.2);add(G.box,M(tag,T(0,2.1,.03),S(.9,.8,.02)),bloom,.2);}
+}
+
+// ---------- WebGL ----------
+const cv=document.getElementById('c'),gl=cv.getContext('webgl',{antialias:true});
+if(!gl){document.body.innerHTML='<div class="err">This browser can’t show 3D graphics (WebGL is turned off or unavailable).</div>';throw 0;}
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;};
+const pg=gl.createProgram();
+gl.attachShader(pg,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute vec4 c;uniform mat4 vp;varying vec3 vN,vP;varying vec4 vC;void main(){vN=n;vP=p;vC=c;gl_Position=vp*vec4(p,1.);}`));
+gl.attachShader(pg,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vN,vP;varying vec4 vC;uniform vec3 eye;
+void main(){vec3 N=normalize(vN);vec3 V=normalize(eye-vP);if(dot(N,V)<0.)N=-N;
+vec3 L=normalize(vec3(-.45,.85,.35));float d=max(dot(N,L),0.);
+vec3 hemi=mix(vec3(.42,.36,.30),vec3(.80,.86,.92),N.y*.5+.5);
+vec3 col=vC.rgb*(hemi*.62+vec3(1.,.96,.88)*d*.72);
+vec3 H=normalize(L+V);col+=vC.a*pow(max(dot(N,H),0.),36.)*vec3(1.);
+float fog=clamp((length(eye-vP)-40.)/60.,0.,1.);col=mix(col,vec3(.87,.9,.86),fog*.5);
+gl_FragColor=vec4(pow(col,vec3(.92)),1.);}`));
+gl.linkProgram(pg);gl.useProgram(pg);
+const buf=(d,loc,sz)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);const l=gl.getAttribLocation(pg,loc);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,sz,gl.FLOAT,false,0,0);};
+buf(pos,'p',3);buf(nor,'n',3);buf(col,'c',4);
+const count=pos.length/3,uVP=gl.getUniformLocation(pg,'vp'),uE=gl.getUniformLocation(pg,'eye');
+gl.enable(gl.DEPTH_TEST);gl.clearColor(.875,.905,.862,1);
+
+// ---------- camera: drag to turn, pinch or scroll to zoom; turns slowly on its own until touched ----------
+let yaw=.55,pitch=.62,dist=innerWidth/innerHeight<.8?58:34,auto=true,last=performance.now();
+const ptrs=new Map();let pinch0=0,dist0=dist;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);auto=false;if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=dist;}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const[px,py]=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===1){yaw-=(e.clientX-px)*.008;pitch=Math.max(.12,Math.min(1.45,pitch+(e.clientY-py)*.006));}
+  else if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch0)dist=Math.max(16,Math.min(70,dist0*pinch0/d));}});
+const up=e=>{ptrs.delete(e.pointerId);pinch0=0;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();auto=false;dist=Math.max(16,Math.min(70,dist*(1+e.deltaY*.001)));},{passive:false});
+const asp0=()=>cv.clientWidth/cv.clientHeight;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(auto&&!matchMedia('(prefers-reduced-motion: reduce)').matches)yaw+=dt*.12;
+  const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const tgt=[0,asp0()<.8?2.4:3.6,0],eye=[tgt[0]+dist*Math.cos(pitch)*Math.sin(yaw),tgt[1]+dist*Math.sin(pitch),tgt[2]+dist*Math.cos(pitch)*Math.cos(yaw)];
+  const asp=w/h,fov=asp<.8?.9:.62;
+  gl.uniformMatrix4fv(uVP,false,mul(persp(fov,asp,1,300),look(eye,tgt,[0,1,0])));gl.uniform3fv(uE,eye);
+  gl.drawArrays(gl.TRIANGLES,0,count);requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+window.__tris=count/3;
+}
+</script>
+</body>
+</html>
