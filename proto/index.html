@@ -122,7 +122,14 @@ const CROPS={
   geranium:{n:'Geraniums',e:'🪴',col:'#c8392f',temp:'warm',need:6,ppc:30,thirsty:false},
   tomato:{n:'Tomato starts',e:'🍅',col:'#4f9b3d',temp:'warm',need:4,ppc:20,thirsty:true}
 };
-const TEMP_N={cool:'likes it cool',warm:'likes warmth',any:'easygoing'};
+// each zone is Cold, Warm or Hot: the week's weather sets the start (cold snap Cold, heat wave Hot, otherwise Warm), the heater adds a step, open vents take one away
+const TEMPS=['Cold','Warm','Hot'],TCOL=['#4a8fd6','#3f9a5c','#e0772f'],TICON=['❄','🌡','🔥'];
+const TEMP_N={cool:'happy Cold or Warm · hurt by Hot',warm:'happy Warm, grows faster Hot · hurt by Cold',any:'any temperature · slower when Cold'};
+function tempEffect(c,v){
+  if(c.temp==='cool')return v===2?{rate:-.25,dmg:15,why:'too hot'}:{rate:0,dmg:0};
+  if(c.temp==='warm')return v===0?{rate:-.5,dmg:15,why:'too cold'}:v===2?{rate:.25,dmg:0}:{rate:0,dmg:0};
+  return v===0?{rate:-.25,dmg:0,why:'chilly'}:{rate:0,dmg:0};
+}
 const WX={normal:{e:'🌤️',n:'Fair week'},cold:{e:'❄️',n:'Cold snap'},heat:{e:'🔥',n:'Heat wave'},cloudy:{e:'☁️',n:'Cloudy week'},pests:{e:'🐛',n:'Pest pressure'},fair:{e:'🎪',n:'Spring Fair'}};
 const SHAPES=[[[0,0],[1,0]],[[0,0],[1,0],[2,0]],[[0,0],[1,0],[0,1]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[3,0]],[[0,0],[1,0],[2,0],[0,1]],
   [[0,0],[1,0],[2,0],[1,1]],[[0,0],[1,0],[1,1],[2,1]],[[0,0],[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[3,0],[0,1]]];
@@ -130,9 +137,9 @@ const SHAPE_W=[2,3,3,3,2,3,3,3,2,2];
 const CUST=["Rosa's Café",'Hendricks Landscaping','Mrs. Albright',"St. Mark's Plant Sale"];
 const GRADE_PAY={A:1.2,B:1,C:.6,X:0};
 const ZN=['Front zone','Middle zone','Back zone'];
-const SET={heat:{n:'Heater',e:'🔥',d:'Warm: faster growth for warmth-lovers, protects from cold snaps. Too warm for cool crops. $12 a week in fuel.',cost:12},
-  vents:{n:'Vents',e:'🌬️',d:'Open: cools the zone and protects from heat waves. Lets cold in during a cold snap.',cost:0},
-  shade:{n:'Shade cloth',e:'⛱️',d:'Drawn: protects from heat waves. Slightly slower growth otherwise.',cost:0},
+const SET={heat:{n:'Heater',e:'🔥',d:'One step warmer (Cold → Warm → Hot). $12 a week in fuel.',cost:12},
+  vents:{n:'Vents',e:'🌬️',d:'Open: one step cooler (Hot → Warm → Cold).',cost:0},
+  shade:{n:'Shade cloth',e:'⛱️',d:'Drawn: stops sun scorch in a heat wave. Slightly slower growth in other weeks.',cost:0},
   lights:{n:'Grow lights',e:'💡',d:'On: makes up for cloudy weeks and adds a little growth. $8 a week in power.',cost:8}};
 
 // ============ seeded random ============
@@ -201,6 +208,7 @@ function newGame(mode,seed){
   startWeek(true);
 }
 const wxNow=()=>G.season.wx[G.week-1];
+function zoneTemp(zi,t){const z=G.zones[zi];let v=t==='cold'?0:t==='heat'?2:1;if(z.heat)v++;if(z.vents)v--;return Math.max(0,Math.min(2,v));}
 const cellsOf=o=>o.cells||[];
 const orderAt=(x,y)=>G.orders.find(o=>o.state==='placed'&&o.cells.some(([a,b])=>a===x&&b===y));
 const placed=()=>G.orders.filter(o=>o.state==='placed');
@@ -237,11 +245,10 @@ function endWeek(){
   // growth and damage
   for(const o of placed()){
     const z=zoneOf(o),c=crop(o),why=[];let rate=1,dmg=0;
-    if(z.heat){if(c.temp==='warm')rate+=.25;else if(c.temp==='cool'){rate-=.1;dmg+=4;why.push('too warm');}}
+    const tv=zoneTemp(o.zone,t),te=tempEffect(c,tv);rate+=te.rate;dmg+=te.dmg;if(te.why)why.push(`${TEMPS[tv]} zone, ${te.why}`);
     if(z.lights)rate+=.15;
     if(z.shade&&t!=='heat')rate-=.15;
-    if(t==='cold'){if(!z.heat){if(c.temp==='warm'){rate-=.5;dmg+=15;why.push('cold snap');}else if(c.temp==='any'){rate-=.25;dmg+=5;why.push('chilly');}}if(z.vents){rate-=.2;dmg+=5;why.push('vents open in the cold');}}
-    if(t==='heat'){const p=(z.shade?1:0)+(z.vents?1:0),d=[15,6,0][p]*(c.temp==='cool'?1.5:1);if(d){dmg+=d;why.push('heat');}if(!z.vents&&c.temp==='cool')rate-=.25;}
+    if(t==='heat'&&!z.shade){dmg+=8;why.push('sun scorch, no shade');}
     if(t==='cloudy'&&!z.lights){rate-=.5;why.push('no light');}
     o.water-=waterDrop(o,t);if(o.water<0){dmg+=12;o.water=0;why.push('dried out');}
     if(o.pests){dmg+=15;why.push('pests');}
@@ -339,8 +346,9 @@ function toggle(zi,k){const p=PANELS[zi];cmd(adjOf([[p.x,p.y]]),'toggle',()=>{G.
 // ============ risk (what a coming week will hurt, with today's settings) ============
 function atRisk(t){
   const out=[];for(const o of placed()){const z=zoneOf(o),c=crop(o);let r='';
-    if(t==='cold'){if(!z.heat&&c.temp==='warm')r='warmth-lover in an unheated zone';else if(z.vents)r='vents open';}
-    if(t==='heat'){if(!z.shade&&!z.vents)r='no shade or vents';else if(c.temp==='cool'&&!(z.shade&&z.vents))r='cool crop, only partly protected';}
+    const tv=zoneTemp(o.zone,t),te=tempEffect(c,tv);
+    if(te.dmg)r=`zone will be ${TEMPS[tv]}: ${te.why}`;
+    else if(t==='heat'&&!z.shade)r='no shade cloth: sun scorch';
     if(t==='cloudy'&&!z.lights){const left=o.due-G.week;if(o.need-o.prog>left-.5)r='tight schedule, no lights';}
     if(r)out.push({o,r});}
   return out;
@@ -359,7 +367,7 @@ function size(){const wide=innerWidth>=900;const st=document.getElementById('sta
   T=Math.max(12,Math.min(44,Math.floor(Math.min(aw/W,ah/H))));DPR=window.devicePixelRatio||1;cv.width=W*T*DPR;cv.height=H*T*DPR;cv.style.width=W*T+'px';cv.style.height=H*T+'px';cx.setTransform(DPR,0,0,DPR,0,0);}
 function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();}
 function draw(){
-  cx.clearRect(0,0,W*T,H*T);
+  cx.clearRect(0,0,W*T,H*T);G.chips=G.chips||[];
   const ZT=['#dfe8d6','#d7e3cf','#e3e8d4'];
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=tile(x,y),z=zoneOf(y);
     cx.fillStyle=t==='#'?'#9fb2a6':z>=0?ZT[z]:'#d5ddcb';cx.fillRect(x*T,y*T,T,T);
@@ -372,6 +380,8 @@ function draw(){
     if(z.shade){cx.save();cx.beginPath();cx.rect(T,y0,(W-2)*T,h);cx.clip();cx.globalAlpha=.16;cx.strokeStyle='#26332b';cx.lineWidth=2;cx.beginPath();for(let k=-30;k<40;k++){cx.moveTo(k*T*.7,y0);cx.lineTo(k*T*.7+h,y0+h);}cx.stroke();cx.restore();}
     if(i>0){cx.strokeStyle='#7f9586';cx.setLineDash([5,5]);cx.beginPath();cx.moveTo(T,y0);cx.lineTo((W-1)*T,y0);cx.stroke();cx.setLineDash([]);}
     cx.fillStyle='#5f7466';cx.font=`700 ${Math.round(T*.38)}px system-ui`;cx.fillText(ZN[i],T*1.2,y0+T*.7);
+    {const v=zoneTemp(i,wxNow()),txt=`${TICON[v]} ${TEMPS[v]}`;cx.font=`800 ${Math.round(T*.42)}px system-ui`;const tw=cx.measureText(txt).width+T*.5,bx=(W-1)*T-tw-T*.15,by=y0+T*.1,bh=T*.8;
+      cx.fillStyle=TCOL[v];rr(bx,by,tw,bh,bh/2);cx.fill();cx.fillStyle='#fff';cx.fillText(txt,bx+T*.25,by+bh*.72);G.chips[i]={x:bx,y:by,w:tw,h:bh};}
   });
   // benches
   for(const b of BENCHES){cx.fillStyle='#a07a4f';rr(b.x0*T+1,b.y0*T+1,b.w*T-2,b.h*T-2,5);cx.fill();cx.fillStyle='#c79d6b';for(const[x,y]of benchCells(b)){rr(x*T+3,y*T+3,T-6,T-6,4);cx.fill();}
@@ -381,7 +391,7 @@ function draw(){
   cx.fillStyle='#8c6b45';rr(TABLE.x0*T+1,TABLE.y*T+2,(TABLE.x1-TABLE.x0+1)*T-2,T-4,5);cx.fill();cx.fillStyle='#fff';cx.font=`700 ${Math.round(T*.34)}px system-ui`;cx.fillText('Potting table',TABLE.x0*T+5,TABLE.y*T+T*.62);
   if(G.offers.length){cx.fillStyle='#c8402f';cx.beginPath();cx.arc((TABLE.x1+1)*T-4,TABLE.y*T+4,T*.22,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`800 ${Math.round(T*.3)}px system-ui`;cx.fillText(G.offers.length,(TABLE.x1+1)*T-4-T*.08,TABLE.y*T+4+T*.1);}
   // risk highlight
-  const risk=G.fcSel?atRisk(G.fcSel.t).map(r=>r.o):[];
+  const risk=(G.fcSel?atRisk(G.fcSel.t).map(r=>r.o):[]).concat(placed().filter(o=>tempEffect(crop(o),zoneTemp(o.zone,wxNow())).dmg));
   // orders
   for(const o of placed()){const c=crop(o),f=Math.min(1,o.prog/o.need);
     for(const[x,y]of o.cells){const px=x*T+T/2,py=y*T+T/2;
@@ -429,8 +439,8 @@ function fc(){
   $('fc').querySelectorAll('.f').forEach(el=>el.onclick=()=>{const w=+el.dataset.w,d=w-G.week,f=d<0?{t:G.season.wx[w-1],vis:true}:fcType(w);if(!f.vis){toast('Too far ahead to tell');return;}
     G.fcSel=G.fcSel&&G.fcSel.w===w?null:{w,t:f.t,fuzzy:f.fuzzy};G.tab='sel';G.sel=G.fcSel?{fc:1}:null;render();});
 }
-const WXD={normal:'Nothing special. A good week to catch up.',cold:'Warmth-lovers in unheated zones slow down and get hurt. Easygoing crops are slowed a little. Open vents make it worse.',
-  heat:'Plants without shade or open vents get scorched; cool crops worst. Everything dries out faster.',cloudy:'Growth slows by half a week unless the grow lights are on.',
+const WXD={normal:'Zones start Warm. A good week to catch up.',cold:'Zones start Cold. The heater brings a zone back to Warm.',
+  heat:'Zones start Hot (open vents bring one back to Warm), and plants without shade cloth get sun scorch. Everything dries out faster.',cloudy:'Growth slows by half a week unless the grow lights are on.',
   pests:'Pests show up on two or three orders at the start of the week. Spray them before the week ends or they hurt the plants and spread.',fair:'The Spring Fair. Orders for the fair are picked up this week.'};
 function shapeSVG(s,col,sz=11){const w=Math.max(...s.map(a=>a[0]))+1,h=Math.max(...s.map(a=>a[1]))+1;return`<svg class="sh" width="${w*sz+2}" height="${h*sz+2}">${s.map(([x,y])=>`<rect x="${x*sz+1}" y="${y*sz+1}" width="${sz-2}" height="${sz-2}" rx="2" fill="${col}"/>`).join('')}</svg>`;}
 function panel(){
@@ -447,15 +457,18 @@ function panel(){
       h=`<b style="font-size:16px">${c.e} ${c.n}</b> · ${o.shape.length} flats for <b>${o.cust}</b>
       <div class="kv"><span>Due</span><b>week ${o.due}${o.late?' (late)':''} · ${left} wk left</b><span>Schedule</span><b class="${sc.c==='bad'?'risk':''}">${sc.s}</b><span>Grade now</span><b><span class="gr g${g}">${GN[g]}</span> wants ${o.minG}+</b>
       <span>Health</span><b>${Math.round(o.health)}%${o.pinched?' · pinched':''}</b><span>Water</span><b>${needsWater(o)?'<span class="risk">needs water this week</span>':'fine this week'}</b><span>Pests</span><b>${o.pests?'<span class="risk">yes, spray them</span>':'none'}</b>
-      <span>Zone</span><b>${ZN[o.zone]} · ${TEMP_N[c.temp]}</b><span>Pays</span><b>${fmt(o.price)} at B</b></div>
+      <span>Zone</span><b>${ZN[o.zone]}, <span style="color:${TCOL[zoneTemp(o.zone,wxNow())]}">${TEMPS[zoneTemp(o.zone,wxNow())]}</span> this week</b><span>Likes</span><b>${TEMP_N[c.temp]}</b><span>Pays</span><b>${fmt(o.price)} at B</b></div>
       <div class="bar"><b style="width:${Math.min(100,o.prog/o.need*100)}%"></b><u style="left:${Math.min(100,Math.max(0,(o.need-left)/o.need*100))}%"></u></div><p class="note" style="margin-top:2px">Growth so far; the line is where it should be by now.</p>
       <div class="row"><button class="btn" data-a="water">💧 Water bench</button><button class="btn" data-a="spray"${o.pests?'':' disabled'}>🐛 Spray</button><button class="btn" data-a="pinch"${!o.pinched&&o.prog<o.need*.5?'':' disabled'}>✂️ Pinch</button>
       <button class="btn" data-a="pickup">↔️ Move</button><button class="btn sun" data-a="early"${o.prog>=o.need*.8?'':' disabled'}>Ship early</button><button class="btn bad" data-a="drop">Drop</button></div>
       <p class="note">${G.M.hours?`Hours: water, spray, pinch, move 1 each; settings ½.${G.M.walk?' Walking: 1 per 10 steps.':''}`:'Every job and every step takes time off the clock.'} Pinch: fuller plants (better grade), half a week slower. Ship early (once nearly ready): costs some grade, frees the space now.</p>`;}
-    else if(s&&s.zone!=null){const z=G.zones[s.zone];h=`<b style="font-size:16px">${ZN[s.zone]} controls</b><p class="note" style="margin-top:2px">Settings stay until you change them. Running costs come out at the end of each week.</p>`;
+    else if(s&&s.zone!=null){const z=G.zones[s.zone],tn=zoneTemp(s.zone,wxNow()),nw=G.week<WEEKS?G.season.wx[G.week]:null,tx=nw?zoneTemp(s.zone,nw):null;
+      h=`<b style="font-size:16px">${ZN[s.zone]}</b><div class="kv"><span>This week</span><b style="color:${TCOL[tn]}">${TICON[tn]} ${TEMPS[tn]}</b>${nw?`<span>Next week</span><b><span style="color:${TCOL[tx]}">${TICON[tx]} ${TEMPS[tx]}</span> <span class="note">(${WX[nw].e} ${WX[nw].n}, with these settings)</span></b>`:''}</div>
+      ${placed().filter(o=>o.zone===s.zone).map(o=>{const e=tempEffect(crop(o),tn);return e.dmg?`<p class="risk" style="margin:4px 0 0">${crop(o).e} ${crop(o).n} for ${o.cust}: ${e.why} this week</p>`:'';}).join('')}
+      <p class="note" style="margin-top:6px"><b>Controls</b> (walk to the box on the wall to change them). Settings stay until you change them; running costs come out at the end of each week.</p>`;
       for(const k of['heat','vents','shade','lights'])h+=`<div class="tog"><div>${SET[k].e} <b>${SET[k].n}</b> <span class="st${z[k]?' on':''}">${z[k]?'ON':'off'}</span><div class="d">${SET[k].d}</div></div><button class="btn" data-z="${k}">${z[k]?'Turn off':'Turn on'}</button></div>`;}
     else if(s&&s.fc&&G.fcSel){const f=G.fcSel,r=f.w>=G.week?atRisk(f.t):[];h=`<b style="font-size:16px">Week ${f.w}: ${WX[f.t].e} ${WX[f.t].n}</b>${f.fuzzy?' <span class="note">(likely: forecasts this far out can change)</span>':''}<p>${WXD[f.t]}</p>`;
-      if(f.w>=G.week&&['cold','heat','cloudy'].includes(f.t))h+=r.length?`<p class="risk">${r.length} order${r.length>1?'s':''} at risk with your current settings (outlined in red):</p><ul>${r.map(x=>`<li>${crop(x.o).e} ${crop(x.o).n} for ${x.o.cust}: ${x.r}</li>`).join('')}</ul>`:'<p class="note">Nothing on the benches is at risk with your current settings.</p>';}
+      if(f.w>=G.week)h+=`<p class="note">Zone temperatures that week with your current settings: ${[0,1,2].map(i=>`${ZN[i]} <b style="color:${TCOL[zoneTemp(i,f.t)]}">${TEMPS[zoneTemp(i,f.t)]}</b>`).join(' · ')}</p>`+(r.length?`<p class="risk">${r.length} order${r.length>1?'s':''} at risk with your current settings (outlined in red):</p><ul>${r.map(x=>`<li>${crop(x.o).e} ${crop(x.o).n} for ${x.o.cust}: ${x.r}</li>`).join('')}</ul>`:'<p class="note">Nothing on the benches is at risk with your current settings.</p>');}
     else h=`<p class="note" style="margin-top:0">Tap an order on a bench to see how it’s doing, a zone’s control box (dark square on the right wall) to change its settings, or a week on the forecast to see what it will do.</p><div class="kv"><span>Customers</span><b>${Object.entries(G.cust).map(([k,v])=>`${k} ${'♥'.repeat(Math.max(0,Math.round(v)))}`).join('<br>')}</b></div>`;
   }
   $('pbody').innerHTML=h;
@@ -470,7 +483,9 @@ function render(){if(!G)return;hud();fc();panel();draw();}
 
 // ============ input ============
 function tileAt(e){const r=cv.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/T),Math.floor((e.clientY-r.top)/T)];}
-cv.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[x,y]=tileAt(e),t=tile(x,y);
+cv.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;
+  {const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,ch=(G.chips||[]).findIndex(c=>c&&mx>=c.x&&mx<=c.x+c.w&&my>=c.y&&my<=c.y+c.h);if(ch>=0&&!G.carry){G.sel={zone:ch,temp:1};G.fcSel=null;G.tab='sel';render();return;}}
+  const[x,y]=tileAt(e),t=tile(x,y);
   if(G.carry&&t==='B'){G.carry.anchor=[x,y];G.tab='sel';G.sel={carry:1};if(e.pointerType==='mouse'&&ghostOK()){placeCarry();}render();return;}
   if(t==='B'){const o=orderAt(x,y);G.fcSel=null;if(o){G.sel={o};G.tab='sel';}else{G.sel=null;}render();return;}
   if(t==='P'){const p=PANELS.find(p=>p.x===x&&p.y===y);G.sel={zone:p.zone};G.fcSel=null;G.tab='sel';render();return;}
@@ -536,7 +551,8 @@ function intro(mode){
   modal(`<h2>${M.key}: ${M.name}</h2><p>${M.short}</p><ul>
     <li><b>Requests</b> wait at the potting table. Take one, then line its flats up on a bench, <b>rotate</b> to fit (R or right-click on a computer), and set them down.</li>
     <li>Tap an <b>order</b> on a bench to water, spray, pinch, move or ship it. Your grower walks over and does the job. Tap the floor to walk.</li>
-    <li>Each <b>zone</b> has a control box on the right wall: heater, vents, shade cloth, grow lights. Walk there to change them.</li>
+    <li>Each <b>zone</b> shows its temperature: <b>Cold</b>, <b>Warm</b> or <b>Hot</b>. Tap it to see next week’s. The weather sets it (cold snap Cold, heat wave Hot, otherwise Warm); the heater makes a zone one step warmer and open vents one step cooler. Each crop says which temperatures it likes.</li>
+    <li>Each zone’s control box on the right wall has the heater, vents, shade cloth and grow lights. Walk there to change them.</li>
     <li>The <b>forecast</b> shows the next two weeks for sure and the two after that as a guess. Tap a week to see which orders it threatens.</li>
     <li>Plants need <b>water</b> (blue drop), <b>spraying</b> when bugs show up, and to be ready by their <b>due week</b>. Their letter is the grade they’re heading for.</li>
     <li>Spring lasts ${WEEKS} weeks. Press <b>End week</b> when you’re done${M.timer?' (or wait for the timer)':''}. Make money and keep customers happy.</li></ul>
