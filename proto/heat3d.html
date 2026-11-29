@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Greenhouse prototype: 3D</title>
+<style>
+:root{--ink:#24302a;--mute:#6b7a70;--line:#d9dccf;--paper:#fbf8f0;--go:#2f8a4e;--sun:#f2b632;--bad:#c8402f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#e9e4d6;color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;cursor:pointer}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:900px;margin:0 auto;overflow:hidden}
+#hud{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#2c3b31;color:#fff;flex-wrap:wrap}
+#hud .wk{font-weight:800;font-size:17px}
+#hud .cash{font-weight:800;color:#ffe08a}
+#hud .res{display:flex;align-items:center;gap:6px;font-weight:700}
+#hud .tbar{width:110px;height:10px;border-radius:6px;background:#ffffff30;overflow:hidden}
+#hud .tbar b{display:block;height:100%;background:#8fe0a6}
+#hud .tbar.low b{background:#f2b632}
+#hud .sp{flex:1}
+#endw{background:var(--sun);border:0;border-radius:10px;padding:7px 12px;font-weight:800;color:#3a2a00}
+#pause{background:#ffffff22;border:0;border-radius:8px;padding:6px 9px;color:#fff}
+#fc{display:flex;gap:3px;padding:6px 8px;background:#f4efe2;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+#fc .f{flex:1 0 30px;min-width:30px;text-align:center;border-radius:9px;padding:3px 0 2px;background:#fff;border:2px solid transparent;position:relative}
+#fc .f .n{font-size:10px;color:var(--mute);font-weight:700;display:block}
+#fc .f .i{font-size:12px;font-weight:800;line-height:1.3;display:block;border-radius:6px;margin:1px 3px 0;color:#fff}
+#fc .f.past{opacity:.35}
+#fc .f .pk{display:block;font-size:10px;font-weight:800;color:#5f4a30;line-height:1.3;white-space:nowrap}
+#fc .f.mk-due,#fc .f.mk-both{border-color:#1d5fd1;background:#e7efff}
+#fc .f.mk-ready{border-color:#2f8a4e;background:#e8f5ec}
+#fc .f.mk-ready .pk{color:#2f8a4e}
+#fc .f.now{border-color:var(--go);background:#e8f5ec}
+#fc .f.fuzzy .i{opacity:.55}
+#fc .f.fuzzy::after{content:'?';position:absolute;top:1px;right:4px;font-size:10px;font-weight:800;color:var(--mute)}
+#stage{flex:1;min-height:0;overflow:hidden;position:relative;background:#e0e8dc}
+#wrap{position:relative}
+#stage canvas{position:absolute;left:0;top:0;display:block}#ov{touch-action:none;cursor:pointer}
+#bub{position:absolute;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:8px 10px;font-size:13px;max-width:230px;pointer-events:none;z-index:5}
+#bub[hidden]{display:none}
+#bub b{font-size:14px}
+#bub .m{color:var(--mute)}
+#bub .r{color:var(--bad);font-weight:700}
+#bub .h{margin-top:4px;font-size:12px;color:#1d5fd1;font-weight:700}
+#rotb{position:absolute;z-index:6;border:0;border-radius:50%;width:40px;height:40px;background:#1d5fd1;color:#fff;font-size:20px;font-weight:900;box-shadow:0 3px 10px #0004}
+#rotb[hidden]{display:none}
+.gr{display:inline-block;min-width:20px;text-align:center;border-radius:6px;font-weight:900;color:#fff;padding:0 5px}
+.gA{background:#2f8a4e}.gB{background:#c98a12}.gC{background:#c8402f}.gX{background:#555}
+#toast{position:fixed;left:50%;top:100px;transform:translateX(-50%);background:#2c3b31;color:#fff;padding:9px 14px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center;z-index:30}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20;padding:12px}
+#modal[hidden]{display:none}
+#mbox{background:var(--paper);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px}
+#mbox h2{margin:0 0 8px;font-size:20px}
+#mbox ul{padding-left:18px;margin:6px 0}
+#mbox li{margin:3px 0}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:800;background:#e8e4d8;color:var(--ink)}
+.btn.go{background:var(--go);color:#fff}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.note{font-size:13px;color:var(--mute)}
+#mbox textarea{width:100%;height:190px;font:12px/1.35 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);padding:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"></div>
+  <div id="fc"></div>
+  <div id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
+</div>
+<div id="toast"></div>
+<div id="modal" hidden><div id="mbox"></div></div>
+<script>
+'use strict';
+// ============ settings ============
+const Q=new URLSearchParams(location.search);
+const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
+const WEEKS=13,START_CASH=250,TIMER=num('timer',60),SPEED=num('speed',10),ACT_T={take:.4,place:.7,pickup:.5,dial:.35};
+// each zone's temperature: the week's weather sets the start (Cold, Warm or Hot) and the zone's thermostat moves it one step
+const TEMPS=['Cold','Warm','Hot'],TCOL=['#4a8fd6','#3f9a5c','#e0772f'],TICON=['❄','🌡','🔥'];
+const DIAL=[{n:'Cooling',e:'❄',d:-1,cost:6},{n:'Off',e:'·',d:0,cost:0},{n:'Heating',e:'🔥',d:1,cost:10}];
+const CROPS={
+  pansy:{n:'Pansies',col:'#8a68d6',temp:'cool',need:4,ppc:18},
+  snap:{n:'Snapdragons',col:'#e2709a',temp:'cool',need:6,ppc:26},
+  petunia:{n:'Petunias',col:'#d8435f',temp:'warm',need:5,ppc:22},
+  geranium:{n:'Geraniums',col:'#b8322a',temp:'warm',need:6,ppc:30},
+  marigold:{n:'Marigolds',col:'#eba21b',temp:'any',need:5,ppc:18},
+  tomato:{n:'Tomato starts',col:'#4f9b3d',temp:'warm',need:4,ppc:20}
+};
+const LIKES={cool:'Likes Cold or Warm (faster when Cold), hurt by Hot',warm:'Likes Warm or Hot (faster when Hot), hurt by Cold',any:'Fine anywhere, slower when Cold'};
+const LIKE_ICON={cool:'❄',warm:'🔥',any:'✿'};
+function tempEffect(c,v){
+  if(c.temp==='cool')return v===0?{rate:.25,dmg:0}:v===2?{rate:-.25,dmg:15,why:'too hot'}:{rate:0,dmg:0};
+  if(c.temp==='warm')return v===2?{rate:.25,dmg:0}:v===0?{rate:-.5,dmg:15,why:'too cold'}:{rate:0,dmg:0};
+  return v===0?{rate:-.25,dmg:0,why:'slow in the cold'}:{rate:0,dmg:0};
+}
+// shapes that can turn and lock together on a 4×4 bench
+const SHAPES={
+  duo:[[0,0],[1,0]],tri:[[0,0],[1,0],[2,0]],vee:[[0,0],[1,0],[0,1]],
+  sq:[[0,0],[1,0],[0,1],[1,1]],bar:[[0,0],[1,0],[2,0],[3,0]],L:[[0,0],[0,1],[0,2],[1,2]],J:[[1,0],[1,1],[1,2],[0,2]],
+  T:[[0,0],[1,0],[2,0],[1,1]],S:[[1,0],[2,0],[0,1],[1,1]],Z:[[0,0],[1,0],[1,1],[2,1]],
+  P:[[0,0],[1,0],[0,1],[1,1],[0,2]],U:[[0,0],[2,0],[0,1],[1,1],[2,1]],bigL:[[0,0],[0,1],[0,2],[1,2],[2,2]]
+};
+const SHAPE_W={duo:1,tri:2,vee:2,sq:2,bar:2,L:3,J:3,T:3,S:3,Z:3,P:2,U:1,bigL:1};
+const CUST=["Rosa's Café",'Hendricks Landscaping','Mrs. Albright',"St. Mark's Plant Sale"];
+const ZN=['Front','Middle','Back'];
+
+function rng(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const pickR=(r,a)=>a[Math.floor(r()*a.length)];
+const norm=s=>{const mx=Math.min(...s.map(a=>a[0])),my=Math.min(...s.map(a=>a[1]));return s.map(([x,y])=>[x-mx,y-my]);};
+const rot=s=>norm(s.map(([x,y])=>[-y,x]));
+const dims=s=>[Math.max(...s.map(a=>a[0]))+1,Math.max(...s.map(a=>a[1]))+1];
+
+// ============ map: 3 zones, each with two 4×4 benches and a thermostat on the wall; an Incoming bench by the door ============
+const W=13,H=25;
+const ZONES=[0,1,2].map(z=>({y0:1+6*z,y1:6+6*z}));
+const BENCHES=[];ZONES.forEach((z,zi)=>{for(const x0 of[2,7])BENCHES.push({id:BENCHES.length,zone:zi,x0,y0:z.y0+1,w:4,h:4});});
+const THERMO=ZONES.map((z,zi)=>({zone:zi,x:W-1,y:z.y0+2}));
+const INC={x0:2,y0:20,w:9,h:3},DOOR={x:6,y:H-1};
+function tile(x,y){
+  if(x<0||y<0||x>=W||y>=H)return'#';
+  if(x===DOOR.x&&y===DOOR.y)return'D';
+  for(const t of THERMO)if(t.x===x&&(t.y===y||t.y+1===y))return'P';
+  if(x===0||y===0||x===W-1||y===H-1)return'#';
+  for(const b of BENCHES)if(x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h)return'B';
+  if(x>=INC.x0&&x<INC.x0+INC.w&&y>=INC.y0&&y<INC.y0+INC.h)return'I';
+  return'.';
+}
+const walk=(x,y)=>{const t=tile(x,y);return t==='.'||t==='D';};
+const benchAt=(x,y)=>BENCHES.find(b=>x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h);
+const zoneOfY=y=>ZONES.findIndex(z=>y>=z.y0&&y<=z.y1);
+function bfs(sx,sy){const D=new Map(),P=new Map(),q=[[sx,sy]];D.set(sx+','+sy,0);
+  while(q.length){const[x,y]=q.shift(),d=D.get(x+','+y);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(D.has(k)||!walk(nx,ny))continue;D.set(k,d+1);P.set(k,x+','+y);q.push([nx,ny]);}}
+  return{D,P};}
+function pathTo(goals){const p=G.pl,sx=Math.round(p.x),sy=Math.round(p.y),{D,P}=bfs(sx,sy);let best=null,bd=1e9;
+  for(const[gx,gy]of goals){const d=D.get(gx+','+gy);if(d!=null&&d<bd){bd=d;best=[gx,gy];}}
+  if(!best)return null;const path=[];let k=best[0]+','+best[1];while(k!==sx+','+sy){const[a,b]=k.split(',').map(Number);path.unshift([a,b]);k=P.get(k);}return path;}
+const adjOf=cells=>{const s=new Set(),out=[];for(const[x,y]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(!s.has(k)&&walk(nx,ny)){s.add(k);out.push([nx,ny]);}}return out;};
+
+// ============ season ============
+let G=null;
+function makeSeason(seed){
+  const r=rng(seed*7919+13);let wx,alt;
+  if(seed===1){wx=[1,0,0,1,0,1,2,1,2,2,1,2,1];alt=[null,null,null,null,1,null,null,null,null,1,null,null,null];}
+  else{wx=[];alt=[];for(let w=1;w<=WEEKS;w++){const p=w<=5?[0,0,1,1,1]:w<=8?[0,1,1,1,2]:[1,1,2,2,2];const t=pickR(r,p);wx.push(t);alt.push(r()<.3?pickR(r,[0,1,2].filter(x=>x!==t)):null);}}
+  const offers=[];let id=1;const keys=Object.keys(SHAPES),tot=keys.reduce((a,k)=>a+SHAPE_W[k],0);
+  for(let arr=1;arr<=9;arr++){const n=arr===1?3:arr<=7?3:2;
+    for(let i=0;i<n;i++){
+      const pool=arr<=3?['pansy','pansy','snap','petunia','geranium','tomato']:arr<=6?['petunia','marigold','geranium','tomato','snap','pansy']:['petunia','marigold','geranium','tomato','marigold'];
+      let crop=pickR(r,pool),need=CROPS[crop].need,slack=1+Math.floor(r()*2);
+      if(arr+need+slack>WEEKS){crop=pickR(r,['pansy','tomato']);need=CROPS[crop].need;slack=Math.max(0,Math.min(slack,WEEKS-arr-need));}
+      if(arr+need>WEEKS)continue;
+      let x=r()*tot,k=keys[0];for(const kk of keys){x-=SHAPE_W[kk];if(x<=0){k=kk;break;}}
+      let shape=SHAPES[k].map(a=>a.slice());const turns=Math.floor(r()*4);for(let t=0;t<turns;t++)shape=rot(shape);
+      const price=Math.round(shape.length*CROPS[crop].ppc*(1+need/10)/5)*5;
+      offers.push({id:id++,arr,exp:arr+1,crop,shape,cust:pickR(r,CUST),due:arr+need+slack,price,cost:Math.round(price*.3/5)*5});
+    }
+  }
+  return{wx,alt,offers};
+}
+function newGame(seed){
+  const S=makeSeason(seed);
+  G={seed,week:1,cash:START_CASH,timer:TIMER,phase:'week',season:S,inc:[],orders:[],dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),
+    pl:{x:6,y:23,path:[],job:null,work:0},carry:null,bub:null,
+    st:{rev:0,plugs:0,run:0,grades:{A:0,B:0,C:0,X:0},late:0,lateWeeks:0,failed:0,expired:0,steps:0,acts:{},weeks:[],tOut:0,real0:performance.now(),wkReal0:0,wkSteps:0,dialChanges:0,moves:0,hurt:0}};
+  startWeek(true);
+}
+const wxNow=()=>G.season.wx[G.week-1];
+const zoneTemp=(zi,base,dial)=>Math.max(0,Math.min(2,base+DIAL[dial==null?G.dial[zi]:dial].d));
+const placed=()=>G.orders.filter(o=>o.state==='placed');
+const crop=o=>CROPS[o.crop];
+const orderAt=(x,y)=>placed().find(o=>o.cells.some(([a,b])=>a===x&&b===y));
+const fmt=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString();
+
+// the Incoming bench: requests sit there as their real shapes, first come first placed
+function layoutIncoming(){const occ=new Set();
+  for(const o of G.inc){o.cells=null;let s=o.shape;
+    for(let t=0;t<4&&!o.cells;t++){const[w,h]=dims(s);
+      for(let y=INC.y0;y<=INC.y0+INC.h-h&&!o.cells;y++)for(let x=INC.x0;x<=INC.x0+INC.w-w&&!o.cells;x++){const cs=s.map(([a,b])=>[x+a,y+b]);if(cs.every(([a,b])=>!occ.has(a+','+b))){o.cells=cs;o.shape=s;}}
+      if(!o.cells)s=rot(s);}
+    if(o.cells)o.cells.forEach(([a,b])=>occ.add(a+','+b));}}
+const incAt=(x,y)=>G.inc.find(o=>o.cells&&o.cells.some(([a,b])=>a===x&&b===y));
+
+// ============ weeks ============
+// advance plants by a slice of the week (frac of 1) at their zone's current temperature
+function grow(frac){if(frac<=0)return;const base=wxNow();G.wkFrac=Math.min(1,(G.wkFrac||0)+frac);
+  for(const o of placed()){const c=crop(o),v=zoneTemp(o.zone,base),e=tempEffect(c,v),r=Math.max(0,1+e.rate);
+    o.prog+=r*frac;o.wkGrow=(o.wkGrow||0)+r*frac;
+    if(e.dmg){const h0=o.health;o.health=Math.max(0,o.health-e.dmg*frac);o.wkDmg=(o.wkDmg||0)+e.dmg*frac;o.wkWhy=`${ZN[o.zone]} zone ${TEMPS[v]}, ${e.why}`;
+      if(Math.floor(h0/5)>Math.floor(o.health/5)&&!window.__fast){const cs=o.cells[0];FLOATS.push({tx:cs[0],ty:cs[1],text:'−5',col:'#c8402f',t0:performance.now()});}}}}
+const FLOATS=[];
+function startWeek(first){G.wkFrac=0;for(const o of G.orders){o.wkGrow=0;o.wkDmg=0;o.wkWhy='';}
+  G.phase='week';G.timer=TIMER;G.st.wkReal0=performance.now();G.st.wkSteps=0;G.wkActs={};
+  for(const o of G.season.offers)if(o.arr===G.week)G.inc.push(Object.assign({},o,{shape:o.shape.map(a=>a.slice())}));
+  layoutIncoming();hideBub();render();
+}
+function endWeek(){
+  if(G.phase!=='week')return;
+  const wk=G.week,base=wxNow(),rep=[];
+  G.st.weeks.push({w:wk,real:+((performance.now()-G.st.wkReal0)/1000).toFixed(1),timerOut:G.timer<=0,steps:G.st.wkSteps,acts:G.wkActs});
+  if(G.timer<=0)G.st.tOut++;
+  G.pl.path=[];G.pl.job=null;G.pl.work=0;G.want=G.dial.slice();hideBub();
+  rep.push(`This week started <b style="color:${TCOL[base]}">${TEMPS[base]}</b>. Zones at the end: ${[0,1,2].map(i=>{const v=zoneTemp(i,base);return`${ZN[i]} <b style="color:${TCOL[v]}">${TEMPS[v]}</b>`;}).join(' · ')}.`);
+  let run=0;G.dial.forEach(d=>run+=DIAL[d].cost);if(run){G.cash-=run;G.st.run+=run;rep.push(`Heating and cooling cost ${fmt(run)}.`);}
+  // skipping ahead plays out the rest of the week with the current settings
+  window.__fast=1;grow(1-(G.wkFrac||0));window.__fast=0;
+  for(const o of placed()){const c=crop(o);
+    if(o.wkDmg>=1){G.st.hurt++;rep.push(`${c.n} for ${o.cust}: −${Math.round(o.wkDmg)} health (${o.wkWhy}).`);}
+    else if(o.wkGrow>1.05)rep.push(`${c.n} for ${o.cust} grew ${Math.round((o.wkGrow-1)*100)}% faster than usual.`);
+    else if(o.wkGrow<.95)rep.push(`${c.n} for ${o.cust} grew ${Math.round((1-o.wkGrow)*100)}% slower than usual.`);}
+  for(const o of placed().slice())if(o.due<=wk){
+    if(o.prog>=o.need)rep.push(ship(o));
+    else{o.late=(o.late||0)+1;G.cust[o.cust]=Math.max(0,G.cust[o.cust]-.5);G.st.lateWeeks++;if(o.late===1)G.st.late++;const wl=Math.ceil((o.need-o.prog)*2)/2;
+      rep.push(`⏳ ${crop(o).n} for ${o.cust} ${o.late===1?"weren't ready":`are ${o.late} weeks late`}. They'll take them when ready (about ${wl} more week${wl>1?'s':''}).`);}}
+  for(const o of G.inc.slice())if(o.exp<=wk){G.inc.splice(G.inc.indexOf(o),1);G.st.expired++;rep.push(`✉️ ${o.cust}'s ${CROPS[o.crop].n} request went to another grower.`);}
+  G.week++;
+  if(G.week>WEEKS){finish(rep);return;}
+  const nx=G.season.offers.filter(o=>o.arr===G.week).length;if(nx)rep.push(`📬 ${nx} new request${nx>1?'s':''} on the Incoming bench.`);
+  G.phase='report';showReport(wk,rep);
+}
+const score=o=>o.health-10*(o.late||0);
+const gradeOf=s=>s>=85?'A':s>=68?'B':s>=45?'C':'X';
+const PAY={A:1.2,B:1,C:.6,X:0};
+function ship(o){const g=gradeOf(score(o)),pay=Math.round(o.price*PAY[g]);G.cash+=pay;G.st.rev+=pay;G.st.grades[g]++;
+  G.cust[o.cust]=Math.max(0,Math.min(5,G.cust[o.cust]+(g==='A'?.5:g==='C'?-.5:g==='X'?-1:0)));o.state='done';o.grade=g;o.cells=[];
+  return g==='X'?`🗑️ ${crop(o).n} for ${o.cust} were culled. No pay.`:`🚚 ${crop(o).n} picked up by ${o.cust}: grade <span class="gr g${g}">${g}</span> ${fmt(pay)}.`;}
+
+// ============ commands: the grower walks over, then does the job ============
+function cmd(goals,act,fn){
+  if(G.phase!=='week')return;if(G.pl.work>0){toast('Finish the current job first');return;}
+  const path=pathTo(goals);if(!path){toast("Can't get there");return;}G.pl.path=path;G.pl.job={act,fn};
+}
+function doJob(){const j=G.pl.job;G.pl.job=null;G.st.acts[j.act]=(G.st.acts[j.act]||0)+1;G.wkActs[j.act]=(G.wkActs[j.act]||0)+1;j.fn();render();}
+function take(o){
+  if(G.carry){toast('Your hands are full: set them down first');return;}
+  cmd(adjOf(o.cells),'take',()=>{const i=G.inc.indexOf(o);if(i<0)return;G.inc.splice(i,1);layoutIncoming();
+    const n={id:o.id,crop:o.crop,shape:o.shape,cust:o.cust,due:o.due,price:o.price,cost:o.cost,need:CROPS[o.crop].need,prog:0,health:100,late:0,state:'carried',cells:[],fresh:true,exp:o.exp,arr:o.arr};
+    G.orders.push(n);G.carry={o:n,shape:o.shape.map(a=>a.slice()),anchor:null};});
+}
+function pickupPlaced(o){if(G.carry){toast('Your hands are full');return;}
+  cmd(adjOf(o.cells),'pickup',()=>{o.state='carried';o.cells=[];G.carry={o,shape:o.shape.map(a=>a.slice()),anchor:null};G.st.moves++;});}
+function ghost(){const c=G.carry;if(!c||!c.anchor)return null;return c.shape.map(([dx,dy])=>[c.anchor[0]+dx,c.anchor[1]+dy]);}
+function ghostOK(){const cs=ghost();if(!cs)return false;const b=benchAt(cs[0][0],cs[0][1]);return!!b&&cs.every(([x,y])=>benchAt(x,y)===b&&!orderAt(x,y));}
+// line the carried shape up around the tapped spot, nudged to stay on that bench
+function aim(x,y){const c=G.carry,b=benchAt(x,y);if(!b)return;const[w,h]=dims(c.shape);
+  let ax=x-Math.floor((w-1)/2),ay=y-Math.floor((h-1)/2);ax=Math.max(b.x0,Math.min(b.x0+b.w-w,ax));ay=Math.max(b.y0,Math.min(b.y0+b.h-h,ay));c.anchor=[ax,ay];}
+function rotateCarry(){const c=G.carry;if(!c)return;const a=c.anchor;c.shape=rot(c.shape);if(a){const cs=ghost();if(cs){const b=benchAt(a[0],a[1]);aim(a[0]+Math.floor((dims(c.shape)[0]-1)/2),a[1]+Math.floor((dims(c.shape)[1]-1)/2));}}render();}
+function place(){
+  if(!ghostOK()){toast("It doesn't fit there");return;}
+  const o=G.carry.o;if(o.fresh&&G.cash<o.cost){toast(`Plugs and pots cost ${fmt(o.cost)}: not enough cash`);return;}
+  const cs=ghost();
+  cmd(adjOf(cs),'place',()=>{if(!ghostOK()){toast("It doesn't fit there any more");return;}
+    if(o.fresh){G.cash-=o.cost;G.st.plugs+=o.cost;o.fresh=false;}
+    const b=benchAt(cs[0][0],cs[0][1]);o.cells=ghost();o.shape=G.carry.shape;o.zone=b.zone;o.bench=b.id;o.state='placed';G.carry=null;});
+}
+function putBack(){const c=G.carry;if(!c||!c.o.fresh)return;
+  cmd(adjOf(INC_CELLS),'take',()=>{G.orders.splice(G.orders.indexOf(c.o),1);const of=G.season.offers.find(x=>x.id===c.o.id);G.inc.push(Object.assign({},of,{shape:c.shape.map(a=>a.slice()),exp:Math.max(of.exp,G.week)}));layoutIncoming();G.carry=null;});}
+const INC_CELLS=[];for(let x=INC.x0;x<INC.x0+INC.w;x++)for(let y=INC.y0;y<INC.y0+INC.h;y++)INC_CELLS.push([x,y]);
+// thermostat: tap ▲ for one step warmer, ▼ for one step cooler (cooling, off, heating); the grower walks over and sets it
+function dialTap(zi,dir){const w=Math.max(0,Math.min(2,G.want[zi]+dir));if(w===G.want[zi]){toast(dir>0?'Already heating':'Already cooling');return;}
+  G.want[zi]=w;const t=THERMO[zi];G.st.dialChanges++;cmd(adjOf([[t.x,t.y],[t.x,t.y+1]]),'dial',()=>{G.dial[zi]=G.want[zi];fc();});render();}
+
+// ============ status ============
+function sched(o){const left=o.due-G.week+1,need=o.need-o.prog;if(need<=0)return{s:o.late?'ready, ships this week':'ready',bad:false,behind:0};
+  const behind=need-Math.max(0,left);return behind>.01?{s:o.late?`${o.late} wk late`:`${Math.ceil(behind*2)/2} wk behind`,bad:true,behind}:{s:'on track',bad:false,behind:0};}
+// the week an order will be ready, using what the forecast shows for its zone with today's thermostat (Warm past the forecast)
+function fcBase(w){const d=w-G.week;if(d<=1)return G.season.wx[w-1];if(d<=3)return G.season.alt[w-1]??G.season.wx[w-1];return 1;}
+function readyWeek(o,zone,dial){const c=crop(o),need=o.need??c.need;let p=o.prog||0;if(p>=need)return G.week-1;
+  for(let w=G.week;w<G.week+30;w++){const v=zone==null?1:Math.max(0,Math.min(2,(w-G.week>=4?1:fcBase(w))+DIAL[dial==null?G.dial[zone]:dial].d));p+=Math.max(0,1+tempEffect(c,v).rate)*(w===G.week&&zone!=null?1-(G.wkFrac||0):1);if(p>=need)return w;}return 99;}
+// green: ready before pickup · amber: ready just in time · red: late
+function status(o,R0){const R=R0??readyWeek(o,o.state==='placed'?o.zone:null),D=o.due;return R<D?{c:'#2f8a4e',k:'early',R}:R===D?{c:'#d39a12',k:'just',R}:{c:'#c8402f',k:'late',R};}
+const wkTxt=n=>n<=0?'this week':n===1?'next week':`in ${n} weeks`;
+const proj_g=o=>gradeOf(score(o)-10*Math.max(0,status(o).R-o.due)-(tempEffect(crop(o),zoneTemp(o.zone,wxNow())).dmg||0));
+
+// ============ 3D drawing (plain WebGL), with a flat 2D layer on top for labels and buttons ============
+const glc=document.getElementById('gl'),ov=document.getElementById('ov'),ox=ov.getContext('2d');
+const gl=glc.getContext('webgl',{antialias:true});
+let T=26,VW=1,VH=1,DPR=1,VPm=null,EYE=[0,0,0];
+const BH=2.3; // bench top height; one tile is one flat
+const wx=x=>x+.5-W/2,wz=y=>y+.5-H/2; // tile centre to world
+
+// ---- matrices (column-major) ----
+const I4=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+const mul=(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;};
+const TR=(x,y,z)=>{const m=I4();m[12]=x;m[13]=y;m[14]=z;return m;};
+const SC=(x,y,z)=>{const m=I4();m[0]=x;m[5]=y;m[10]=z;return m;};
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1];};
+const RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1];};
+const RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1];};
+const MM=(...ms)=>ms.reduce((a,b)=>mul(a,b));
+const persp=(f,a,n,fa)=>{const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0];};
+function look(e,c,u){let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];const nz=Math.hypot(...z);z=z.map(v=>v/nz);
+  let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];const nx=Math.hypot(...x);x=x.map(v=>v/nx);
+  const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+  return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1];}
+function inv(m){const a=m,o=new Array(16);
+  const b00=a[0]*a[5]-a[1]*a[4],b01=a[0]*a[6]-a[2]*a[4],b02=a[0]*a[7]-a[3]*a[4],b03=a[1]*a[6]-a[2]*a[5],b04=a[1]*a[7]-a[3]*a[5],b05=a[2]*a[7]-a[3]*a[6],
+    b06=a[8]*a[13]-a[9]*a[12],b07=a[8]*a[14]-a[10]*a[12],b08=a[8]*a[15]-a[11]*a[12],b09=a[9]*a[14]-a[10]*a[13],b10=a[9]*a[15]-a[11]*a[13],b11=a[10]*a[15]-a[11]*a[14];
+  const d=1/(b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06);
+  o[0]=(a[5]*b11-a[6]*b10+a[7]*b09)*d;o[1]=(a[2]*b10-a[1]*b11-a[3]*b09)*d;o[2]=(a[13]*b05-a[14]*b04+a[15]*b03)*d;o[3]=(a[10]*b04-a[9]*b05-a[11]*b03)*d;
+  o[4]=(a[6]*b08-a[4]*b11-a[7]*b07)*d;o[5]=(a[0]*b11-a[2]*b08+a[3]*b07)*d;o[6]=(a[14]*b02-a[12]*b05-a[15]*b01)*d;o[7]=(a[8]*b05-a[10]*b02+a[11]*b01)*d;
+  o[8]=(a[4]*b10-a[5]*b08+a[7]*b06)*d;o[9]=(a[1]*b08-a[0]*b10-a[3]*b06)*d;o[10]=(a[12]*b04-a[13]*b02+a[15]*b00)*d;o[11]=(a[9]*b02-a[8]*b04-a[11]*b00)*d;
+  o[12]=(a[5]*b07-a[4]*b09-a[6]*b06)*d;o[13]=(a[0]*b09-a[1]*b07+a[2]*b06)*d;o[14]=(a[13]*b01-a[12]*b03-a[14]*b00)*d;o[15]=(a[8]*b03-a[9]*b01+a[10]*b00)*d;return o;}
+const xf=(m,v)=>[0,1,2,3].map(r=>m[r]*v[0]+m[4+r]*v[1]+m[8+r]*v[2]+m[12+r]*v[3]);
+function proj(x,y,z){const c=xf(VPm,[x,y,z,1]);if(c[3]<=0)return null;return[(c[0]/c[3]*.5+.5)*VW,(1-(c[1]/c[3]*.5+.5))*VH,c[3]];}
+
+// ---- shapes as triangle lists ----
+function sphere(ws,hs){const P=[],N=[];const v=(i,j)=>{const t=i/hs*Math.PI,p=j/ws*2*Math.PI;return[Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)];};
+  for(let i=0;i<hs;i++)for(let j=0;j<ws;j++){const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1);P.push(a,b,c,a,c,d);N.push(a,b,c,a,c,d);}return{P,N};}
+function cyl(rb,rt,h,seg,top){const P=[],N=[],sl=(rb-rt)/h;
+  for(let j=0;j<seg;j++){const a0=j/seg*6.2832,a1=(j+1)/seg*6.2832,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+    const p=[[rb*c0,0,rb*s0],[rt*c0,h,rt*s0],[rt*c1,h,rt*s1],[rb*c1,0,rb*s1]],n=[[c0,sl,s0],[c0,sl,s0],[c1,sl,s1],[c1,sl,s1]];
+    P.push(p[0],p[1],p[2],p[0],p[2],p[3]);N.push(n[0],n[1],n[2],n[0],n[2],n[3]);if(top){P.push([0,h,0],p[1],p[2]);N.push([0,1,0],[0,1,0],[0,1,0]);}}return{P,N};}
+function box(){const P=[],N=[],f=(n,u,v)=>{const c=(a,b)=>[n[0]*.5+u[0]*a+v[0]*b,n[1]*.5+u[1]*a+v[1]*b,n[2]*.5+u[2]*a+v[2]*b];
+    const q=[c(-.5,-.5),c(.5,-.5),c(.5,.5),c(-.5,.5)];P.push(q[0],q[1],q[2],q[0],q[2],q[3]);for(let i=0;i<6;i++)N.push(n);};
+  f([1,0,0],[0,1,0],[0,0,1]);f([-1,0,0],[0,1,0],[0,0,1]);f([0,1,0],[1,0,0],[0,0,1]);f([0,-1,0],[1,0,0],[0,0,1]);f([0,0,1],[1,0,0],[0,1,0]);f([0,0,-1],[1,0,0],[0,1,0]);return{P,N};}
+// a five-lobed bloom: a cupped disc
+function bloom(){const P=[],N=[],seg=15;for(let j=0;j<seg;j++){const a0=j/seg*6.2832,a1=(j+1)/seg*6.2832,r=a=>.75+.25*Math.cos(5*a);
+  const p0=[Math.cos(a0)*r(a0),.25*r(a0),Math.sin(a0)*r(a0)],p1=[Math.cos(a1)*r(a1),.25*r(a1),Math.sin(a1)*r(a1)];P.push([0,0,0],p0,p1);N.push([0,1,0],[0,1,0],[0,1,0]);}return{P,N};}
+const GEO={sph:sphere(6,4),leaf:sphere(6,3),box:box(),bloom:bloom(),pot:cyl(.12,.16,.28,10,false),soil:cyl(.15,.15,.02,8,true)};
+
+// ---- meshes: position, normal, colour + shine, and a kind (0 plain, 1 bloom takes the crop colour, 2 leaf takes the health tint) ----
+function Mesh(){this.p=[];this.n=[];this.c=[];this.k=[];}
+Mesh.prototype.add=function(g,m,col,spec=0,kind=0){const a0=[m[0],m[1],m[2]],a1=[m[4],m[5],m[6]],a2=[m[8],m[9],m[10]];
+  const cr=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const c12=cr(a1,a2),c20=cr(a2,a0),c01=cr(a0,a1);
+  for(let i=0;i<g.P.length;i++){const p=g.P[i],n=g.N[i];
+    this.p.push(m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]);
+    let nx=n[0]*c12[0]+n[1]*c20[0]+n[2]*c01[0],ny=n[0]*c12[1]+n[1]*c20[1]+n[2]*c01[1],nz=n[0]*c12[2]+n[1]*c20[2]+n[2]*c01[2];const l=Math.hypot(nx,ny,nz)||1;
+    this.n.push(nx/l,ny/l,nz/l);this.c.push(col[0],col[1],col[2],spec);this.k.push(kind);}return this;};
+Mesh.prototype.up=function(){const mk=(d)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return b;};
+  this.bp=mk(this.p);this.bn=mk(this.n);this.bc=mk(this.c);this.bk=mk(this.k);this.count=this.p.length/3;return this;};
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return(sd-1)/2147483646;};const rr=(a,b)=>a+rnd()*(b-a);
+const vary=(c,a)=>c.map(v=>Math.max(0,Math.min(1,v*(1+rr(-a,a)))));
+
+// ---- shader ----
+let PG,LOC={},UNI={};
+function initGL(){
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;};
+  PG=gl.createProgram();
+  gl.attachShader(PG,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute vec4 c;attribute float k;uniform mat4 vp,m;varying vec3 vN,vP;varying vec4 vC;varying float vK;
+    void main(){vec4 w=m*vec4(p,1.);vP=w.xyz;vN=mat3(m)*n;vC=c;vK=k;gl_Position=vp*w;}`));
+  gl.attachShader(PG,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vN,vP;varying vec4 vC;varying float vK;uniform vec3 eye,bloomC,leafT;uniform vec4 over;
+    void main(){vec3 N=normalize(vN);vec3 V=normalize(eye-vP);if(dot(N,V)<0.)N=-N;
+      vec3 base=vC.rgb;if(vK>.5&&vK<1.5)base=bloomC*vC.r;else if(vK>1.5)base=vC.rgb*leafT;
+      vec3 L=normalize(vec3(-.4,.85,.3));float d=max(dot(N,L),0.);
+      vec3 hemi=mix(vec3(.42,.38,.32),vec3(.82,.88,.92),N.y*.5+.5);
+      vec3 col=base*(hemi*.6+vec3(1.,.96,.88)*d*.72);
+      col+=vC.a*pow(max(dot(N,normalize(L+V)),0.),30.);
+      if(over.a>0.)gl_FragColor=vec4(mix(col,over.rgb,.75),over.a);else gl_FragColor=vec4(pow(col,vec3(.93)),1.);}`));
+  gl.linkProgram(PG);gl.useProgram(PG);
+  for(const a of['p','n','c','k'])LOC[a]=gl.getAttribLocation(PG,a);
+  for(const u of['vp','m','eye','bloomC','leafT','over'])UNI[u]=gl.getUniformLocation(PG,u);
+  gl.enable(gl.DEPTH_TEST);gl.clearColor(.88,.91,.87,1);
+}
+function drawMesh(me,m,o={}){
+  gl.uniformMatrix4fv(UNI.m,false,m);gl.uniform3fv(UNI.bloomC,o.bloom||[1,1,1]);gl.uniform3fv(UNI.leafT,o.leaf||[1,1,1]);gl.uniform4fv(UNI.over,o.over||[0,0,0,0]);
+  const bind=(b,l,s)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,gl.FLOAT,false,0,0);};
+  bind(me.bp,LOC.p,3);bind(me.bn,LOC.n,3);bind(me.bc,LOC.c,4);bind(me.bk,LOC.k,1);gl.drawArrays(gl.TRIANGLES,0,me.count);}
+
+// ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
+let STATIC,FLAT=[],PERSON,CUBE;
+function buildScene(){
+  const s=new Mesh(),wood=hx('#b98d5c'),post=hx('#e9ece6'),wall=hx('#c9cfc4'),floor=hx('#b7b9ad');
+  s.add(GEO.box,MM(TR(0,-.05,0),SC(W,.1,H)),floor);
+  // gravel aisles look: slightly darker stripes under benches
+  for(const b of BENCHES)s.add(GEO.box,MM(TR(wx(b.x0)+1.5,.005,wz(b.y0)+1.5),SC(4.2,.01,4.2)),floor.map(v=>v*.9));
+  // knee walls and glazing posts, leaving the door open
+  const kw=(x0,z0,x1,z1)=>s.add(GEO.box,MM(TR((x0+x1)/2,.45,(z0+z1)/2),SC(Math.abs(x1-x0)||.3,.9,Math.abs(z1-z0)||.3)),wall,.05);
+  kw(-W/2+.15,-H/2,-W/2+.15,H/2);kw(W/2-.15,-H/2,W/2-.15,H/2);kw(-W/2,-H/2+.15,W/2,-H/2+.15);
+  kw(-W/2,H/2-.15,wx(DOOR.x)-.5,H/2-.15);kw(wx(DOOR.x)+.5,H/2-.15,W/2,H/2-.15);
+  for(let z=-H/2;z<=H/2+.01;z+=2.5)for(const x of[-W/2+.15,W/2-.15])s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
+  for(const x of[-W/2+.15,W/2-.15])s.add(GEO.box,MM(TR(x,4.4,0),SC(.18,.18,H)),post,.3);
+  for(let x=-W/2;x<=W/2+.01;x+=2.6)for(const z of[-H/2+.15,H/2-.15])if(z<0||Math.abs(x-wx(DOOR.x))>.9)s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
+  for(const z of[-H/2+.15,H/2-.15])s.add(GEO.box,MM(TR(0,4.4,z),SC(W,.18,.18)),post,.3);
+  // benches: a slatted top on legs; the Incoming table is darker
+  const bench=(x0,y0,w,h,col)=>{const cx0=wx(x0)+(w-1)/2,cz0=wz(y0)+(h-1)/2;
+    s.add(GEO.box,MM(TR(cx0,BH-.12,cz0),SC(w+.2,.1,h+.2)),col.map(v=>v*.8));
+    for(let i=0;i<w*3;i++)s.add(GEO.box,MM(TR(wx(x0)-.5+(i+.5)/3,BH-.03,cz0),SC(.28,.08,h+.15)),vary(col,.05),.05);
+    for(const dx of[-w/2+.1,w/2-.1])for(const dz of[-h/2+.1,h/2-.1])s.add(GEO.box,MM(TR(cx0+dx,(BH-.15)/2,cz0+dz),SC(.14,BH-.15,.14)),col.map(v=>v*.6));};
+  for(const b of BENCHES)bench(b.x0,b.y0,b.w,b.h,wood);
+  bench(INC.x0,INC.y0,INC.w,INC.h,hx('#8f6b45'));
+  for(const t of THERMO)s.add(GEO.box,MM(TR(W/2-.35,2.2,wz(t.y)+.5),SC(.25,1.3,.9)),hx('#3d4f44'),.3);
+  STATIC=s.up();
+  // one flat per bench square, in six growth stages: a black tray of four pots, leaves filling in, blooms from stage 3
+  const leafC=[hx('#4c8a3a'),hx('#3a7330')];
+  for(let st=0;st<=5;st++){const m=new Mesh();sd=101+st;
+    m.add(GEO.box,MM(TR(0,.08,0),SC(.9,.16,.9)),hx('#1d211f'),.3);
+    for(const[dx,dz]of[[-.22,-.22],[.22,-.22],[-.22,.22],[.22,.22]]){
+      m.add(GEO.pot,MM(TR(dx,.12,dz)),hx('#161817'),.3);m.add(GEO.soil,MM(TR(dx,.38,dz)),hx('#3b2a1e'));
+      const nl=3+st,sz=.07+.035*st;
+      for(let k=0;k<nl;k++){const a=k/nl*6.28+rr(-.3,.3),rad=sz*rr(.2,.75);m.add(GEO.leaf,MM(TR(dx+Math.cos(a)*rad,.42+sz*.35+rr(0,sz*.3),dz+Math.sin(a)*rad),RY(-a),RZ(rr(-.5,-.1)),SC(sz*1.05,sz*.22,sz*.55)),vary(leafC[k%2],.1),.12,2);}
+      if(st>=3){const nb=(st-2)*2;for(let k=0;k<nb;k++){const a=k/nb*6.28+rr(-.4,.4),rad=sz*rr(.1,.7);
+        m.add(GEO.bloom,MM(TR(dx+Math.cos(a)*rad,.46+sz*.6+rr(0,.05),dz+Math.sin(a)*rad),RX(rr(-.3,.3)),RZ(rr(-.3,.3)),SC(.075,.075,.075)),[rr(.85,1.1),0,0],.2,1);}}}
+    FLAT.push(m.up());}
+  // the grower: boots, trousers, shirt, arms held out to carry, head, straw hat
+  const p=new Mesh(),skin=hx('#e3b58e'),shirt=hx('#3f7a5a'),pants=hx('#5a4a3a'),hat=hx('#d9b45a');
+  for(const dx of[-.14,.14]){p.add(GEO.box,MM(TR(dx,.5,0),SC(.18,1,.22)),pants);p.add(GEO.box,MM(TR(dx,.06,.05),SC(.2,.12,.32)),hx('#2c2622'));}
+  p.add(GEO.box,MM(TR(0,1.35,0),SC(.55,.8,.3)),shirt,.05);
+  for(const dx of[-.33,.33])p.add(GEO.box,MM(TR(dx,1.5,.22),RX(-1.2),SC(.14,.55,.14)),shirt);
+  p.add(GEO.sph,MM(TR(0,2.0,0),SC(.22,.24,.22)),skin);
+  p.add(cyl(.5,.5,.04,16,true),MM(TR(0,2.14,0)),hat,.1);p.add(cyl(.22,.18,.2,12,true),MM(TR(0,2.16,0)),hat,.1);
+  PERSON=p.up();
+  CUBE=new Mesh().add(GEO.box,I4(),[1,1,1]).up();
+}
+
+// ---- camera: fixed, framed so the whole house fits; from the side on wide screens, from the door end on tall ones ----
+let CAM=null;
+function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=st.clientHeight;DPR=Math.min(2,devicePixelRatio||1);
+  for(const c of[glc,ov]){c.width=Math.round(VW*DPR);c.height=Math.round(VH*DPR);c.style.width=VW+'px';c.style.height=VH+'px';}
+  ox.setTransform(DPR,0,0,DPR,0,0);
+  const portrait=VW/VH<1.05,pitch=portrait?1.02:.9,fov=.55,tgt=[0,1.2,portrait?.6:0];
+  const dir=portrait?[0,Math.sin(pitch),Math.cos(pitch)]:[-Math.cos(pitch),Math.sin(pitch),0];
+  const corners=[];for(const x of[-W/2,W/2])for(const y of[0,4.4])for(const z of[-H/2,H/2])corners.push([x,y,z]);
+  const fit=d=>{const e=[tgt[0]+dir[0]*d,tgt[1]+dir[1]*d,tgt[2]+dir[2]*d],vp=mul(persp(fov,VW/VH,1,400),look(e,tgt,[0,1,0]));
+    return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&Math.abs(q[0]/q[3])<.95&&q[1]/q[3]>-.95&&q[1]/q[3]<.82;});};
+  let lo=5,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
+  EYE=[tgt[0]+dir[0]*hi,tgt[1]+dir[1]*hi,tgt[2]+dir[2]*hi];VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));
+  gl.viewport(0,0,glc.width,glc.height);
+  T=Math.max(14,Math.abs(proj(1,BH,0)[0]-proj(0,BH,0)[0])); // pixels per tile at the house centre
+}
+// screen point to the tile under it: first the tops of benches and tables, then the floor
+function pick(sx,sy){const iv=inv(VPm),nx=sx/VW*2-1,ny=1-sy/VH*2;const a=xf(iv,[nx,ny,-1,1]),b=xf(iv,[nx,ny,1,1]);
+  const p0=[a[0]/a[3],a[1]/a[3],a[2]/a[3]],p1=[b[0]/b[3],b[1]/b[3],b[2]/b[3]],d=[p1[0]-p0[0],p1[1]-p0[1],p1[2]-p0[2]];
+  for(const py of[BH+.3,0]){const t=(py-p0[1])/d[1];if(t<0)continue;const x=Math.floor(p0[0]+d[0]*t+W/2),y=Math.floor(p0[2]+d[2]*t+H/2),k=tile(x,y);
+    if(py>0&&(k==='B'||k==='I'))return[x,y];if(py===0)return[x,y];}return null;}
+
+// ---- 2D layer helpers ----
+function rr2(x,y,w,h,r){ox.beginPath();ox.moveTo(x+r,y);ox.arcTo(x+w,y,x+w,y+h,r);ox.arcTo(x+w,y+h,x,y+h,r);ox.arcTo(x,y+h,x,y,r);ox.arcTo(x,y,x+w,y,r);ox.closePath();}
+function pill(txt,x,y,bg,fs,anchor){ox.font=`800 ${fs}px system-ui`;const w=ox.measureText(txt).width+fs*.9,h=fs*1.55,bx=anchor==='r'?x-w:anchor==='c'?x-w/2:x;ox.fillStyle=bg;rr2(bx,y,w,h,h/2);ox.fill();ox.fillStyle='#fff';ox.fillText(txt,bx+fs*.45,y+h*.72);return{x:bx,y,w,h};}
+function badge(o,x,y,r){const st=status(o),left=Math.max(0,o.due-G.week+1),f=Math.min(1,(o.prog||0)/(o.need??CROPS[o.crop].need));
+  ox.fillStyle='#fff';ox.beginPath();ox.arc(x,y,r+2,0,7);ox.fill();ox.strokeStyle='#00000022';ox.lineWidth=r*.3;ox.beginPath();ox.arc(x,y,r-r*.1,0,7);ox.stroke();
+  if(f>0){ox.strokeStyle=st.c;ox.beginPath();ox.arc(x,y,r-r*.1,-Math.PI/2,-Math.PI/2+f*6.283);ox.stroke();}
+  ox.fillStyle=st.c;ox.beginPath();ox.arc(x,y,r*.62,0,7);ox.fill();ox.fillStyle='#fff';ox.font=`900 ${Math.round(r*.95)}px system-ui`;ox.textAlign='center';ox.fillText(o.late?'!':String(left),x,y+r*.34);ox.textAlign='left';}
+const topOf=o=>o.cells.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0];
+function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of cells)for(const[dx,dz]of[[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]]){const q=proj(wx(x)+dx,h,wz(y)+dz);if(!q)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}return{x0,x1,y0,y1};}
+
+// ---- one frame ----
+let lastPos=null;
+function draw(){
+  if(!G||!VPm)return;const base=wxNow(),now=performance.now()/1000;
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);
+  gl.disable(gl.BLEND);gl.depthMask(true);
+  drawMesh(STATIC,I4());
+  const stageOf=o=>o.state==='placed'?Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999)):0;
+  const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
+  for(const o of G.inc)if(o.cells)for(const[x,y]of o.cells)drawMesh(FLAT[0],TR(wx(x),BH,wz(y)),{bloom:hx(CROPS[o.crop].col)});
+  for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)drawMesh(FLAT[st],TR(wx(x),BH,wz(y)),{bloom:bc,leaf:lt});}
+  // the grower faces the way they walk, bobbing a little; carried flats ride in front of them in the order's shape
+  const p=G.pl,px=wx(p.x),pz=wz(p.y);if(lastPos){const dx=px-lastPos[0],dz=pz-lastPos[1];if(Math.hypot(dx,dz)>.001)p.face=Math.atan2(dx,dz);}lastPos=[px,pz];
+  const face=p.face||Math.PI,bob=p.path.length?Math.abs(Math.sin(now*12))*.06:0;
+  drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));
+  if(G.carry){const sh=G.carry.shape,[w,h]=dims(sh),o=G.carry.o,st=stageOf(o),sc=.42;
+    for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;drawMesh(FLAT[st],MM(TR(px,2.5+bob,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),{bloom:hx(crop(o).col),leaf:leafT(o)});}}
+  // see-through layers: each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);if(v===1)return;const c=v===0?[.29,.56,.84]:[.9,.45,.17];
+    drawMesh(CUBE,MM(TR(0,.03,wz(Z.y0)+2.5),SC(W-.4,.02,6)),{over:[...c,.28]});
+    drawMesh(CUBE,MM(TR(0,BH+.9,wz(Z.y0)+2.5),SC(W-.6,1.6,5.8)),{over:[...c,.07+.03*Math.sin(now*2)]});});
+  for(const o of placed()){const e=tempEffect(crop(o),zoneTemp(o.zone,base));const c=e.dmg?(zoneTemp(o.zone,base)===0?[.29,.56,.84]:[.95,.42,.12]):e.rate>0?[.3,.75,.4]:null;
+    if(c)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(.96,.9,.96)),{over:[...c,(e.dmg?.22:.12)+.1*Math.sin(now*5)]});
+    if(G.bub&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});}
+  if(G.bub&&G.bub.kind==='inc'&&G.bub.o.cells)for(const[x,y]of G.bub.o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.3,wz(y)),SC(1,.6,1)),{over:[.11,.37,.82,.25]});
+  const gc=ghost();if(gc){const ok=ghostOK(),c=ok?[.18,.6,.3]:[.8,.25,.18];for(const[x,y]of gc)if(x>=0&&y>=0&&x<W&&y<H)drawMesh(CUBE,MM(TR(wx(x),BH+.35,wz(y)),SC(.92,.7,.92)),{over:[...c,.45]});}
+  gl.depthMask(true);gl.disable(gl.BLEND);
+  overlay(base,now);
+}
+
+// ---- the 2D layer: labels, badges, thermostat buttons, effects ----
+function overlay(base,now){
+  ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
+  // zone names and temperatures, now and next week
+  ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base),nb=G.week<WEEKS?G.season.wx[G.week]:null,nv=nb!=null?zoneTemp(i,nb):null;
+    const tall=VH>VW,q=tall?proj(-W/2+.6,BH,wz(Z.y0)):proj(-W/2-.3,0,wz(Z.y0)+2.5);if(!q)return;const a=pill(`${ZN[i]} zone · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]-fs*.8:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
+    if(nv!=null)pill(`next ${TICON[nv]} ${TEMPS[nv]}`,tall?a.x+a.w+4:a.x+a.w/2,tall?a.y+fs*.12:a.y+a.h+3,TCOL[nv]+'b0',Math.round(fs*.82),tall?null:'c');});
+  // thermostats: ▲ warmer, ▼ cooler, the setting between
+  THERMO.forEach((t,i)=>{const q=proj(W/2-.2,4.5,wz(t.y)+.5);if(!q)return;const d=G.dial[i],wd=G.want[i],bw=Math.max(44,fs*3.2),bh=Math.max(30,fs*2.1),x=Math.min(VW-bw-4,q[0]-bw/2),y=Math.max(2,q[1]-bh*3.1);
+    ox.fillStyle='#2f3e35ee';rr2(x,y,bw,bh*3,10);ox.fill();
+    ox.fillStyle=wd<2?'#ffb36b':'#56685c';ox.font=`900 ${Math.round(bh*.62)}px system-ui`;ox.textAlign='center';ox.fillText('▲',x+bw/2,y+bh*.75);
+    ox.fillStyle=wd>0?'#8fd0ff':'#56685c';ox.fillText('▼',x+bw/2,y+bh*2.8);
+    ox.fillStyle=['#7cc6ff','#e6ece8','#ff9a3c'][d];ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText(['Cool','Off','Heat'][d],x+bw/2,y+bh*1.62);
+    if(wd!==d){ox.fillStyle='#1d5fd1';rr2(x-4,y+bh*1.1,bw+8,bh*.8,6);ox.fill();ox.fillStyle='#fff';ox.fillText('→'+['Cool','Off','Heat'][wd],x+bw/2,y+bh*1.62);}
+    ox.textAlign='left';G.thR[i]={up:{x,y,w:bw,h:bh*1.2},dn:{x,y:y+bh*1.8,w:bw,h:bh*1.2}};});
+  // Incoming label and anything waiting that has no room yet
+  {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${fs}px system-ui`;ox.fillText('Incoming',q[0],q[1]);
+    const hidden=G.inc.filter(o=>!o.cells).length;if(hidden)pill(`+${hidden} waiting`,q[0]+fs*5.5,q[1]-fs*1.1,'#c8402f',Math.round(fs*.8));}}
+  const br=Math.max(10,Math.min(19,T*.36));
+  for(const o of G.inc)if(o.cells){const[tx,ty]=topOf(o),q=proj(wx(tx)-.2,BH+.5,wz(ty)-.2);if(!q)continue;badge(o,q[0],q[1],br);
+    ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText(LIKE_ICON[CROPS[o.crop].temp],q[0]+br*1.1,q[1]+br*.4);if(o.exp<=G.week)pill('last week',q[0]+br*2.2,q[1]-br*.7,'#c8402f',Math.round(br*.75));}
+  // orders: schedule circle, grade, speed arrow, frost or heat, floating −5s
+  for(const o of placed()){const[tx,ty]=topOf(o),q=proj(wx(tx)-.2,BH+1.05,wz(ty)-.2);if(!q)continue;const g=proj_g(o);
+    const v=zoneTemp(o.zone,base),e=tempEffect(crop(o),v);
+    if(e.dmg)for(const[x,y]of o.cells)for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1,c=proj(wx(x)+(k?.2:-.2),BH+.4+ph*1.1,wz(y));if(!c)continue;ox.globalAlpha=1-ph;
+      if(v===0){ox.fillStyle='#ffffff';ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText('❄',c[0]-br*.4,c[1]);}
+      else{ox.strokeStyle='#ff7a2a';ox.lineWidth=2.5;ox.beginPath();ox.moveTo(c[0],c[1]);ox.quadraticCurveTo(c[0]+br*.4,c[1]-br*.5,c[0],c[1]-br);ox.stroke();}ox.globalAlpha=1;}
+    badge(o,q[0],q[1],br);pill(g==='X'?'×':g,q[0]+br*.7,q[1]+br*.3,{A:'#2f8a4e',B:'#c98a12',C:'#c8402f',X:'#555'}[g],Math.round(br*.75));
+    const r=1+e.rate;if(r!==1){const lc=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],c=proj(wx(lc[0]),BH+1,wz(lc[1]));if(c){ox.fillStyle=r>1?'#2f8a4e':'#4a8fd6';ox.beginPath();ox.arc(c[0],c[1],br*.8,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2;ox.stroke();ox.fillStyle='#fff';ox.font=`900 ${Math.round(br*.95)}px system-ui`;ox.textAlign='center';ox.fillText(r>1?'▲':'▼',c[0],c[1]+br*.33);ox.textAlign='left';}}}
+  {const nw=performance.now();for(let i=FLOATS.length-1;i>=0;i--){const f=FLOATS[i],a=(nw-f.t0)/1200;if(a>=1){FLOATS.splice(i,1);continue;}const c=proj(wx(f.tx),BH+1.2+a*1.2,wz(f.ty));if(!c)continue;ox.globalAlpha=1-a;ox.fillStyle=f.col;ox.font=`900 ${Math.round(br*1.25)}px system-ui`;ox.fillText(f.text,c[0]-br*.6,c[1]);ox.globalAlpha=1;}}
+  // where the grower is headed, and a ring while they work
+  const p=G.pl;if(p.path.length){ox.fillStyle='#1d5fd1aa';for(const[x,y]of p.path){const c=proj(wx(x),.05,wz(y));if(c){ox.beginPath();ox.arc(c[0],c[1],3,0,7);ox.fill();}}}
+  if(p.work>0){const c=proj(wx(p.x),2.6,wz(p.y));if(c){ox.strokeStyle='#1d5fd1';ox.lineWidth=4;ox.beginPath();ox.arc(c[0],c[1],br,-1.57,-1.57+6.28*(1-p.work/ACT_T[p.workAct]));ox.stroke();}}
+  placeRot();
+}
+// the rotate button floats beside whatever you're carrying
+function placeRot(){const b=document.getElementById('rotb');if(!G||!G.carry||G.phase!=='week'){b.hidden=true;return;}const gc=ghost();let x,y;
+  if(gc){const bx=cellsBox(gc,BH+.5);x=bx.x1+6;y=bx.y0-46;}else{const c=proj(wx(G.pl.x),3.2,wz(G.pl.y));x=c?c[0]+14:10;y=c?c[1]-40:10;}
+  x=Math.min(VW-48,Math.max(4,x));y=Math.min(VH-48,Math.max(4,y));b.style.left=x+'px';b.style.top=y+'px';b.hidden=false;}
+
+// ============ info bubble (no menus: tap once to read, again to act) ============
+const $=id=>document.getElementById(id);
+function showBub(o,kind){const c=CROPS[o.crop];G.bub={o,kind};let h;
+  if(kind==='inc'){const R0=G.week+Math.ceil(c.need)-1,st=status(o,R0);h=`<b>${c.n}</b> · ${o.shape.length} flats for ${o.cust}<br>Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).<br>Takes ${c.need} weeks to grow: set down now in a Warm zone it’s ready at the end of week ${R0}, <b style="color:${st.c}">${st.k==='late'?`${R0-o.due} wk late`:st.k==='just'?'just in time':`${o.due-R0} wk to spare`}</b>.<br>${LIKES[c.temp]}<br>Pays ${fmt(o.price)} at B · plugs ${fmt(o.cost)}${o.exp<=G.week?'<br><span class="r">Leaves after this week</span>':''}<div class="h">Tap again to pick it up</div>`;}
+  else{const sc=sched(o),g=proj_g(o),v=zoneTemp(o.zone,wxNow()),e=tempEffect(c,v);
+    const st=status(o),rd=st.R;
+    h=`<b>${c.n}</b> for ${o.cust}<br>${o.late?`<b>${o.late} wk late</b>: picked up as soon as it’s ready.`:`Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).`}<br>Ready <b style="color:${st.c}">${rd<G.week?'now':`at the end of week ${rd}`}</b> with this zone’s forecast and thermostat${st.k==='late'?`: <span class="r">${rd-o.due} wk late</span>`:st.k==='just'?': just in time':`: ${o.due-rd} wk to spare`}. Grown ${Math.round(Math.min(1,o.prog/o.need)*100)}%.<br>${LIKES[c.temp]}<br>${ZN[o.zone]} zone is <b style="color:${TCOL[v]}">${TEMPS[v]}</b> this week${e.dmg?`: <span class="r">${e.why}</span>`:e.rate>0?': growing faster':''}<br>Heading for grade <span class="gr g${g}">${g==='X'?'cull':g}</span><div class="h">Tap again to pick it up and move it</div>`;}
+  fc();const b=$('bub');b.innerHTML=h;b.hidden=false;const bx=cellsBox(o.cells,BH);
+  let x=bx.x0,y=bx.y1+6;if(y+b.offsetHeight>VH-4)y=bx.y0-b.offsetHeight-40;x=Math.max(4,Math.min(VW-b.offsetWidth-4,x));b.style.left=x+'px';b.style.top=Math.max(4,y)+'px';}
+function hideBub(){const had=G&&G.bub;if(G)G.bub=null;$('bub').hidden=true;if(had)fc();}
+
+// ============ input ============
+const inR=(r,x,y)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
+function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
+ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy]=scr(e);
+  for(const k in G.thR||{}){const R0=G.thR[k];if(inR(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inR(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
+  const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
+  if(G.carry){
+    if(t==='B'){const gc=ghost();const onGhost=gc&&gc.some(([a,b])=>a===x&&b===y);
+      if(onGhost||e.pointerType==='mouse'){if(!onGhost)aim(x,y);if(ghostOK())place();else toast("It doesn't fit there");}else aim(x,y);render();return;}
+    if(t==='I'){putBack();render();return;}
+  }
+  if(t==='I'&&!G.carry){const o=incAt(x,y);if(o){if(G.bub&&G.bub.o===o){hideBub();take(o);}else showBub(o,'inc');draw();}else hideBub();return;}
+  if(t==='B'&&!G.carry){const o=orderAt(x,y);if(o){if(G.bub&&G.bub.o===o){hideBub();pickupPlaced(o);}else showBub(o,'bench');draw();}else{hideBub();draw();}return;}
+  hideBub();if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){G.pl.path=path;G.pl.job=null;}}draw();
+});
+ov.addEventListener('pointermove',e=>{if(!G||!G.carry||e.pointerType!=='mouse')return;const[sx,sy]=scr(e),pk=pick(sx,sy);if(pk&&tile(pk[0],pk[1])==='B'){aim(pk[0],pk[1]);draw();}});
+ov.addEventListener('contextmenu',e=>{if(G&&G.carry){e.preventDefault();rotateCarry();}});
+$('rotb').addEventListener('click',e=>{e.stopPropagation();rotateCarry();});
+addEventListener('keydown',e=>{if(!G)return;if((e.key==='r'||e.key==='R')&&G.carry)rotateCarry();});
+
+// ============ HUD and forecast ============
+function hud(){$('hud').innerHTML=`<span class="wk">Week ${Math.min(G.week,WEEKS)}/${WEEKS}</span><span id="live"></span><span class="cash">${fmt(G.cash)}</span><button id="pause">${G.paused?'▶':'⏸'}</button><span class="sp"></span><button id="endw">${G.week>=WEEKS?'Finish season':'Skip to week’s end ⏭'}</button>`;
+  $('endw').onclick=()=>endWeek();$('pause').onclick=()=>{G.paused=!G.paused;hud();};hudLive();}
+function hudLive(){const f=Math.max(0,G.timer/TIMER);if($('live'))$('live').innerHTML=`<span class="res">⏱ <span class="tbar${f<.25?' low':''}"><b style="width:${f*100}%"></b></span>${Math.ceil(Math.max(0,G.timer))}s</span>`;}
+function fc(){let h='';for(let w=1;w<=WEEKS;w++){const d=w-G.week;let t=G.season.wx[w-1],fuzzy=false,vis=true;if(d>=2&&d<=3){t=G.season.alt[w-1]??t;fuzzy=true;}if(d>=4)vis=false;
+  const due=d>=0?placed().filter(o=>Math.max(o.due,G.week)===w).length:0,bo=G.bub&&G.bub.o,bR=bo?(bo.state==='placed'?status(bo).R:G.week+Math.ceil(CROPS[bo.crop].need)-1):null;
+  const mk=bo?(w===bo.due&&w===bR?'both':w===bo.due?'due':w===bR?'ready':''):'';
+  h+=`<div class="f${d<0?' past':''}${d===0?' now':''}${fuzzy?' fuzzy':''}${mk?' mk-'+mk:''}" title="${vis?TEMPS[t]:''}"><span class="n">W${w}</span><span class="i" style="background:${vis?TCOL[t]:'#ccc'}">${vis?TICON[t]:'·'}</span><span class="pk">${mk==='due'||mk==='both'?'🚚':mk==='ready'?'✓ ready':due?`🚚${due}`:'&nbsp;'}</span></div>`;}$('fc').innerHTML=h;}
+function render(){if(!G)return;hud();fc();draw();}
+
+// ============ loop ============
+let last=performance.now();
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden){const p=G.pl;
+    if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
+    else if(p.path.length){const[tx,ty]=p.path[0],dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx;p.y=ty;p.path.shift();G.st.steps++;G.st.wkSteps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
+    else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
+    G.timer-=dt;grow(dt/TIMER);if(Math.floor(G.timer*4)!==Math.floor((G.timer+dt)*4))hudLive();if(G.timer<=0){G.timer=0;endWeek();}
+    draw();}
+  requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+// ============ modals ============
+function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
+function closeModal(){$('modal').hidden=true;}
+function showReport(wk,rep){const nb=wxNow();modal(`<h2>End of week ${wk}</h2><ul>${rep.map(x=>`<li>${x}</li>`).join('')}</ul><p><b>Week ${G.week}</b> starts <b style="color:${TCOL[nb]}">${TEMPS[nb]}</b>.</p><div class="row"><button class="btn go" id="nextw">Start week ${G.week}</button></div>`);
+  $('nextw').onclick=()=>{closeModal();startWeek();};}
+let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
+function finish(rep){G.phase='done';for(const o of placed()){o.state='failed';G.st.failed++;}
+  const s=G.st,tot=(performance.now()-s.real0)/1000,wk=s.weeks,avg=wk.reduce((a,b)=>a+b.real,0)/wk.length,del=s.grades.A+s.grades.B+s.grades.C;
+  const txt=[`Greenhouse prototype results: heat only, no menus`,`Season ${G.seed} · ${TIMER}s weeks`,
+    `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · heating/cooling ${fmt(s.run)}`,
+    `Orders delivered: ${del} (A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C}) · culled ${s.grades.X} · unfinished at season end ${s.failed}`,
+    `Late orders ${s.late} (${s.lateWeeks} late weeks in all) · requests that left waiting ${s.expired} · weeks plants were hurt by temperature ${s.hurt}`,
+    `Thermostat taps ${s.dialChanges} · orders moved ${s.moves}`,
+    `Customers: ${Object.entries(G.cust).map(([k,v])=>`${k} ${v.toFixed(1)}`).join(', ')}`,
+    `Time: ${(tot/60).toFixed(1)} min total · ${avg.toFixed(0)} s per week on average · timer ran out in ${s.tOut} of ${WEEKS} weeks · per week: ${wk.map(w=>Math.round(w.real)).join(', ')}`,
+    `Walked ${s.steps} steps · jobs: ${Object.entries(s.acts).map(([k,v])=>`${k} ${v}`).join(', ')}`].join('\n');
+  modal(`<h2>Season over</h2><ul>${rep.map(x=>`<li>${x}</li>`).join('')}</ul><p>You finished spring with <b>${fmt(G.cash)}</b> (started with ${fmt(START_CASH)}). ${del} orders went out: ${s.grades.A} A, ${s.grades.B} B, ${s.grades.C} C.</p>
+    <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
+    <div class="row"><button class="btn go" id="copy">Copy results</button><button class="btn" id="again">Play again</button></div>`);
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
+  $('again').onclick=()=>location.reload();render();}
+function intro(){modal(`<h2>Greenhouse in 3D: heat only</h2><p>One spring, ${WEEKS} weeks, ${TIMER} seconds each. No menus: everything is a tap on the greenhouse. Plants grow <b>while the clock runs</b>: a thermostat change counts from the moment your grower sets it. <b>Skip to week’s end</b> plays out the rest of the week with your current settings.</p><ul>
+  <li><b>Requests</b> arrive on the <b>Incoming</b> bench by the door as the shape of their flats. Tap one to read it, tap again to pick it up.</li>
+  <li>Tap a <b>bench</b> to line the shape up, the <b>⟳</b> button (or R) to turn it, and tap the green shape to set it down. Shapes can lock together, so pack them well. Each 4×4 bench is in one zone.</li>
+  <li>Each zone is <b>Cold</b>, <b>Warm</b> or <b>Hot</b> (top right of the zone, with next week beside it). The weather sets it; the zone’s <b>thermostat</b> on the right wall moves it one step: tap ▲ for warmer, ▼ for cooler (cooling, off or heating). The forecast strip shows the coming weeks: ❄ Cold, 🌡 Warm, 🔥 Hot.</li>
+  <li>❄ crops like Cold or Warm and grow faster Cold; 🔥 crops like Warm or Hot and grow faster Hot; ✿ crops don’t mind. The wrong temperature hurts them while it lasts: a red outline, frost or heat shimmer, and −5 floating up as they lose health. A ▲ or ▼ beside the circle means they’re growing faster or slower right now.</li>
+  <li>Each order’s <b>circle</b> counts the growing weeks left before pickup, this one included (1 = picked up at the end of this week). Its ring fills as the plants grow. The color says whether they’ll be ready in time, using the forecast and the zone’s thermostat: <b style="color:#2f8a4e">green</b> early, <b style="color:#d39a12">amber</b> just in time, <b style="color:#c8402f">red</b> late. The small letter is the grade it’s heading for. The forecast strip shows how many pickups (🚚) are coming each week.</li>
+  <li>A late order still ships when it’s ready, a bit lower in grade for each week late. Heat speeds up 🔥 crops and cold speeds up ❄ crops, so you can catch up.</li>
+  <li>Tap an order on a bench to read it, tap again to pick it up and move it.</li></ul>
+  <div class="row"><button class="btn go" id="go">Start the season</button></div>`);
+  $('go').onclick=()=>{closeModal();newGame(num('seed',1));size();render();};}
+addEventListener('resize',()=>{if(G){size();draw();}});
+if(!gl){document.getElementById('mbox').innerHTML='<h2>3D isn’t available</h2><p>This browser has 3D graphics (WebGL) turned off or unavailable.</p>';document.getElementById('modal').hidden=false;}
+else{initGL();buildScene();intro();}
+window.__G=()=>G;
+</script>
+</body>
+</html>
