@@ -106,11 +106,13 @@ const rot=s=>norm(s.map(([x,y])=>[-y,x]));
 const dims=s=>[Math.max(...s.map(a=>a[0]))+1,Math.max(...s.map(a=>a[1]))+1];
 
 // ============ map: 3 zones, each with two 4×4 benches and a thermostat on the wall; an Incoming bench by the door ============
-const W=13,H=25;
-const ZONES=[0,1,2].map(z=>({y0:1+6*z,y1:6+6*z}));
-const BENCHES=[];ZONES.forEach((z,zi)=>{for(const x0 of[2,7])BENCHES.push({id:BENCHES.length,zone:zi,x0,y0:z.y0+1,w:4,h:4});});
-const THERMO=ZONES.map((z,zi)=>({zone:zi,x:W-1,y:z.y0+2}));
-const INC={x0:2,y0:20,w:9,h:3},DOOR={x:6,y:H-1};
+// ?view=iso: an isometric camera over a squeezed range (no side aisles, no aisles between rows, a smaller headhouse)
+const VIEW=Q.get('view')||'',ISO=VIEW==='iso';
+const W=ISO?12:13,H=ISO?19:25;
+const ZONES=[0,1,2].map(z=>ISO?{y0:1+4*z,y1:4+4*z}:{y0:1+6*z,y1:6+6*z});
+const BENCHES=[];ZONES.forEach((z,zi)=>{for(const x0 of ISO?[1,6]:[2,7])BENCHES.push({id:BENCHES.length,zone:zi,x0,y0:ISO?z.y0:z.y0+1,w:4,h:4});});
+const THERMO=ZONES.map((z,zi)=>({zone:zi,x:W-1,y:ISO?z.y0+1:z.y0+2}));
+const INC=ISO?{x0:1,y0:14,w:9,h:3}:{x0:2,y0:20,w:9,h:3},DOOR={x:ISO?5:6,y:H-1};
 function tile(x,y){
   if(x<0||y<0||x>=W||y>=H)return'#';
   if(x===DOOR.x&&y===DOOR.y)return'D';
@@ -165,7 +167,7 @@ function makeSeason(seed){
 function newGame(seed){
   const S=makeSeason(seed);
   G={seed,t:0,cash:START_CASH,phase:'week',season:S,inc:[],orders:[],dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
-    pl:{x:6,y:23,path:[],job:null,work:0},carry:null,bub:null,
+    pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,grades:{A:0,B:0,C:0,X:0},late:0,lateDays:0,failed:0,expired:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0}};
   newDay(0);render();
 }
@@ -363,13 +365,16 @@ function buildScene(){
   const kw=(x0,z0,x1,z1)=>s.add(GEO.box,MM(TR((x0+x1)/2,.45,(z0+z1)/2),SC(Math.abs(x1-x0)||.3,.9,Math.abs(z1-z0)||.3)),wall,.05);
   kw(-W/2+.15,-H/2,-W/2+.15,H/2);kw(W/2-.15,-H/2,W/2-.15,H/2);kw(-W/2,-H/2+.15,W/2,-H/2+.15);
   kw(-W/2,H/2-.15,wx(DOOR.x)-.5,H/2-.15);kw(wx(DOOR.x)+.5,H/2-.15,W/2,H/2-.15);
-  for(let z=-H/2;z<=H/2+.01;z+=2.5)for(const x of[-W/2+.15,W/2-.15])s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
-  for(const x of[-W/2+.15,W/2-.15])s.add(GEO.box,MM(TR(x,4.4,0),SC(.18,.18,H)),post,.3);
-  for(let x=-W/2;x<=W/2+.01;x+=2.6)for(const z of[-H/2+.15,H/2-.15])if(z<0||Math.abs(x-wx(DOOR.x))>.9)s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
-  for(const z of[-H/2+.15,H/2-.15])s.add(GEO.box,MM(TR(0,4.4,z),SC(W,.18,.18)),post,.3);
+  // in the isometric view the two walls nearest the camera (and the partitions) stay knee-high, cut away so you see in
+  for(let z=-H/2;z<=H/2+.01;z+=2.5)for(const x of[-W/2+.15,W/2-.15])if(!ISO||x>0)s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
+  for(const x of[-W/2+.15,W/2-.15])if(!ISO||x>0)s.add(GEO.box,MM(TR(x,4.4,0),SC(.18,.18,H)),post,.3);
+  for(let x=-W/2;x<=W/2+.01;x+=2.6)for(const z of[-H/2+.15,H/2-.15])if((z<0||Math.abs(x-wx(DOOR.x))>.9)&&(!ISO||z<0))s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
+  for(const z of[-H/2+.15,H/2-.15])if(!ISO||z<0)s.add(GEO.box,MM(TR(0,4.4,z),SC(W,.18,.18)),post,.3);
   const dx0=wx(DOOR.x)-.5,dx1=wx(DOOR.x)+.5,bounds=[-H/2+.15];
   for(const Z of ZONES){const zb=wz(Z.y1)+.5;bounds.push(zb);
     kw(-W/2,zb,dx0,zb);kw(dx1,zb,W/2,zb);
+    if(ISO){kw(-W/2,zb,dx0,zb);kw(dx1,zb,W/2,zb);for(const[a,b]of[[-W/2,dx0],[dx1,W/2]])s.add(GEO.box,MM(TR((a+b)/2,(BH+.9)/2+.2,zb),SC(b-a,BH+.5,.14)),hx('#dfe4dc'),.15);
+      for(const x of[dx0-.05,dx1+.05])s.add(GEO.box,MM(TR(x,1.7,zb),SC(.16,3.4,.3)),hx('#cfd5cc'),.3);s.add(GEO.box,MM(TR(W/2-.15,2.2,zb),SC(.16,4.4,.16)),post,.3);continue;}
     for(let x=-W/2+.15;x<=W/2;x+=2.6)if(x<dx0-.3||x>dx1+.3)s.add(GEO.box,MM(TR(x,2.2,zb),SC(.14,4.4,.14)),post,.3);
     for(const x of[dx0-.05,dx1+.05])s.add(GEO.box,MM(TR(x,1.6,zb),SC(.14,3.2,.16)),hx('#d2d6cf'),.3);
     s.add(GEO.box,MM(TR((dx0+dx1)/2,3.2,zb),SC(1.2,.16,.16)),hx('#d2d6cf'),.3);
@@ -416,6 +421,7 @@ let CAM=null;
 function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=st.clientHeight;DPR=Math.min(2,devicePixelRatio||1);
   for(const c of[glc,ov]){c.width=Math.round(VW*DPR);c.height=Math.round(VH*DPR);c.style.width=VW+'px';c.style.height=VH+'px';}
   ox.setTransform(DPR,0,0,DPR,0,0);
+  if(ISO){isoCam();gl.viewport(0,0,glc.width,glc.height);T=Math.max(14,Math.hypot(proj(1,BH,0)[0]-proj(0,BH,0)[0],proj(1,BH,0)[1]-proj(0,BH,0)[1]));return;}
   const portrait=VW/VH<1.05,pitch=portrait?1.02:.9,fov=.55,tgt=[0,1.2,portrait?.6:0];
   const dir=portrait?[0,Math.sin(pitch),Math.cos(pitch)]:[-Math.cos(pitch),Math.sin(pitch),0];
   const corners=[];for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2])corners.push([x,y,z]);
@@ -434,7 +440,7 @@ function pick(sx,sy){const iv=inv(VPm),nx=sx/VW*2-1,ny=1-sy/VH*2;const a=xf(iv,[
 
 // ---- 2D layer helpers ----
 function rr2(x,y,w,h,r){ox.beginPath();ox.moveTo(x+r,y);ox.arcTo(x+w,y,x+w,y+h,r);ox.arcTo(x+w,y+h,x,y+h,r);ox.arcTo(x,y+h,x,y,r);ox.arcTo(x,y,x+w,y,r);ox.closePath();}
-function pill(txt,x,y,bg,fs,anchor){ox.font=`800 ${fs}px system-ui`;const w=ox.measureText(txt).width+fs*.9,h=fs*1.55,bx=anchor==='r'?x-w:anchor==='c'?x-w/2:x;ox.fillStyle=bg;rr2(bx,y,w,h,h/2);ox.fill();ox.fillStyle='#fff';ox.fillText(txt,bx+fs*.45,y+h*.72);return{x:bx,y,w,h};}
+function pill(txt,x,y,bg,fs,anchor){ox.font=`800 ${fs}px system-ui`;const w=ox.measureText(txt).width+fs*.9,h=fs*1.55,bx=Math.max(4,Math.min(VW-w-4,anchor==='r'?x-w:anchor==='c'?x-w/2:x));ox.fillStyle=bg;rr2(bx,y,w,h,h/2);ox.fill();ox.fillStyle='#fff';ox.fillText(txt,bx+fs*.45,y+h*.72);return{x:bx,y,w,h};}
 function badge(o,x,y,r){const st=status(o),f=Math.min(1,(o.prog||0)/(o.need??CROPS[o.crop].need));
   ox.fillStyle='#fff';ox.beginPath();ox.arc(x,y,r+2,0,7);ox.fill();ox.strokeStyle='#00000022';ox.lineWidth=r*.3;ox.beginPath();ox.arc(x,y,r-r*.1,0,7);ox.stroke();
   if(f>0){ox.strokeStyle=st.c;ox.beginPath();ox.arc(x,y,r-r*.1,-Math.PI/2,-Math.PI/2+f*6.283);ox.stroke();}
@@ -442,6 +448,13 @@ function badge(o,x,y,r){const st=status(o),f=Math.min(1,(o.prog||0)/(o.need??CRO
 const topOf=o=>o.cells.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0];
 function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of cells)for(const[dx,dz]of[[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]]){const q=proj(wx(x)+dx,h,wz(y)+dz);if(!q)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}return{x0,x1,y0,y1};}
 
+// isometric: parallel projection, turned 45° and tipped about 35° down, looking in from the door corner; framed to fit with room above for the thermostats
+const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1];
+function isoCam(){const tall=VW/VH<1.05,yaw=tall?.32:Math.PI/4,pitch=tall?.98:Math.atan(1/Math.SQRT2),dir=[-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)],tgt=[0,1.2,0];
+  EYE=tgt.map((v,i)=>v+dir[i]*80);const V=look(EYE,tgt,[0,1,0]);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2]){const v=xf(V,[x,y,z,1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
+  y1+=(y1-y0)*.14;y0-=(y1-y0)*.05;let w=(x1-x0)*1.04,h=(y1-y0)*1.04;const a=VW/VH;if(w/h>a)h=w/a;else w=h*a;const cx=(x0+x1)/2,cy=(y0+y1)/2;
+  VPm=mul(ortho(cx-w/2,cx+w/2,cy-h/2,cy+h/2,1,300),V);}
 // ---- one frame ----
 let lastPos=null;
 function draw(){
@@ -470,8 +483,8 @@ function draw(){
   // see-through layers: each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);if(v===1)return;const c=v===0?[.29,.56,.84]:[.9,.45,.17];
-    drawMesh(CUBE,MM(TR(0,.03,wz(Z.y0)+2.5),SC(W-.4,.02,6)),{over:[...c,.28]});
-    drawMesh(CUBE,MM(TR(0,BH+.9,wz(Z.y0)+2.5),SC(W-.6,1.6,5.8)),{over:[...c,.07+.03*Math.sin(now*2)]});});
+    const zc=(wz(Z.y0)+wz(Z.y1))/2,dep=Z.y1-Z.y0+1;drawMesh(CUBE,MM(TR(0,.03,zc),SC(W-.4,.02,dep)),{over:[...c,.28]});
+    drawMesh(CUBE,MM(TR(0,BH+.9,zc),SC(W-.6,1.6,dep-.2)),{over:[...c,.07+.03*Math.sin(now*2)]});});
   for(const o of placed()){const e=tempEffect(crop(o),zoneTemp(o.zone,base));const c=e.dmg?(zoneTemp(o.zone,base)===0?[.29,.56,.84]:[.95,.42,.12]):e.rate>0?[.3,.75,.4]:null;
     if(c)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(.96,.9,.96)),{over:[...c,(e.dmg?.22:.12)+.1*Math.sin(now*5)]});
     if(G.bub&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});}
@@ -488,10 +501,15 @@ function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // zone names and temperatures, now and next week
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);let nv=null,nd=0;for(let k=1;k<=3;k++){const b=fcDay(today()+k);if(b==null)break;const z=zoneTemp(i,b);if(z!==v){nv=z;nd=k;break;}}
-    const tall=VH>VW,q=tall?proj(-W/2+.6,4.4,wz(Z.y0)-.5):proj(-W/2-.3,0,wz(Z.y0)+2.5);if(!q)return;const a=pill(`${ZN[i]} · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]+4:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
+    const tall=VH>VW&&!ISO,q=tall?proj(-W/2+.6,4.4,wz(Z.y0)-.5):proj(-W/2-.3,ISO&&VH>VW?BH:0,(wz(Z.y0)+wz(Z.y1))/2);if(!q)return;const a=pill(`${ZN[i]} · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]+4:ISO&&VH>VW?q[1]-fs*1.6:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
     if(nv!=null)pill(`${TICON[nv]} ${TEMPS[nv]} ${nd===1?'tomorrow':'in '+nd+' days'}`,tall?a.x+a.w+4:a.x+a.w/2,tall?a.y+fs*.12:a.y+a.h+3,TCOL[nv]+'b0',Math.round(fs*.82),tall?null:'c');});
   // thermostats: ▲ warmer, ▼ cooler, the setting between
-  THERMO.forEach((t,i)=>{const q=proj(W/2-.2,4.5,wz(t.y)+.5);if(!q)return;const d=G.dial[i],wd=G.want[i],bw=Math.max(44,fs*3.2),bh=Math.max(30,fs*2.1),x=Math.min(VW-bw-4,q[0]-bw/2),y=Math.max(2,q[1]-bh*3.1);
+  if(ISO&&VH>VW){THERMO.forEach((t,i)=>{const q=proj(W/2,2.6,wz(t.y)+.5);if(!q)return;const d=G.dial[i],wd=G.want[i],bw=Math.max(34,fs*2.4),bh=Math.max(30,fs*2.1),w=bw*3,x=Math.min(VW-w-4,q[0]-w*.35),y=q[1]-bh/2;
+    ox.fillStyle='#2f3e35ee';rr2(x,y,w,bh,10);ox.fill();ox.textAlign='center';ox.font=`900 ${Math.round(bh*.55)}px system-ui`;
+    ox.fillStyle=wd>0?'#8fd0ff':'#56685c';ox.fillText('▼',x+bw/2,y+bh*.7);ox.fillStyle=wd<2?'#ffb36b':'#56685c';ox.fillText('▲',x+bw*2.5,y+bh*.7);
+    ox.font=`800 ${Math.round(fs*.8)}px system-ui`;ox.fillStyle=wd!==d?'#8fd0ff':['#7cc6ff','#e6ece8','#ff9a3c'][d];ox.fillText(wd!==d?'→'+['Cool','Off','Heat'][wd]:['Cool','Off','Heat'][d],x+bw*1.5,y+bh*.64);ox.textAlign='left';
+    G.thR[i]={dn:{x,y,w:bw,h:bh},up:{x:x+bw*2,y,w:bw,h:bh}};});}
+  else THERMO.forEach((t,i)=>{const q=proj(W/2-.2,4.5,wz(t.y)+.5);if(!q)return;const d=G.dial[i],wd=G.want[i],bw=Math.max(44,fs*3.2),bh=Math.max(30,fs*2.1),x=Math.min(VW-bw-4,q[0]-bw/2),y=Math.max(2,q[1]-bh*3.1);
     ox.fillStyle='#2f3e35ee';rr2(x,y,bw,bh*3,10);ox.fill();
     ox.fillStyle=wd<2?'#ffb36b':'#56685c';ox.font=`900 ${Math.round(bh*.62)}px system-ui`;ox.textAlign='center';ox.fillText('▲',x+bw/2,y+bh*.75);
     ox.fillStyle=wd>0?'#8fd0ff':'#56685c';ox.fillText('▼',x+bw/2,y+bh*2.8);
