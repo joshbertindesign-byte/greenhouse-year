@@ -527,7 +527,7 @@ function buildScene(){
     s.add(GEO.box,MM(TR(cx,1,cz),SC(w-.15,.08,h-.15)),hx('#5f7a68'),.3);s.add(GEO.box,MM(TR(cx,.35,cz),SC(w-.3,.05,h-.3)),met,.3);
     for(const sx of[-1,1])for(const sz of[-1,1]){s.add(GEO.box,MM(TR(cx+sx*(w/2-.15),.52,cz+sz*(h/2-.15)),SC(.06,1,.06)),met,.4);s.add(GEO.sph2,MM(TR(cx+sx*(w/2-.15),.08,cz+sz*(h/2-.15)),SC(.09,.09,.09)),hx('#222'));}
     if(w>=h)s.add(GEO.box,MM(TR(cx+w/2-.05,1.35,cz),SC(.06,.7,h-.3)),met,.4);else s.add(GEO.box,MM(TR(cx,1.35,cz+h/2-.05),SC(w-.3,.7,.06)),met,.4);}
-  STATIC=s.up();
+  STATIC=s.up();buildHeater();
   // the delivery truck: a white box body with a green stripe, a blue cab at the front (+x)
   {const t=new Mesh(),dark=hx('#1f2326');t.add(GEO.box,MM(TR(-.7,1.85,0),SC(3.6,2.3,2.2)),hx('#eef0ea'),.15);
     for(const z of[-1.11,1.11])t.add(GEO.box,MM(TR(-.7,1.3,z),SC(3.5,.28,.02)),hx('#3f9a5c'),.1);
@@ -724,7 +724,7 @@ function draw(){
   if(!G||!VPm)return;camUpdate();const base=wxNow(),now=performance.now()/1000;
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);
   gl.disable(gl.BLEND);gl.depthMask(true);
-  if(!POT)drawMesh(STATIC,I4());
+  if(!POT){drawMesh(STATIC,I4());drawHeater();}
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
   const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
   const trayOf=o=>hx(CROPS[o.crop].col).map(v=>v*.32+.04);
@@ -759,6 +759,7 @@ function draw(){
   // see-through layers:
   // each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  drawHeaterGlow();
   for(const o of placed())if(G.bub&&G.bub.kind==='bench'&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});
   const gc=ghost();if(gc){const ok=ghostOK(),c=ok?[.18,.6,.3]:[.8,.25,.18];for(const[x,y]of gc)if(x>=0&&y>=0&&x<W&&y<H)drawMesh(CUBE,MM(TR(wx(x),BH+.35,wz(y)),SC(.92,.7,.92)),{over:[...c,.45]});}
   gl.depthMask(true);gl.disable(gl.BLEND);
@@ -1357,6 +1358,51 @@ function tuneMove(e){if(!TUNE.ptrs.has(e.pointerId))return;const[sx,sy]=scr(e);T
   else if(TUNE.pan){const h=floorAt(sx,sy);CAMP.px+=TUNE.pan.hit[0]-h[0];CAMP.pz+=TUNE.pan.hit[2]-h[2];camRefresh();}}
 function tuneUp(e){TUNE.ptrs.delete(e.pointerId);if(TUNE.ptrs.size<2)TUNE.pinch=null;if(!TUNE.ptrs.size)TUNE.pan=null;else if(TUNE.ptrs.size===1){const[p]=[...TUNE.ptrs.values()];TUNE.pan={hit:floorAt(p[0],p[1])};}}
 
+
+// ============ the heater-fan: a box on the far long wall, halfway along; a push button beside it cycles off → heat → cool ============
+// (a test of whether it reads as temperature: nothing grows differently yet)
+const HV={mode:0,spin:0,ang:0,glow:0,col:[1,.3,.08],pressT:-1e9,last:0},HVCOL=[null,[1,.3,.06],[.18,.58,1]];
+const HVX=W/2-.3,HVY=3.3,HVZ=0,HVW=2.1,HVH=1.75,HVD=.85,HVBTN=[W/2-.27,2.05,HVW/2+.75];
+let HVBOX,HVIN,HVFAN,HVPLATE,HVCAP;
+function buildHeater(){const hous=hx('#e4e7e1'),trim=hx('#8d958f');
+  // the housing: back, top, bottom and sides, open toward the room, with a darker lip around the opening
+  const b=new Mesh(),t=.09,cx=HVX-HVD/2;
+  b.add(GEO.box,MM(TR(cx,HVY+HVH/2-t/2,HVZ),SC(HVD,t,HVW)),hous,.2);b.add(GEO.box,MM(TR(cx,HVY-HVH/2+t/2,HVZ),SC(HVD,t,HVW)),hous,.2);
+  for(const e of[-1,1])b.add(GEO.box,MM(TR(cx,HVY,HVZ+e*(HVW/2-t/2)),SC(HVD,HVH,t)),hous,.2);
+  for(const e of[-1,1]){b.add(GEO.box,MM(TR(HVX-HVD-.01,HVY+e*(HVH/2-.03),HVZ),SC(.06,.08,HVW+.04)),trim,.3);b.add(GEO.box,MM(TR(HVX-HVD-.01,HVY,HVZ+e*(HVW/2-.03)),SC(.06,HVH+.04,.08)),trim,.3);}
+  // a fan guard: a few thin bars across the opening
+  for(const k of[-1,0,1])b.add(GEO.box,MM(TR(HVX-HVD+.02,HVY+k*.48,HVZ),SC(.02,.025,HVW-.1)),trim,.3);b.add(GEO.box,MM(TR(HVX-HVD+.02,HVY,HVZ),SC(.02,HVH-.1,.025)),trim,.3);
+  // mounting brackets to the wall
+  for(const e of[-1,1])b.add(GEO.box,MM(TR(HVX+.05,HVY-HVH/2-.05,HVZ+e*.7),SC(.2,.1,.12)),trim);
+  HVBOX=b.up();
+  // the inside: back and inner walls, drawn in the glow colour
+  const n=new Mesh(),w=[1,1,1];n.add(GEO.box,MM(TR(HVX-.05,HVY,HVZ),SC(.04,HVH-2*t,HVW-2*t)),w);
+  n.add(GEO.box,MM(TR(cx,HVY+HVH/2-t-.005,HVZ),SC(HVD-.1,.01,HVW-2*t)),w);n.add(GEO.box,MM(TR(cx,HVY-HVH/2+t+.005,HVZ),SC(HVD-.1,.01,HVW-2*t)),w);
+  for(const e of[-1,1])n.add(GEO.box,MM(TR(cx,HVY,HVZ+e*(HVW/2-t-.005)),SC(HVD-.1,HVH-2*t,.01)),w);HVIN=n.up();
+  // the fan: four blades around a hub, turning on the axis through the wall
+  const f=new Mesh(),bl=hx('#3d4440');for(let k=0;k<4;k++)f.add(GEO.box,MM(RX(k*Math.PI/2),TR(0,.38,0),RY(.35),SC(.04,.6,.28)),bl,.15);
+  f.add(GEO.sph2,MM(SC(.14,.18,.18)),hx('#2c3b31'),.3);HVFAN=f.up();
+  // the button's plate on the wall, and the button itself (pressed in when tapped)
+  const pl=new Mesh();pl.add(GEO.box,MM(TR(HVBTN[0]+.02,HVBTN[1],HVBTN[2]),SC(.06,.86,.86)),hx('#2c3b31'),.2);pl.add(GEO.box,MM(TR(HVBTN[0]-.02,HVBTN[1],HVBTN[2]),SC(.04,.72,.72)),hx('#cfd4cd'),.2);HVPLATE=pl.up();
+  HVCAP=new Mesh().add(cyl(.28,.26,.24,20,true),MM(RZ(Math.PI/2)),[1,1,1],.4).add(cyl(.31,.31,.05,20,false),MM(RZ(Math.PI/2)),hx('#2c3b31')).up();}
+function hvPress(){HV.mode=(HV.mode+1)%3;HV.pressT=performance.now();if(HV.mode)HV.col=HVCOL[HV.mode];if(navigator.vibrate)navigator.vibrate(15);draw();}
+const hvBusy=()=>HV.spin>.002||HV.mode||performance.now()-HV.pressT<400;
+function drawHeater(){const ms=performance.now(),dt=HV.last?Math.min(.1,(ms-HV.last)/1000):0;HV.last=ms;
+  HV.spin+=((HV.mode?1:0)-HV.spin)*Math.min(1,dt*(HV.mode?1.4:.9));HV.ang+=HV.spin*dt*16;HV.glow+=((HV.mode?1:0)-HV.glow)*Math.min(1,dt*3);
+  drawMesh(HVBOX,I4());
+  const g=HV.glow*(.88+.12*Math.sin(ms/260)),dark=[.17,.19,.18],ins=HV.col.map((c,i)=>dark[i]+(c-dark[i])*g);drawMesh(HVIN,I4(),{over:[...ins,1]});
+  drawMesh(HVFAN,MM(TR(HVX-.4,HVY,HVZ),RX(HV.ang)));
+  // the button: in by 0.12 for a moment when tapped, then springs back; its cap shows the mode
+  const pt=(ms-HV.pressT)/1000,push=pt<.07?pt/.07:pt<.17?1:pt<.35?1-(pt-.17)/.18:0,cap=(HV.mode?HV.col:[.95,.78,.2]).map(v=>v*(1-.35*push));
+  drawMesh(HVPLATE,I4());drawMesh(HVCAP,MM(TR(HVBTN[0]-.04+push*.21,HVBTN[1],HVBTN[2])),{over:[...cap,1]});}
+// the glow spilling out of the opening, layered soft panels (drawn with the see-through layers)
+function drawHeaterGlow(){if(HV.glow<.02)return;const g=HV.glow;
+  for(const[k,a]of[[1,.1],[2,.06],[3,.035]])drawMesh(CUBE,MM(TR(HVX-HVD-.06,HVY,HVZ),SC(.01,HVH+k*.45,HVW+k*.45)),{over:[...HV.col,a*g]});
+  // a faint pool of the same light on the floor below
+  drawMesh(CUBE,MM(TR(HVX-1.2,.03,HVZ),SC(2.2,.01,HVW+1)),{over:[...HV.col,.12*g]});}
+// the button on screen, for taps
+function hvHit(sx,sy){const q=proj(HVBTN[0]-.12,HVBTN[1],HVBTN[2]);if(!q)return false;const r=proj(HVBTN[0]-.12,HVBTN[1]+.25,HVBTN[2]);const rad=r?Math.max(22,Math.hypot(r[0]-q[0],r[1]-q[1])*1.6):22;return Math.hypot(sx-q[0],sy-q[1])<rad;}
+
 // ============ tap an order: the clipboard comes up ============
 const $=id=>document.getElementById(id);
 function showBub(o,kind){G.bub={o,kind};openClip(o,kind);}
@@ -1366,6 +1412,7 @@ function hideBub(){if(G)G.bub=null;$('bub').hidden=true;closeClip();}
 const inR=(r,x,y)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
 function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
 function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}const[sx,sy]=scr(e);
+  if(hvHit(sx,sy)){hvPress();return;}
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   // the bench pill sits on top of everything, so it answers first
   for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();G.openBench=null;pullFromBench(b.bench,b.crop,b.all);draw();return;}
@@ -1435,7 +1482,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05){G.truck.pat-=dt;if(G.truck.pat<=0)leaveTruck(G.truck,'timeout');}
     tick(G.truck?dt*TRUCK_SLOW/DAY_S:dt*G.ff/DAY_S);if(G.phase==='week'){hudLive();fc();draw();}}
-  else if(G&&(POT||TUNE.open||clipBusy()||zoomBusy()||TV.tr))draw();
+  else if(G&&(POT||TUNE.open||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
