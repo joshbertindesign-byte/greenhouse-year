@@ -166,6 +166,10 @@ const POT_SHAPES=['duo','tri','vee','sq','L','T','P'];
 const TRAY_W={duo:1,tri:2,vee:2,sq:3,L:2,T:2,P:2};
 const pickW=(r,w)=>{const ks=Object.keys(w),tot=ks.reduce((a,k)=>a+w[k],0);let x=r()*tot;for(const k of ks){x-=w[k];if(x<0)return k;}return ks[0];};
 const flowersOf=fs=>fs.reduce((a,f)=>a+f.shape.length,0);
+// trays can also be bought in packs of 3 of one shape, at a price per cell, any time at the potting bench
+const TRAY_PACK=3,TRAY_CELL=4,packCost=k=>TRAY_PACK*SHAPES[k].length*TRAY_CELL;
+function buyTrays(k){const c=packCost(k);if(G.cash<c){toast(`A pack of ${TRAY_PACK} costs ${fmt(c)}: not enough cash`);return false;}
+  G.cash-=c;G.trays[k]+=TRAY_PACK;G.st.trayBuy=(G.st.trayBuy||0)+c;toast(`Bought ${TRAY_PACK} more ${SHAPES[k].length}-plant trays for ${fmt(c)}`);hud();return true;}
 // standing with a customer (0–5, starting at 3) moves what they pay and how long they'll wait
 const standMul=c=>.85+.05*(G.cust[c]??3),hearts=v=>{const n=Math.round(v);return'♥'.repeat(n)+'♡'.repeat(5-n);};
 const value=k=>Math.round(CROPS[k].ppc*(1+CROPS[k].need/10));
@@ -932,6 +936,9 @@ function clipToScreen(u,v){if(!CLIP.M)return null;const PV=mul(persp(CFOV,VW/VH,
 function clipTap(h){const b=CLIP.btn.find(r=>h.u>=r.x&&h.u<=r.x+r.w&&h.v>=r.y&&h.v<=r.y+r.h);if(!b)return;const o=CLIP.o,kind=CLIP.kind;
   if(b.id.startsWith('crop:')){G.potSel.crop=b.id.slice(5);CLIP.drawn=0;draw();return;}
   if(b.id.startsWith('shape:')){G.potSel.shape=b.id.slice(6);CLIP.drawn=0;draw();return;}
+  if(b.id.startsWith('sbuy:')){const k=b.id.slice(5);if(buyTrays(k))G.potSel.shape=k;CLIP.drawn=0;draw();return;}
+  if(b.id.startsWith('buy:')){buyTrays(b.id.slice(4));CLIP.drawn=0;draw();return;}
+  if(b.id.startsWith('lbuy:')){const[,i,k]=b.id.split(':');if(buyTrays(k))G.potSel.lines[+i].picks.push(k);CLIP.drawn=0;draw();return;}
   if(b.id.startsWith('truck:')){const tr=G.trucks.find(t=>t.id===+b.id.slice(6));if(tr){tr.seen=1;showBub(tr,'truck');draw();}return;}
   if(b.id==='potfor'||b.id.startsWith('potfor:')){const tr=b.id==='potfor'?o:G.trucks.find(t=>t.id===+b.id.slice(7));if(tr){potFor(tr);zoomOut();showBub(G.potSel,'pot');CLIP.drawn=0;draw();}return;}
   if(b.id==='spec'){G.potSel.tr='spec';CLIP.drawn=0;draw();return;}
@@ -956,10 +963,18 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind;
   const shapeDraw=(cells,x,y,box,col)=>{const mx=Math.min(...cells.map(a=>a[0])),my=Math.min(...cells.map(a=>a[1])),w=Math.max(...cells.map(a=>a[0]))-mx+1,h=Math.max(...cells.map(a=>a[1]))-my+1,cs=Math.min(box/3.2,box/Math.max(w,h)),ox0=x+(box-w*cs)/2,oy0=y+(box-h*cs)/2;
     for(const[a,b]of cells){c.fillStyle=col;c.fillRect(ox0+(a-mx)*cs+2,oy0+(b-my)*cs+2,cs-4,cs-4);c.strokeStyle='#2c2a26';c.lineWidth=2.5;c.strokeRect(ox0+(a-mx)*cs+2,oy0+(b-my)*cs+2,cs-4,cs-4);}};
   // the trays on the shelf: each shape and how many are left (minus any already chosen on this sheet), and when more come
-  const trayStrip=(y,used)=>{label('TRAYS ON HAND',L,y);const nd=nextDelivery();c.textAlign='right';c.fillStyle='#958e7b';c.font='700 16px system-ui';c.fillText(nd?`more ${dateOf(nd.day)}`:'no more this spring',R,y);c.textAlign='left';
-    const tw=(R-L)/POT_SHAPES.length;POT_SHAPES.forEach((k,i)=>{const n=traysLeft(k)-(used?used(k):0),x=L+i*tw;c.globalAlpha=n>0?1:.35;shapeDraw(SHAPES[k],x+4,y+8,tw*.55,'#b8ad92');
-      c.fillStyle=n>0?'#2c2a26':RED;c.font='900 22px system-ui';c.fillText('×'+n,x+tw*.58,y+44);c.fillStyle='#6b675e';c.font='600 14px system-ui';c.fillText(`${SHAPES[k].length} each`,x+tw*.58,y+62);c.globalAlpha=1;});};
   CLIP.btn=[];
+  const trayTile=(x,y,w,h,k,left,col)=>{c.fillStyle=left>0?'rgba(0,0,0,.02)':'#f1ece0';c.fillRect(x,y,w,h);c.strokeStyle='#d8d0bb';c.lineWidth=2;c.strokeRect(x,y,w,h);
+    const fitText=(t,cx,cy,maxW,px,wt)=>{let f=px;c.font=`${wt} ${f}px system-ui`;while(f>9&&c.measureText(t).width>maxW){f--;c.font=`${wt} ${f}px system-ui`;}c.fillText(t,cx,cy);};
+    const sz=Math.min(w-16,h-28);
+    if(left>0){shapeDraw(SHAPES[k],x+(w-sz)/2,y+3,sz,col);c.fillStyle='#2c2a26';c.textAlign='center';fitText(`×${left} left`,x+w/2,y+h-7,w-8,15,800);c.textAlign='left';return;}
+    // none to choose: say why (out of stock, or all already chosen above) and offer a pack
+    const out=traysLeft(k)<1;c.globalAlpha=.2;shapeDraw(SHAPES[k],x+(w-sz)/2,y+3,sz,col);c.globalAlpha=1;c.textAlign='center';c.fillStyle=out?RED:'#2f7a48';fitText(out?'NONE LEFT':'ALL CHOSEN',x+w/2,y+18,w-8,14,900);
+    const bh=Math.min(34,h*.4),by=y+h-bh-4;c.fillStyle='#1d5fd1';c.fillRect(x+4,by,w-8,bh);c.fillStyle='#fff';fitText(`BUY ${TRAY_PACK}`,x+w/2,by+bh*.45,w-14,Math.round(bh*.4),900);fitText(fmt(packCost(k)),x+w/2,by+bh*.88,w-14,Math.round(bh*.36),700);c.textAlign='left';};
+  const trayStrip=(y,used)=>{label('TRAYS ON HAND · TAP ONE TO BUY 3 MORE',L,y);const nd=nextDelivery();c.textAlign='right';c.fillStyle='#958e7b';c.font='700 16px system-ui';c.fillText(nd?`more ${dateOf(nd.day)}`:'no more this spring',R,y);c.textAlign='left';
+    const tw=(R-L)/POT_SHAPES.length;POT_SHAPES.forEach((k,i)=>{const n=traysLeft(k)-(used?used(k):0),x=L+i*tw;c.globalAlpha=n>0?1:.3;shapeDraw(SHAPES[k],x+4,y+8,tw*.55,'#b8ad92');
+      c.globalAlpha=1;c.fillStyle=n>0?'#2c2a26':RED;c.font='900 22px system-ui';c.fillText('×'+n,x+tw*.58,y+44);c.fillStyle='#1d5fd1';c.font='800 13px system-ui';c.fillText(`+3 · ${fmt(packCost(k))}`,x+tw*.58,y+62);
+      CLIP.btn.push({id:'buy:'+k,x,y:y+4,w:tw-4,h:64});});};
   if(kind==='pot'&&G.potSel.tr==null){
     // which order? the pickups that still need potting, most urgent first
     label('POTTING BENCH',L,44);c.textAlign='right';label(dateOf(G.t).toUpperCase()+' · CLOCK STOPPED',R,44);c.textAlign='left';rule(56);
@@ -997,9 +1012,8 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind;
       // the chosen trays, right-aligned on the name row
       l.picks.forEach((k,j)=>{const bx=R-(l.picks.length-j)*52;c.fillStyle='rgba(47,122,72,.1)';c.fillRect(bx,y-4,46,46);c.strokeStyle='#2f7a48';c.lineWidth=3;c.strokeRect(bx,y-4,46,46);shapeDraw(SHAPES[k],bx+3,y-1,40,cc.col);
         c.fillStyle=RED;c.font='900 16px system-ui';c.fillText('×',bx+34,y+10);CLIP.btn.push({id:`lrem:${i}:${j}`,x:bx,y:y-4,w:46,h:46});});
-      POT_SHAPES.forEach((sk,j)=>{const x=L+j*(sw2+10),yy=y+60,left=availFor(p,sk);c.globalAlpha=left>0?1:.35;c.fillStyle='rgba(0,0,0,.02)';c.fillRect(x,yy,sw2,sw2);c.strokeStyle='#d8d0bb';c.lineWidth=2;c.strokeRect(x,yy,sw2,sw2);
-        shapeDraw(SHAPES[sk],x+6,yy+2,sw2-12,cc.col);c.fillStyle=left>0?'#2c2a26':RED;c.font='800 15px system-ui';c.textAlign='right';c.fillText(`${SHAPES[sk].length} · ×${left}`,x+sw2-5,yy+sw2-5);c.textAlign='left';c.globalAlpha=1;
-        CLIP.btn.push({id:`ladd:${i}:${sk}`,x,y:yy,w:sw2,h:sw2});});});
+      POT_SHAPES.forEach((sk,j)=>{const x=L+j*(sw2+10),yy=y+60,left=availFor(p,sk);trayTile(x,yy,sw2,sw2,sk,left,cc.col);
+        CLIP.btn.push({id:`${left>0?'ladd':'lbuy'}:${i}:${sk}`,x,y:yy,w:sw2,h:sw2});});});
     // where they'd all go, one after another
     const py=342+Math.max(1,lines.length)*lh+20;label('WHERE THEY GO, IN ORDER',L,py);const sim=new Set(),hw=(R-L-24)/3,cs=Math.min(17,(hw-14)/8),fitsAll=[];
     for(const l of picksOf(G.potSel)){let got=null;for(const b of BENCHES){let s0=SHAPES[l.shape].map(a=>a.slice());for(let t=0;t<4&&!got;t++){const[w,h]=dims(s0);for(let y=b.y0;y<=b.y0+b.h-h&&!got;y++)for(let x=b.x0;x<=b.x0+b.w-w&&!got;x++){const cs2=s0.map(([a,c2])=>[x+a,y+c2]);if(cs2.every(([a,c2])=>!orderAt(a,c2)&&!sim.has(a+','+c2)))got=cs2;}s0=rot(s0);}if(got)break;}
@@ -1023,8 +1037,8 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind;
       CLIP.btn.push({id:'crop:'+kk,x,y,w:tw,h:90});});
     c.textAlign='right';c.fillStyle='#1d5fd1';c.font='800 15px system-ui';c.fillText('← ORDERS',R,78);c.textAlign='left';
     label('SHAPE',L,312);const sw=(R-L-60)/7;POT_SHAPES.forEach((sk,i)=>{const x=L+i*(sw+10),y=322,sel=sk===G.potSel.shape;c.fillStyle=sel?'rgba(47,122,72,.12)':'rgba(0,0,0,.02)';c.fillRect(x,y,sw,92);
-      c.strokeStyle=sel?'#2f7a48':'#d8d0bb';c.lineWidth=sel?5:2;c.strokeRect(x,y,sw,92);c.globalAlpha=traysLeft(sk)>0?1:.35;shapeDraw(SHAPES[sk],x+12,y+2,sw-24,cr.col);c.fillStyle=traysLeft(sk)>0?'#6b675e':RED;c.font='700 15px system-ui';c.textAlign='center';c.fillText(`${SHAPES[sk].length} · ×${traysLeft(sk)} left`,x+sw/2,y+86);c.textAlign='left';c.globalAlpha=1;
-      CLIP.btn.push({id:'shape:'+sk,x,y,w:sw,h:92});});
+      trayTile(x,y,sw,92,sk,traysLeft(sk),cr.col);if(sel){c.strokeStyle='#2f7a48';c.lineWidth=5;c.strokeRect(x,y,sw,92);}
+      CLIP.btn.push({id:(traysLeft(sk)>0?'shape:':'sbuy:')+sk,x,y,w:sw,h:92});});
     // the benches from above: what's on them, and where this shape would go (dashed), turned if it has to be
     label('WHERE IT FITS',L,444);const hw=(R-L-24)/3,cs=Math.min(19,(hw-14)/8);let fits=0;
     ZONES.forEach((Z,zi)=>{const hx0=L+zi*(hw+12),hy=456,v=zoneTemp(zi,wxNow()),hurt=tempEffect(cr,v).dmg>0;
@@ -1202,7 +1216,7 @@ let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('o
 function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
   const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+flowersOf(G.stack)+flowersOf(G.stage),trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
   const txt=[`Greenhouse prototype results: 3D, trucks`,`Season ${G.seed} · ${DAY_S.toFixed(1)}s days`,
-    `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · heating/cooling ${fmt(s.run)}`,
+    `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heating/cooling ${fmt(s.run)}`,
     `Trucks: ${trucks} · filled ${s.full} · partly ${s.partial} · left empty ${s.missed} · flowers shipped ${s.shipped} of ${s.wanted} ordered (${fill}%), ${s.shippedUnready} not ready, ${s.given} extra given free`,
     `Grades shipped: A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C} · flowers potted ${s.potted} · left over at the end ${left}`,
     `Order-days hurt by temperature ${s.hurtDays} · thermostat taps ${s.dialChanges} · flats picked up ${s.moves}`,
