@@ -748,18 +748,38 @@ function overlay(base,now){
     for(const[x,y]of o.cells)for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1,c=proj(wx(x)+(k?.2:-.2),BH+.4+ph*1.1,wz(y));if(!c)continue;ox.globalAlpha=1-ph;
       if(v===0){ox.fillStyle='#ffffff';ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText('❄',c[0]-br*.4,c[1]);}
       else{ox.strokeStyle='#ff7a2a';ox.lineWidth=2.5;ox.beginPath();ox.moveTo(c[0],c[1]);ox.quadraticCurveTo(c[0]+br*.4,c[1]-br*.5,c[0],c[1]-br);ox.stroke();}ox.globalAlpha=1;}}
-  // one bubble per bench, at the edge nearest you: each crop on it and how many (amber with a ring while some aren't ready; blue when the truck you're working for wants it)
-  G.bubR=[];{const ft=focusTr(),h=Math.max(20,Math.min(30,T*.62)),iw=h*1.95;
+  // one bubble per bench, set out in the open space beside the greenhouse with a line to its bench:
+  // each crop on it and how many (amber with a ring while some aren't ready; blue when the truck you're working for wants it)
+  G.bubR=[];{const ft=focusTr(),h=Math.max(20,Math.min(28,T*.6)),iw=h*1.95,items=[];
     for(const b of BENCHES){const by={};for(const o of placed())if(o.bench===b.id&&o.cells.length){const e=by[o.crop]=by[o.crop]||{n:0,ready:0,minf:1};e.n+=o.cells.length;const f=Math.min(1,o.prog/o.need);if(f>=1)e.ready+=o.cells.length;e.minf=Math.min(e.minf,f);}
-      const ks=Object.keys(by);if(!ks.length)continue;
-      const cx=wx(b.x0)+(b.w-1)/2,cz=wz(b.y0)+(b.h-1)/2;let q=null;for(const[dx,dz]of[[0,-b.h/2-.15],[0,b.h/2+.15],[-b.w/2-.15,0],[b.w/2+.15,0]]){const p=proj(cx+dx,BH,cz+dz);if(p&&(!q||p[1]>q[1]))q=p;}if(!q)continue;
-      const w=ks.length*iw+8,x=Math.max(2,Math.min(VW-w-2,q[0]-w/2)),y=q[1]+3;
-      ox.fillStyle='#fffdf6dd';ox.strokeStyle='#00000022';ox.lineWidth=1.2;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();
-      ks.forEach((k,i)=>{const e=by[k],ix=x+4+i*iw,want=!!(ft&&remaining(ft,k)>0);
-        if(want){ox.strokeStyle=`rgba(29,95,209,${.55+.45*Math.sin(now*5)})`;ox.lineWidth=2.5;rr2(ix-1,y+1,iw-2,h-2,(h-2)/2);ox.stroke();}
-        drawIcon(ox,k,ix+h/2,y+h/2,h*.78);if(e.ready<e.n){ox.strokeStyle='#d39a12';ox.lineWidth=2.2;ox.beginPath();ox.arc(ix+h/2,y+h/2,h*.44,-1.57,-1.57+6.28*e.minf);ox.stroke();}
-        ox.fillStyle=e.ready<e.n?'#a06e0c':'#2c3b31';ox.font=`900 ${Math.round(h*.46)}px system-ui`;ox.fillText('×'+e.n,ix+h*.98,y+h*.66);
-        G.bubR.push({bench:b.id,crop:k,r:{x:ix,y,w:iw,h}});});}}
+      const ks=Object.keys(by);if(!ks.length)continue;const a=proj(wx(b.x0)+(b.w-1)/2,BH+.15,wz(b.y0)+(b.h-1)/2);if(!a)continue;items.push({b,by,ks,a,w:ks.length*iw+8});}
+    if(items.length){
+      // the greenhouse on screen (walls, gables and thermometers with their buttons), and the open space around it
+      let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const add=q=>{if(!q)return;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);};
+      for(const x of[-W/2,W/2])for(const y of[0,4.4])for(const z of[-H/2,H/2])add(proj(x,y,z));for(const t of THM){const m=xf(thM(t),[0,TUBE0+TUBEH+.45,0,1]),q=proj(m[0],m[1],m[2]);if(q)add([q[0],q[1]-fs*2.8]);}
+      const gap=6,rowH=h+gap,tall=VH>VW,space={below:VH-y1-12,above:y0-12,left:x0-12,right:VW-x1-12};
+      const rows=(list,width)=>{const rs=[[]];let used=0;for(const it of list.slice().sort((p,q)=>p.a[0]-q.a[0])){if(used&&used+it.w+gap>width){rs.push([]);used=0;}rs[rs.length-1].push(it);used+=it.w+gap;}return rs;};
+      const maxW=Math.max(...items.map(it=>it.w));let side=null,lay=null;
+      for(const sd of tall?['above','below','left','right']:['below','above','right','left']){
+        if(sd==='above'||sd==='below'){const rs=rows(items,VW-16);if(rs.length*rowH<=space[sd]){side=sd;lay=rs;break;}}
+        else if(maxW<=space[sd]&&items.length*rowH<=VH-16){side=sd;break;}}
+      if(!side){side=tall?'above':'below';lay=rows(items,VW-16);}
+      if(side==='above'||side==='below'){lay.forEach((rw,ri)=>{const y=side==='below'?y1+12+ri*rowH:Math.max(6,y0-12-(lay.length-ri)*rowH);
+          // each bubble as close under its bench as the row allows
+          let px=8;for(const it of rw){it.x=Math.max(px,Math.min(VW-8-it.w,it.a[0]-it.w/2));px=it.x+it.w+gap;it.y=y;}
+          for(let k=rw.length-1,lim=VW-8;k>=0;k--){const it=rw[k];if(it.x+it.w>lim)it.x=lim-it.w;lim=it.x-gap;}});}
+      else{const col=items.slice().sort((p,q)=>p.a[1]-q.a[1]);let py=8;for(const it of col){it.y=Math.max(py,Math.min(VH-8-h,it.a[1]-h/2));py=it.y+rowH;it.x=side==='left'?x0-12-it.w:x1+12;}
+        for(let k=col.length-1,lim=VH-8;k>=0;k--){const it=col[k];if(it.y+h>lim)it.y=lim-h;lim=it.y-gap;}}
+      for(const it of items){const{x,y,w,ks,by,a}=it,ax=Math.max(x+h/2,Math.min(x+w-h/2,a[0])),ay=side==='below'?y:side==='above'?y+h:y+h/2,sx=side==='left'?x+w:side==='right'?x:ax;
+        // the pointer: a dashed line from the bubble to the bench, ending in an arrowhead
+        const ang=Math.atan2(a[1]-ay,a[0]-sx);ox.strokeStyle='rgba(44,59,49,.55)';ox.lineWidth=1.6;ox.setLineDash([5,4]);ox.beginPath();ox.moveTo(sx,ay);ox.lineTo(a[0]-Math.cos(ang)*6,a[1]-Math.sin(ang)*6);ox.stroke();ox.setLineDash([]);
+        ox.fillStyle='rgba(44,59,49,.75)';ox.beginPath();ox.moveTo(a[0],a[1]);ox.lineTo(a[0]-Math.cos(ang-.45)*10,a[1]-Math.sin(ang-.45)*10);ox.lineTo(a[0]-Math.cos(ang+.45)*10,a[1]-Math.sin(ang+.45)*10);ox.closePath();ox.fill();
+        ox.fillStyle='#fffdf6';ox.strokeStyle='rgba(44,59,49,.4)';ox.lineWidth=1.5;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();
+        ks.forEach((k,i)=>{const e=by[k],ix=x+4+i*iw,want=!!(ft&&remaining(ft,k)>0);
+          if(want){ox.strokeStyle=`rgba(29,95,209,${.55+.45*Math.sin(now*5)})`;ox.lineWidth=2.5;rr2(ix-1,y+1,iw-2,h-2,(h-2)/2);ox.stroke();}
+          drawIcon(ox,k,ix+h/2,y+h/2,h*.78);if(e.ready<e.n){ox.strokeStyle='#d39a12';ox.lineWidth=2.2;ox.beginPath();ox.arc(ix+h/2,y+h/2,h*.44,-1.57,-1.57+6.28*e.minf);ox.stroke();}
+          ox.fillStyle=e.ready<e.n?'#a06e0c':'#2c3b31';ox.font=`900 ${Math.round(h*.46)}px system-ui`;ox.fillText('×'+e.n,ix+h*.98,y+h*.66);
+          G.bubR.push({bench:it.b.id,crop:k,r:{x:ix,y,w:iw,h}});});}}}
   // the next truck's warning at the dock: when, who, and what it's picking up against what you have ready
   G.nextR=null;{const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const q=proj(wx(DOOR.x)+PARK.dx-.2,.6,H/2+PARK.dz);if(q){const d=Math.floor(nt.arr)-today(),when=d<=0?'today':d===1?'tomorrow':`in ${d} days`,sp=nt.arr-G.t<1?9:nt.arr-G.t<2.5?6:3.5,flash=.5+.5*Math.sin(now*sp);
     const r=Math.max(16,Math.min(24,T*.5)),iw=r*3.6,w=Math.max(nt.wants.length*iw+18,r*9),h=r*2.1+38,x=Math.max(4,Math.min(VW-w-4,q[0]-w/2)),y=Math.max(4,q[1]-h-6);
