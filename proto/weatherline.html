@@ -8,197 +8,211 @@
 :root{--ink:#2c3b31}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#e7ecdf;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);touch-action:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#hud{position:fixed;left:10px;right:10px;bottom:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
-#cash{font-weight:900;font-size:18px;color:#7a5b00;background:#fff3c4;border:2.5px solid var(--ink);border-radius:999px;padding:4px 12px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:10px;right:10px;bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+#cash,#day{font-weight:900;font-size:17px;border:2.5px solid var(--ink);border-radius:999px;padding:4px 12px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+#cash{color:#7a5b00;background:#fff3c4}#day{background:#fffaf0;font-size:15px}
 #spd{pointer-events:auto;font:inherit;font-weight:900;font-size:16px;padding:7px 14px;border-radius:999px;border:2.5px solid var(--ink);background:#fffaf0;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 #spd.on{background:#ffd54a}
+#note{position:fixed;left:50%;top:96px;transform:translateX(-50%);background:#2c3b31;color:#fff;font-weight:800;font-size:14px;padding:8px 14px;border-radius:12px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+#note.on{opacity:1}
 #modal{position:fixed;inset:0;background:rgba(30,40,34,.55);display:flex;align-items:center;justify-content:center;z-index:10;padding:18px}
 #modal[hidden]{display:none}
-.card{background:#fffaf0;border:3px solid var(--ink);border-radius:18px;padding:18px 18px 16px;max-width:380px;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+.card{background:#fffaf0;border:3px solid var(--ink);border-radius:18px;padding:18px 18px 16px;max-width:380px;box-shadow:0 6px 0 rgba(0,0,0,.2);max-height:94vh;overflow:auto}
 .card h2{margin:0 0 8px;font-size:21px}
 .card p{margin:6px 0;font-size:15px;line-height:1.4}
-.card .row{display:flex;align-items:center;gap:10px;margin:8px 0;font-weight:700;font-size:15px}
-.card canvas{position:static;width:34px;height:34px;flex:none}
+.card .row{display:flex;align-items:center;gap:10px;margin:7px 0;font-weight:700;font-size:15px}
+.card canvas{width:34px;height:34px;flex:none}
 .card button{margin-top:12px;width:100%;font:inherit;font-weight:900;font-size:18px;padding:12px;border-radius:14px;border:3px solid var(--ink);background:#5cc27c;box-shadow:0 5px 0 #2a7a45}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><div id="cash"></div><button id="spd">⏩</button></div>
+<div id="hud"><div id="cash"></div><div id="day"></div><button id="spd">⏩</button></div>
+<div id="note"></div>
 <div id="modal"><div class="card" id="card"></div></div>
 <script>
-// ============ a toy: the weather line ============
-// One line across the top, bright icons gliding toward today: cold, warm and hot spells, and trucks.
-// Below, a little greenhouse with a heater-fan. Tap its button (off → heat → cool) so the house stays warm for the plants.
-// The house is slow to change, so switching a little before a spell arrives works best. Running the unit costs money (−$);
-// trucks pay more for healthy plants (+$$$).
+// ============ a toy: the weather line, with days and nights ============
+// A short spring of long days. The line at the top carries each day and night toward today:
+// a sun for a mild day, a hot sun for a sunny one (the house cooks), a moon for the night (frost badge: a cold night).
+// At dusk you lock up and the heater-fan stays as you left it until morning, so heat before dark on cold nights,
+// and remember to switch it off again in the morning. Once in a while a cold snap or a heat wave rolls in.
+// Running the unit costs money (−$); trucks pay more for healthy plants (+$$$).
 const cv=document.getElementById('c');let cx=cv.getContext('2d');let VW=0,VH=0,DPR=1;
-const DAY_S=3.2,DAYS=30,VIEWD=7.5;          // real seconds per day, season length, days shown ahead on the line
-const COST=[0,8,6],STEP=2;                   // $ a day to run: off, heat, cool; paid in steps of $2
-const TCOL=['#3aa0ff','#58c46b','#ff7a2e'];  // cold, warm, hot
+const DAYS=20,DAYF=.78;                      // season length; the share of each day that's daylight
+const DAY_REAL=15,NIGHT_REAL=4.5;            // real seconds of daylight and of night
+const VIEWD=2.4;                             // days shown ahead on the line
+const COST=[0,.9,.7],STEP=2;                 // $ per real second: off, heat, cool; paid in $2 steps
+const TCOL={cold:'#3aa0ff',mild:'#58c46b',hot:'#ff7a2e',night:'#41507e',coldnight:'#2f6fd6'};
 let S;
-// ---- the season ahead: spells of weather (mostly warm) and trucks every few days ----
-function rnd(a,b){return a+Math.random()*(b-a);}
-function newSeason(){const sp=[];let d=0,last=1;
-  while(d<DAYS+VIEWD+2){const k=last!==1?1:Math.random()<.5?0:2,len=k===1?rnd(1.6,3.4):rnd(1.4,2.8);sp.push({k,d0:d,d1:d+len});d+=len;last=k;}
-  sp[0].k=1;sp[0].d1=Math.max(sp[0].d1,2.2); // a calm start
-  const tr=[];for(let t=rnd(3,4.5);t<DAYS;t+=rnd(3.6,5.2))tr.push({d:t,paid:false});
-  S={t:0,sp,tr,mode:0,tin:1,cash:500,acc:0,health:Array.from({length:8},()=>1),spent:0,earned:0,good:0,run:false,ff:1,
-     fanA:0,spin:0,glow:0,glowCol:[1,.3,.06],press:-1e9,floats:[],snow:[],sky:[.62,.8,.96],shimmer:0};}
-const outAt=d=>{const s=S.sp.find(s=>d>=s.d0&&d<s.d1);return s?s.k:1;};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+// ---- the season: each day mild or sunny, each night mild or cold; sunny days grow common and cold nights rare as spring goes on.
+//      One cold snap (cold days and nights) and one heat wave (hot days) roll in. ----
+function newSeason(){const days=[];
+  for(let i=0;i<DAYS;i++){const f=i/(DAYS-1);days.push({type:Math.random()<.08+.55*f?'sunny':'mild',coldNight:Math.random()<.8-.65*f,front:null});}
+  days[0]={type:'mild',coldNight:true,front:null};days[1].type='mild';
+  const cs=Math.floor(rnd(4,8));for(let i=cs;i<cs+2;i++)days[i]={type:'cold',coldNight:true,front:'snap'};
+  const hw=Math.floor(rnd(13,16));for(let i=hw;i<Math.min(DAYS,hw+2);i++)days[i]={type:'sunny',coldNight:false,front:'wave'};
+  const sp=[];days.forEach((d,i)=>{sp.push({i,phase:'day',d0:i,d1:i+DAYF,type:d.type,front:d.front});sp.push({i,phase:'night',d0:i+DAYF,d1:i+1,cold:d.coldNight,front:d.front});});
+  const tr=[];for(let i=2;i<DAYS;i+=Math.random()<.5?3:4)tr.push({d:i+.42,paid:false});
+  S={t:0,days,sp,tr,mode:0,tin:1,cash:300,acc:0,health:Array.from({length:8},()=>1),spent:0,earned:0,good:0,real:0,run:false,ff:1,
+     fanA:0,spin:0,glow:0,glowCol:[1,.3,.06],press:-1e9,shake:-1e9,floats:[],sky:[.62,.82,.96],dark:0,frost:0,wasNight:false};}
+const segAt=d=>S.sp.find(s=>d>=s.d0&&d<s.d1)||S.sp[S.sp.length-1];
+const isNight=()=>segAt(S.t).phase==='night';
+// what it is outside: 0 cold, 1 mild, 2 hot (inside, a sunny day is hot)
+const outOf=s=>s.phase==='day'?(s.type==='cold'?0:s.type==='sunny'?2:1):(s.cold?0:1);
 // ---- layout ----
 const L={};
 function size(){VW=innerWidth;VH=innerHeight;DPR=Math.min(3,devicePixelRatio||1);cv.width=VW*DPR;cv.height=VH*DPR;cx.setTransform(DPR,0,0,DPR,0,0);
   L.barH=86;L.lineY=54;L.nowX=46;L.px=(VW-L.nowX-18)/VIEWD;
-  // the greenhouse: as big as fits between the line and the bottom strip
   const top=L.barH+16,bot=VH-64,w=Math.min(VW-20,(bot-top)*.95),h=Math.min(bot-top,w*1.05);L.gx=(VW-w)/2;L.gy=top+(bot-top-h)/2;L.gw=w;L.gh=h;
-  L.eave=L.gy+h*.22;L.floor=L.gy+h;L.wallL=L.gx;L.wallR=L.gx+w;
-  // heater-fan high on the back wall, right of centre; its button below it
+  L.eave=L.gy+h*.22;L.floor=L.gy+h;
   L.hu={x:L.gx+w*.62,y:L.eave+h*.06,w:w*.26,h:w*.2};L.btn={x:L.hu.x+L.hu.w*.5,y:L.hu.y+L.hu.h+w*.09,r:Math.max(16,w*.045)};
-  // two benches across the front with six plants each
   L.benchY=L.floor-h*.24;}
 addEventListener('resize',size);
-// ---- icons: bright discs with a white rim ----
+// ---- icons ----
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();}
 function disc(x,y,r,col){cx.fillStyle='#fff';cx.beginPath();cx.arc(x,y,r+2.5,0,7);cx.fill();cx.fillStyle=col;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();}
-function iconCold(x,y,r){disc(x,y,r,TCOL[0]);cx.strokeStyle='#fff';cx.lineWidth=Math.max(2,r*.16);cx.lineCap='round';
+function flake(x,y,r,col='#fff'){cx.strokeStyle=col;cx.lineWidth=Math.max(1.6,r*.16);cx.lineCap='round';
   for(let k=0;k<3;k++){const a=k*Math.PI/3,dx=Math.cos(a)*r*.62,dy=Math.sin(a)*r*.62;cx.beginPath();cx.moveTo(x-dx,y-dy);cx.lineTo(x+dx,y+dy);cx.stroke();
     for(const s of[-1,1]){const ex=x+s*dx*.62,ey=y+s*dy*.62;for(const t of[-1,1]){const b=a+t*.75;cx.beginPath();cx.moveTo(ex,ey);cx.lineTo(ex+s*Math.cos(b)*r*.22,ey+s*Math.sin(b)*r*.22);cx.stroke();}}}}
-function iconWarm(x,y,r){disc(x,y,r,TCOL[1]);cx.fillStyle='#fff6b0';cx.beginPath();cx.arc(x,y,r*.4,0,7);cx.fill();cx.strokeStyle='#fff6b0';cx.lineWidth=Math.max(2,r*.13);cx.lineCap='round';
+function iconCold(x,y,r){disc(x,y,r,TCOL.cold);flake(x,y,r);}
+function iconMild(x,y,r){disc(x,y,r,TCOL.mild);cx.fillStyle='#fff6b0';cx.beginPath();cx.arc(x,y,r*.4,0,7);cx.fill();cx.strokeStyle='#fff6b0';cx.lineWidth=Math.max(2,r*.13);cx.lineCap='round';
   for(let k=0;k<8;k++){const a=k*Math.PI/4;cx.beginPath();cx.moveTo(x+Math.cos(a)*r*.55,y+Math.sin(a)*r*.55);cx.lineTo(x+Math.cos(a)*r*.72,y+Math.sin(a)*r*.72);cx.stroke();}}
-function iconHot(x,y,r){disc(x,y,r,TCOL[2]);cx.fillStyle='#ffe14a';cx.beginPath();
-  for(let k=0;k<16;k++){const a=k*Math.PI/8,rr=k%2?r*.42:r*.74;cx[k?'lineTo':'moveTo'](x+Math.cos(a)*rr,y+Math.sin(a)*rr);}cx.closePath();cx.fill();cx.fillStyle='#fff3a8';cx.beginPath();cx.arc(x,y,r*.3,0,7);cx.fill();}
+function iconHot(x,y,r){disc(x,y,r,TCOL.hot);cx.fillStyle='#ffe14a';cx.beginPath();
+  for(let k=0;k<16;k++){const a=k*Math.PI/8,q=k%2?r*.42:r*.74;cx[k?'lineTo':'moveTo'](x+Math.cos(a)*q,y+Math.sin(a)*q);}cx.closePath();cx.fill();cx.fillStyle='#fff3a8';cx.beginPath();cx.arc(x,y,r*.3,0,7);cx.fill();}
+function iconMoon(x,y,r,cold){disc(x,y,r,cold?TCOL.coldnight:TCOL.night);cx.fillStyle='#ffe58a';cx.beginPath();cx.arc(x-r*.08,y,r*.52,0,7);cx.fill();cx.fillStyle=cold?TCOL.coldnight:TCOL.night;cx.beginPath();cx.arc(x+r*.16,y-r*.14,r*.46,0,7);cx.fill();
+  cx.fillStyle='#fff';for(const[sx,sy,sr]of[[.42,.38,.07],[.2,.55,.05]]){cx.beginPath();cx.arc(x+sx*r,y+sy*r,sr*r,0,7);cx.fill();}
+  // a cold night: a frost badge
+  if(cold){const bx=x+r*.72,by=y-r*.72,br=r*.52;cx.fillStyle='#fff';cx.beginPath();cx.arc(bx,by,br+2,0,7);cx.fill();cx.fillStyle=TCOL.cold;cx.beginPath();cx.arc(bx,by,br,0,7);cx.fill();flake(bx,by,br*.95);}}
 function iconTruck(x,y,r){const w=r*2.5,h=r*1.75;cx.fillStyle='#fff';rr(x-w/2-2.5,y-h/2-2.5,w+5,h+5,r*.55);cx.fill();cx.fillStyle='#ffb21f';rr(x-w/2,y-h/2,w,h,r*.45);cx.fill();
-  const s=r/12;cx.save();cx.translate(x,y+s);cx.scale(s,s);
-  cx.fillStyle='#fff';rr(-13,-8,15,12,2);cx.fill();                                     // the box
-  cx.fillStyle='#2c3b31';cx.beginPath();cx.moveTo(3,-5);cx.lineTo(9,-5);cx.lineTo(13,0);cx.lineTo(13,4);cx.lineTo(3,4);cx.closePath();cx.fill();  // the cab
+  const s=r/12;cx.save();cx.translate(x,y+s);cx.scale(s,s);cx.fillStyle='#fff';rr(-13,-8,15,12,2);cx.fill();
+  cx.fillStyle='#2c3b31';cx.beginPath();cx.moveTo(3,-5);cx.lineTo(9,-5);cx.lineTo(13,0);cx.lineTo(13,4);cx.lineTo(3,4);cx.closePath();cx.fill();
   cx.fillStyle='#bfe3ff';cx.beginPath();cx.moveTo(5,-3.4);cx.lineTo(8.4,-3.4);cx.lineTo(10.8,-.4);cx.lineTo(5,-.4);cx.closePath();cx.fill();
   cx.fillStyle='#2c3b31';for(const wx of[-8,8]){cx.beginPath();cx.arc(wx,5.5,3,0,7);cx.fill();}cx.fillStyle='#ffb21f';for(const wx of[-8,8]){cx.beginPath();cx.arc(wx,5.5,1.1,0,7);cx.fill();}cx.restore();}
-const ICON=[iconCold,iconWarm,iconHot];
-// ---- the weather line ----
+// a front's banner: a cold snap or a heat wave, a ribbon over its first day
+function iconFront(x,y,r,kind){const col=kind==='snap'?TCOL.cold:TCOL.hot;cx.fillStyle='#fff';rr(x-r*3.2-2,y-r*.75-2,r*6.4+4,r*1.5+4,r*.7);cx.fill();cx.fillStyle=col;rr(x-r*3.2,y-r*.75,r*6.4,r*1.5,r*.6);cx.fill();
+  cx.fillStyle='#fff';cx.font=`900 ${Math.round(r*.95)}px system-ui`;cx.textAlign='center';cx.fillText(kind==='snap'?'COLD SNAP':'HEAT WAVE',x,y+r*.34);cx.textAlign='left';}
+function iconOf(s,x,y,r){if(s.phase==='night')return iconMoon(x,y,r,s.cold);(s.type==='cold'?iconCold:s.type==='sunny'?iconHot:iconMild)(x,y,r);}
+// ---- the line ----
 function drawLine(now){const y=L.lineY,x0=L.nowX,X=d=>x0+(d-S.t)*L.px;
   cx.fillStyle='#fbf6e8';cx.fillRect(0,0,VW,L.barH);cx.fillStyle='rgba(44,59,49,.12)';cx.fillRect(0,L.barH-2,VW,2);
-  // the line itself: one continuous stroke, its colour following the spells (soft, so the icons do the talking)
-  cx.lineCap='round';for(const s of S.sp){const a=Math.max(X(s.d0),x0-30),b=Math.min(X(s.d1),VW+20);if(b<=a)continue;
-    cx.strokeStyle=TCOL[s.k];cx.globalAlpha=.55;cx.lineWidth=7;cx.beginPath();cx.moveTo(a,y);cx.lineTo(b,y);cx.stroke();cx.globalAlpha=1;}
-  // past: faded out behind today
+  cx.lineCap='butt';for(const s of S.sp){const a=Math.max(X(s.d0),x0-30),b=Math.min(X(s.d1),VW+20);if(b<=a)continue;
+    const col=s.phase==='night'?(s.cold?TCOL.coldnight:TCOL.night):TCOL[s.type==='sunny'?'hot':s.type];cx.strokeStyle=col;cx.globalAlpha=s.front?.85:.5;cx.lineWidth=s.front?9:7;cx.beginPath();cx.moveTo(a,y);cx.lineTo(b,y);cx.stroke();cx.globalAlpha=1;}
   const g=cx.createLinearGradient(0,0,x0,0);g.addColorStop(0,'rgba(251,246,232,1)');g.addColorStop(1,'rgba(251,246,232,.25)');cx.fillStyle=g;cx.fillRect(0,y-10,x0,20);
-  // a spell's icon where it begins (it slides along with the line, and sits at today while the spell is on)
-  for(const s of S.sp){if(s.k===1&&s===S.sp[0])continue;let x=X(s.d0);const on=S.t>=s.d0&&S.t<s.d1;if(on)x=x0;if(x>VW+30||X(s.d1)<x0-10)continue;
-    const r=on?17:14,bob=on?Math.sin(now*4)*1.5:0;ICON[s.k](x,y+bob,r);}
-  // trucks ride just above the line
-  for(const t of S.tr){const x=X(t.d);if(t.paid||x<x0-20||x>VW+30)continue;const near=t.d-S.t<1.2;iconTruck(x,y-27+(near?Math.sin(now*9)*1.5:0),near?11:9.5);}
-  // today: a pin
+  // each day's and night's icon rides the middle of its stretch, and waits at today while it's on
+  for(const s of S.sp){const on=S.t>=s.d0&&S.t<s.d1;if(!on&&S.t>=s.d1)continue;let x=Math.max(x0,X((s.d0+s.d1)/2));if(x>VW+30)continue;
+    const r=on?17:(s.phase==='night'?12:14);iconOf(s,x,y+(on?Math.sin(now*4)*1.5:0),r);}
+  // a front announces itself with a ribbon above its first day
+  for(const s of S.sp){if(!s.front||s.phase!=='day')continue;if(S.sp.some(o=>o.phase==='day'&&o.i===s.i-1&&o.front===s.front))continue;
+    if(X(s.d0)>VW+60||X(s.d0+2)<x0)continue;const x=Math.min(VW-48,Math.max(x0+52,X(s.d0)+L.px*.35));iconFront(x,y-27,10,s.front);}
+  for(const t of S.tr){const x=X(t.d);if(t.paid||x<x0-20||x>VW+30)continue;const near=t.d-S.t<.3;iconTruck(x,y-27+(near?Math.sin(now*9)*1.5:0),near?11:9.5);}
   cx.fillStyle='#2c3b31';cx.beginPath();cx.moveTo(x0-7,y-20);cx.lineTo(x0+7,y-20);cx.lineTo(x0,y-11);cx.closePath();cx.fill();
-  cx.fillStyle='#2c3b31';cx.font='800 10px system-ui';cx.textAlign='center';cx.fillText('today',x0,y+30);cx.textAlign='left';}
+  cx.font='800 10px system-ui';cx.textAlign='center';cx.fillText('today',x0,y+30);cx.textAlign='left';}
 // ---- the greenhouse ----
 const lerp=(a,b,t)=>a+(b-a)*t,mixc=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t)),rgb=(c,a=1)=>`rgba(${c.map(v=>Math.round(v*255)).join(',')},${a})`;
-const SKY=[[.72,.86,.98],[.62,.82,.96],[1,.83,.55]];
-function drawHouse(now,dt){const o=outAt(S.t),{gx,gy,gw,gh,eave,floor}=L;
-  // outside: the sky follows the weather (snow falling in the cold, a shimmer in the heat)
-  S.sky=mixc(S.sky,SKY[o],Math.min(1,dt*1.5));cx.fillStyle=rgb(S.sky);cx.fillRect(0,L.barH,VW,VH-L.barH);
-  if(o===0&&S.snow.length<60&&Math.random()<.6)S.snow.push({x:Math.random()*VW,y:L.barH,v:rnd(25,55),r:rnd(1.5,3.2)});
-  cx.fillStyle='#fff';S.snow=S.snow.filter(f=>{f.y+=f.v*dt;f.x+=Math.sin(now*2+f.y*.05)*.3;if(f.y>VH)return false;cx.beginPath();cx.arc(f.x,f.y,f.r,0,7);cx.fill();return true;});
-  if(o===2){cx.fillStyle='rgba(255,200,90,.18)';for(let k=0;k<4;k++){const yy=L.barH+40+k*60+Math.sin(now*1.6+k)*8;cx.fillRect(0,yy,VW,10);}}
+const SKY={cold:[.78,.88,.96],mild:[.62,.82,.96],sunny:[.55,.78,1]};
+function drawHouse(now,dt){const s=segAt(S.t),{gx,gy,gw,gh,eave,floor}=L,night=s.phase==='night';
+  // the sky: blue by day (paler and chillier in a cold snap), dark at night, a warm glow toward dusk
+  const dayFrac=s.phase==='day'?(S.t-s.d0)/(s.d1-s.d0):1,dusk=s.phase==='day'?Math.max(0,(dayFrac-.82)/.18):0;
+  S.dark+=((night?1:0)-S.dark)*Math.min(1,dt*1.6);const base=SKY[s.phase==='day'?s.type:'mild'];S.sky=mixc(S.sky,base,Math.min(1,dt*1.5));
+  let sky=mixc(S.sky,[1,.72,.5],dusk*.6);sky=mixc(sky,[.1,.13,.25],S.dark);cx.fillStyle=rgb(sky);cx.fillRect(0,L.barH,VW,VH-L.barH);
+  if(S.dark>.3){cx.fillStyle=`rgba(255,255,255,${(S.dark-.3)*.9})`;for(let k=0;k<28;k++){const sx=(k*97.3)%VW,sy=L.barH+((k*53.1)%(eave-L.barH-10))+6,tw=.6+.4*Math.sin(now*2+k);cx.fillRect(sx,sy,1.6*tw,1.6*tw);}
+    cx.fillStyle=`rgba(255,240,180,${S.dark})`;cx.beginPath();cx.arc(VW*.18,L.barH+46,16,0,7);cx.fill();cx.fillStyle=rgb(sky);cx.beginPath();cx.arc(VW*.18+7,L.barH+41,14,0,7);cx.fill();}
+  if(s.phase==='day'&&s.type==='sunny'){cx.fillStyle=`rgba(255,220,110,${.9-dusk*.6})`;cx.beginPath();cx.arc(VW*.82,L.barH+44,22,0,7);cx.fill();cx.fillStyle='rgba(255,200,90,.14)';for(let k=0;k<4;k++){const yy=L.barH+70+k*58+Math.sin(now*1.6+k)*8;cx.fillRect(0,yy,VW,10);}}
   // ground
-  cx.fillStyle='#b9c99f';cx.fillRect(0,floor,VW,VH-floor);
-  // the house: floor, back wall glass, gable
-  const roofTop=gy;cx.fillStyle='#d6dccf';cx.fillRect(gx,eave,gw,floor-eave);
-  cx.fillStyle='rgba(255,255,255,.35)';cx.beginPath();cx.moveTo(gx,eave);cx.lineTo(gx+gw/2,roofTop);cx.lineTo(gx+gw,eave);cx.closePath();cx.fill();
-  // inside temperature as a soft cast over the room
-  const ti=S.tin,cast=ti<1?[.3,.6,1]:[1,.45,.15],ca=Math.min(.28,Math.abs(ti-1)*.32);cx.fillStyle=rgb(cast,ca);cx.fillRect(gx,eave,gw,floor-eave);
-  // glazing bars
-  cx.strokeStyle='#f4f6f2';cx.lineWidth=4;for(let k=0;k<=6;k++){const x=gx+gw*k/6;cx.beginPath();cx.moveTo(x,eave);cx.lineTo(x,floor-gh*.1);cx.stroke();}
-  cx.beginPath();cx.moveTo(gx,eave);cx.lineTo(gx+gw/2,roofTop);cx.lineTo(gx+gw,eave);cx.stroke();cx.beginPath();cx.moveTo(gx+gw/2,roofTop);cx.lineTo(gx+gw/2,eave);cx.stroke();
-  cx.fillStyle='#c4cabe';cx.fillRect(gx,floor-gh*.1,gw,gh*.1);cx.fillStyle='#e9ece6';cx.fillRect(gx,eave-4,gw,8);
+  cx.fillStyle=rgb(mixc([.73,.79,.62],[.2,.24,.22],S.dark));cx.fillRect(0,floor,VW,VH-floor);
+  // the house
+  cx.fillStyle=rgb(mixc([.84,.86,.81],[.33,.36,.38],S.dark*.8));cx.fillRect(gx,eave,gw,floor-eave);
+  cx.fillStyle=`rgba(255,255,255,${.35-S.dark*.2})`;cx.beginPath();cx.moveTo(gx,eave);cx.lineTo(gx+gw/2,gy);cx.lineTo(gx+gw,eave);cx.closePath();cx.fill();
+  const ti=S.tin,cast=ti<1?[.3,.6,1]:[1,.45,.15],ca=Math.min(.3,Math.abs(ti-1)*.34);cx.fillStyle=rgb(cast,ca);cx.fillRect(gx,eave,gw,floor-eave);
+  // frost creeping up the glass when it's cold inside (spring: no snow, just frost)
+  S.frost+=((ti<.55?1:0)-S.frost)*Math.min(1,dt*.8);if(S.frost>.02){cx.fillStyle=`rgba(230,244,255,${.55*S.frost})`;
+    for(let k=0;k<6;k++){const x=gx+gw*k/6,w=gw/6;cx.beginPath();cx.moveTo(x,floor-gh*.1);for(let j=0;j<=8;j++){const px=x+w*j/8,ph=gh*.06*S.frost*(1.4+Math.sin(j*1.7+k*3))*(j%2?1:.6);cx.lineTo(px,floor-gh*.1-ph);}cx.lineTo(x+w,floor-gh*.1);cx.closePath();cx.fill();}}
+  cx.strokeStyle=rgb(mixc([.96,.97,.95],[.55,.58,.6],S.dark));cx.lineWidth=4;for(let k=0;k<=6;k++){const x=gx+gw*k/6;cx.beginPath();cx.moveTo(x,eave);cx.lineTo(x,floor-gh*.1);cx.stroke();}
+  cx.beginPath();cx.moveTo(gx,eave);cx.lineTo(gx+gw/2,gy);cx.lineTo(gx+gw,eave);cx.stroke();cx.beginPath();cx.moveTo(gx+gw/2,gy);cx.lineTo(gx+gw/2,eave);cx.stroke();
+  cx.fillStyle=rgb(mixc([.77,.79,.75],[.3,.32,.33],S.dark));cx.fillRect(gx,floor-gh*.1,gw,gh*.1);cx.fillStyle=rgb(mixc([.91,.93,.9],[.5,.52,.55],S.dark));cx.fillRect(gx,eave-4,gw,8);
   drawUnit(now,dt);drawBenches(now);
-  // frame posts in front
-  cx.fillStyle='#f4f6f2';cx.fillRect(gx-4,eave-4,8,floor-eave+4);cx.fillRect(gx+gw-4,eave-4,8,floor-eave+4);}
+  cx.fillStyle=rgb(mixc([.96,.97,.95],[.55,.58,.6],S.dark));cx.fillRect(gx-4,eave-4,8,floor-eave+4);cx.fillRect(gx+gw-4,eave-4,8,floor-eave+4);
+  // night: the house is locked; a padlock on the door post
+  if(S.dark>.5){const lx=gx+gw-4,ly=floor-gh*.32,a=(S.dark-.5)*2;cx.globalAlpha=a;cx.strokeStyle='#ffd54a';cx.lineWidth=3;cx.beginPath();cx.arc(lx,ly-7,6,Math.PI,0);cx.stroke();cx.fillStyle='#ffd54a';rr(lx-9,ly-7,18,15,3);cx.fill();cx.fillStyle='#2c3b31';cx.fillRect(lx-1.5,ly-2,3,6);cx.globalAlpha=1;}}
 function drawUnit(now,dt){const u=L.hu,b=L.btn,on=S.mode>0;
   S.spin+=((on?1:0)-S.spin)*Math.min(1,dt*(on?1.4:.9));S.fanA+=S.spin*dt*16;S.glow+=((on?1:0)-S.glow)*Math.min(1,dt*3);
-  // housing, then the glowing inside, the fan, the guard
-  cx.fillStyle='#e4e7e1';cx.strokeStyle='#8d958f';cx.lineWidth=3;rr(u.x-6,u.y-6,u.w+12,u.h+12,8);cx.fill();cx.stroke();
-  const g=S.glow*(.88+.12*Math.sin(now*4)),dark=[.17,.19,.18],ins=mixc(dark,S.glowCol,g);cx.fillStyle=rgb(ins);rr(u.x,u.y,u.w,u.h,4);cx.fill();
-  if(g>.02){const hg=cx.createRadialGradient(u.x+u.w/2,u.y+u.h/2,u.w*.2,u.x+u.w/2,u.y+u.h/2,u.w*1.3);hg.addColorStop(0,rgb(S.glowCol,.35*g));hg.addColorStop(1,rgb(S.glowCol,0));cx.fillStyle=hg;cx.fillRect(u.x-u.w,u.y-u.h,u.w*3,u.h*3);}
+  cx.fillStyle=rgb(mixc([.89,.9,.88],[.45,.47,.48],S.dark*.7));cx.strokeStyle='#8d958f';cx.lineWidth=3;rr(u.x-6,u.y-6,u.w+12,u.h+12,8);cx.fill();cx.stroke();
+  const g=S.glow*(.88+.12*Math.sin(now*4)),ins=mixc([.17,.19,.18],S.glowCol,g);cx.fillStyle=rgb(ins);rr(u.x,u.y,u.w,u.h,4);cx.fill();
+  if(g>.02){const R=u.w*(1.3+S.dark*.8),hg=cx.createRadialGradient(u.x+u.w/2,u.y+u.h/2,u.w*.2,u.x+u.w/2,u.y+u.h/2,R);hg.addColorStop(0,rgb(S.glowCol,(.35+S.dark*.2)*g));hg.addColorStop(1,rgb(S.glowCol,0));cx.fillStyle=hg;cx.fillRect(u.x+u.w/2-R,u.y+u.h/2-R,R*2,R*2);}
   const fx=u.x+u.w/2,fy=u.y+u.h/2,fr=Math.min(u.w,u.h)*.42;cx.fillStyle='#3d4440';
-  for(let k=0;k<4;k++){const a=S.fanA+k*Math.PI/2;cx.save();cx.translate(fx,fy);cx.rotate(a);cx.beginPath();cx.ellipse(fr*.5,0,fr*.5,fr*.2,.35,0,7);cx.fill();cx.restore();}
-  cx.fillStyle='#2c3b31';cx.beginPath();cx.arc(fx,fy,fr*.16,0,7);cx.fill();
-  cx.strokeStyle='#8d958f';cx.lineWidth=2;for(const k of[-1,0,1]){cx.beginPath();cx.moveTo(u.x+3,fy+k*u.h*.3);cx.lineTo(u.x+u.w-3,fy+k*u.h*.3);cx.stroke();}
-  // the button: pressed in for a moment when tapped, its cap in the unit's colour
-  const pt=(performance.now()-S.press)/1000,push=pt<.07?pt/.07:pt<.17?1:pt<.35?1-(pt-.17)/.18:0;
-  cx.fillStyle='#2c3b31';rr(b.x-b.r*1.45,b.y-b.r*1.45,b.r*2.9,b.r*2.9,8);cx.fill();cx.fillStyle='#cfd4cd';rr(b.x-b.r*1.25,b.y-b.r*1.25,b.r*2.5,b.r*2.5,6);cx.fill();
+  for(let k=0;k<4;k++){cx.save();cx.translate(fx,fy);cx.rotate(S.fanA+k*Math.PI/2);cx.beginPath();cx.ellipse(fr*.5,0,fr*.5,fr*.2,.35,0,7);cx.fill();cx.restore();}
+  cx.fillStyle='#2c3b31';cx.beginPath();cx.arc(fx,fy,fr*.16,0,7);cx.fill();cx.strokeStyle='#8d958f';cx.lineWidth=2;for(const k of[-1,0,1]){cx.beginPath();cx.moveTo(u.x+3,fy+k*u.h*.3);cx.lineTo(u.x+u.w-3,fy+k*u.h*.3);cx.stroke();}
+  // the button: in for a moment when tapped; at night it's locked (a tap only rattles it)
+  const pt=(performance.now()-S.press)/1000,push=pt<.07?pt/.07:pt<.17?1:pt<.35?1-(pt-.17)/.18:0,st=(performance.now()-S.shake)/1000,shk=st<.35?Math.sin(st*60)*4*(1-st/.35):0,bx=b.x+shk;
+  cx.fillStyle='#2c3b31';rr(bx-b.r*1.45,b.y-b.r*1.45,b.r*2.9,b.r*2.9,8);cx.fill();cx.fillStyle='#cfd4cd';rr(bx-b.r*1.25,b.y-b.r*1.25,b.r*2.5,b.r*2.5,6);cx.fill();
   const cap=S.mode===1?'#ff5a1f':S.mode===2?'#2f8fff':'#f2c230',dep=b.r*.32*(1-push);
-  cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.arc(b.x,b.y+dep*.4,b.r,0,7);cx.fill();
-  cx.fillStyle=shade(cap,-.3);cx.beginPath();cx.arc(b.x,b.y,b.r,0,7);cx.fill();
-  cx.fillStyle=shade(cap,-.25*push);cx.beginPath();cx.arc(b.x,b.y-dep,b.r*.96,0,7);cx.fill();
-  cx.fillStyle='rgba(255,255,255,.35)';cx.beginPath();cx.ellipse(b.x-b.r*.3,b.y-dep-b.r*.35,b.r*.35,b.r*.2,-.5,0,7);cx.fill();}
+  cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.arc(bx,b.y+dep*.4,b.r,0,7);cx.fill();cx.fillStyle=shade(cap,-.3);cx.beginPath();cx.arc(bx,b.y,b.r,0,7);cx.fill();
+  cx.fillStyle=shade(cap,-.25*push);cx.beginPath();cx.arc(bx,b.y-dep,b.r*.96,0,7);cx.fill();cx.fillStyle='rgba(255,255,255,.35)';cx.beginPath();cx.ellipse(bx-b.r*.3,b.y-dep-b.r*.35,b.r*.35,b.r*.2,-.5,0,7);cx.fill();
+  if(S.dark>.5){const a=(S.dark-.5)*2;cx.globalAlpha=a;cx.fillStyle='rgba(20,24,40,.55)';rr(bx-b.r*1.45,b.y-b.r*1.45,b.r*2.9,b.r*2.9,8);cx.fill();
+    const lx=bx+b.r*1.1,ly=b.y+b.r*1.1;cx.strokeStyle='#ffd54a';cx.lineWidth=2.5;cx.beginPath();cx.arc(lx,ly-6,5,Math.PI,0);cx.stroke();cx.fillStyle='#ffd54a';rr(lx-7.5,ly-6,15,12,3);cx.fill();cx.globalAlpha=1;}}
 function shade(h,a){const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>Math.max(0,Math.min(1,a>0?v+(1-v)*a:v*(1+a))));return rgb(c);}
-function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();}
 const BLOOM=['#d94f8a','#ffb21f','#8a5cd6','#e8453c','#ff8fb3','#f2d64b'];
-function drawBenches(now){const{gx,gw,benchY,floor}=L,bw=gw*.42,gap=gw*.08,ti=S.tin,cold=Math.max(0,.55-ti)/.55,hot=Math.max(0,ti-1.45)/.55;
-  for(let bi=0;bi<2;bi++){const bx=gx+gw*.04+bi*(bw+gap);
-    cx.fillStyle='#7d5228';for(const lx of[bx+8,bx+bw-14])cx.fillRect(lx,benchY,6,floor-benchY-gh10());
-    cx.fillStyle='#b98d5c';rr(bx,benchY-6,bw,12,3);cx.fill();cx.fillStyle='#8a6438';cx.fillRect(bx,benchY+4,bw,3);
-    for(let k=0;k<4;k++){const i=bi*4+k,h=S.health[i],px=bx+bw*(k+.5)/4,py=benchY-6,s=bw/4*.95;drawPlant(px,py,s,h,BLOOM[(i*5)%6],cold,hot,now+i);}}}
-function gh10(){return L.gh*.1;}
-function drawPlant(x,y,s,h,col,cold,hot,now){
-  // pot
-  cx.fillStyle='#c46a3c';cx.beginPath();cx.moveTo(x-s*.32,y-s*.42);cx.lineTo(x+s*.32,y-s*.42);cx.lineTo(x+s*.24,y);cx.lineTo(x-s*.24,y);cx.closePath();cx.fill();cx.fillStyle='#a8552c';cx.fillRect(x-s*.35,y-s*.48,s*.7,s*.1);
-  // stem and leaves droop as health falls; leaves go yellow-brown in heat, blue-grey in cold
-  const droop=(1-h)*.9+hot*.3,top=y-s*.48,leaf=mixc([.3,.62,.25],hot>0?[.7,.6,.25]:[.45,.6,.68],Math.min(1,(1-h)*1.2+Math.max(cold,hot)*.3));
-  cx.strokeStyle=rgb(mixc([.24,.5,.2],leaf,.5));cx.lineWidth=Math.max(2,s*.07);cx.lineCap='round';const hx=x+Math.sin(droop)*s*.55,hy=top-Math.cos(droop)*s*.75;
-  cx.beginPath();cx.moveTo(x,top);cx.quadraticCurveTo(x,top-s*.4,hx,hy);cx.stroke();
+function drawBenches(now){const{gx,gw,benchY,floor,gh}=L,bw=gw*.42,gap=gw*.08,ti=S.tin,cold=Math.max(0,.55-ti)/.55,hot=Math.max(0,ti-1.45)/.55;
+  for(let bi=0;bi<2;bi++){const bx=gx+gw*.04+bi*(bw+gap);cx.fillStyle=rgb(mixc([.49,.32,.16],[.22,.16,.1],S.dark*.6));for(const lx of[bx+8,bx+bw-14])cx.fillRect(lx,benchY,6,floor-benchY-gh*.1);
+    cx.fillStyle=rgb(mixc([.73,.55,.36],[.36,.29,.22],S.dark*.6));rr(bx,benchY-6,bw,12,3);cx.fill();
+    for(let k=0;k<4;k++){const i=bi*4+k,px=bx+bw*(k+.5)/4,s=bw/4*.95;drawPlant(px,benchY-6,s,S.health[i],BLOOM[(i*5)%6],cold,hot,now+i);}}}
+function drawPlant(x,y,s,h,col,cold,hot,now){const dk=S.dark*.45;
+  cx.fillStyle=rgb(mixc([.77,.42,.24],[.3,.2,.16],dk));cx.beginPath();cx.moveTo(x-s*.32,y-s*.42);cx.lineTo(x+s*.32,y-s*.42);cx.lineTo(x+s*.24,y);cx.lineTo(x-s*.24,y);cx.closePath();cx.fill();
+  const droop=(1-h)*.9+hot*.3,top=y-s*.48,leaf=mixc(mixc([.3,.62,.25],hot>0?[.7,.6,.25]:[.45,.6,.68],Math.min(1,(1-h)*1.2+Math.max(cold,hot)*.3)),[.1,.15,.15],dk);
+  cx.strokeStyle=rgb(leaf);cx.lineWidth=Math.max(2,s*.07);cx.lineCap='round';const hx=x+Math.sin(droop)*s*.55,hy=top-Math.cos(droop)*s*.75;cx.beginPath();cx.moveTo(x,top);cx.quadraticCurveTo(x,top-s*.4,hx,hy);cx.stroke();
   cx.fillStyle=rgb(leaf);for(const sd of[-1,1]){cx.save();cx.translate(x+sd*s*.06,top-s*.22);cx.rotate(sd*(1.05+droop*.5));cx.beginPath();cx.ellipse(0,-s*.17,s*.09,s*.2,0,0,7);cx.fill();cx.restore();}
-  // bloom
-  const br=s*.2*(.6+.4*h);cx.fillStyle=col;for(let k=0;k<5;k++){const a=k*1.2566+now*.1;cx.beginPath();cx.arc(hx+Math.cos(a)*br*.55,hy+Math.sin(a)*br*.55,br*.55,0,7);cx.fill();}
+  const br=s*.2*(.6+.4*h);cx.fillStyle=col;cx.globalAlpha=1-dk*.6;for(let k=0;k<5;k++){const a=k*1.2566;cx.beginPath();cx.arc(hx+Math.cos(a)*br*.55,hy+Math.sin(a)*br*.55,br*.55,0,7);cx.fill();}cx.globalAlpha=1;
   cx.fillStyle='#ffe58a';cx.beginPath();cx.arc(hx,hy,br*.35,0,7);cx.fill();
-  // stress marks: frost sparkles in the cold, sweat drops in the heat
-  if(cold>.05){cx.strokeStyle=`rgba(255,255,255,${.5+.5*cold})`;cx.lineWidth=1.5;const t=(now*1.3)%1;for(const[ox,oy]of[[-.3,-.9],[.28,-.6]]){const sx=x+ox*s,sy=y+oy*s,r=s*.08*(.6+.4*Math.sin(now*5+ox));cx.beginPath();cx.moveTo(sx-r,sy);cx.lineTo(sx+r,sy);cx.moveTo(sx,sy-r);cx.lineTo(sx,sy+r);cx.stroke();}}
+  if(cold>.05){cx.strokeStyle=`rgba(230,245,255,${.5+.5*cold})`;cx.lineWidth=1.5;for(const[ox,oy]of[[-.3,-.9],[.28,-.6]]){const sx=x+ox*s,sy=y+oy*s,r=s*.08*(.6+.4*Math.sin(now*5+ox));cx.beginPath();cx.moveTo(sx-r,sy);cx.lineTo(sx+r,sy);cx.moveTo(sx,sy-r);cx.lineTo(sx,sy+r);cx.stroke();}}
   if(hot>.05){const t=(now*.8)%1;cx.fillStyle=`rgba(90,170,255,${(1-t)*hot})`;cx.beginPath();cx.ellipse(hx+s*.22,hy+t*s*.5,s*.04,s*.06,0,0,7);cx.fill();}}
-// ---- money floats: −$ off the unit, +$$$ off the door when a truck takes the plants ----
+// ---- money floats ----
 function float(text,x,y,col,sz,delay=0){S.floats.push({text,x,y,col,sz,t0:performance.now()+delay,life:text[0]==='+'?2900:2600});}
 function drawFloats(){const nw=performance.now();S.floats=S.floats.filter(f=>{const a=(nw-f.t0)/f.life;if(a>=1)return false;if(a<0)return true;const e=1-(1-a)*(1-a);
-  cx.globalAlpha=Math.min(1,a*7)*(1-a*a);cx.font=`900 ${f.sz}px system-ui`;cx.textAlign='center';cx.lineJoin='round';cx.lineWidth=5;cx.strokeStyle='#fff';
-  const y=f.y-e*90;cx.strokeText(f.text,f.x,y);cx.fillStyle=f.col;cx.fillText(f.text,f.x,y);cx.globalAlpha=1;cx.textAlign='left';return true;});}
-// ---- the season running ----
-function step(dd){const t0=S.t;S.t=Math.min(DAYS,S.t+dd);const o=outAt(S.t),u=S.mode===1?1:S.mode===2?-1:0,target=Math.max(0,Math.min(2,o+u));
-  // the house drifts toward outside-plus-unit over about half a day
-  S.tin+=(target-S.tin)*Math.min(1,dd*2.4);
-  const off=Math.abs(S.tin-1),bad=off>.45;if(!bad)S.good+=dd;
-  for(let i=0;i<S.health.length;i++)S.health[i]=Math.max(0,Math.min(1,S.health[i]+(bad?-dd*.55*(off-.3):dd*.25)));
-  // running costs, a $2 step at a time, each one rising off the unit
-  if(S.mode){S.acc+=COST[S.mode]*dd;while(S.acc>=STEP){S.acc-=STEP;S.cash-=STEP;S.spent+=STEP;const lf=S.floats.filter(f=>f.text==='−$').pop();
+  cx.globalAlpha=Math.min(1,a*7)*(1-a*a);cx.font=`900 ${f.sz}px system-ui`;cx.textAlign='center';cx.lineJoin='round';cx.lineWidth=5;cx.strokeStyle='#fff';const y=f.y-e*90;cx.strokeText(f.text,f.x,y);cx.fillStyle=f.col;cx.fillText(f.text,f.x,y);cx.globalAlpha=1;cx.textAlign='left';return true;});}
+function note(t,ms=2200){const n=document.getElementById('note');n.textContent=t;n.classList.add('on');clearTimeout(note.h);note.h=setTimeout(()=>n.classList.remove('on'),ms);}
+// ---- the season running (dtr: real seconds) ----
+function step(dtr){const s0=segAt(S.t),rate=s0.phase==='day'?DAYF/DAY_REAL:(1-DAYF)/NIGHT_REAL;S.t=Math.min(DAYS,S.t+dtr*rate);S.real+=dtr;
+  const s=segAt(S.t),night=s.phase==='night';
+  if(night&&!S.wasNight)note(S.mode===1?'Locked up for the night · heater on':S.mode===2?'Locked up for the night · cooling on':'Locked up for the night');
+  if(!night&&S.wasNight)note(`Good morning · day ${s.i+1} of ${DAYS}`,1600);S.wasNight=night;
+  const u=S.mode===1?1:S.mode===2?-1:0,target=Math.max(0,Math.min(2,outOf(s)+u));
+  // the house drifts toward outside-plus-unit over a couple of seconds
+  S.tin+=(target-S.tin)*Math.min(1,dtr*.9);const off=Math.abs(S.tin-1),bad=off>.45;if(!bad)S.good+=dtr;
+  for(let i=0;i<S.health.length;i++)S.health[i]=Math.max(0,Math.min(1,S.health[i]+(bad?-dtr*.04*(off-.3):dtr*.025)));
+  if(S.mode){S.acc+=COST[S.mode]*dtr;while(S.acc>=STEP){S.acc-=STEP;S.cash-=STEP;S.spent+=STEP;const lf=S.floats.filter(f=>f.text==='−$').pop();
     if(!lf||performance.now()-lf.t0>800)float('−$',L.hu.x+L.hu.w*.5+rnd(-14,14),L.hu.y-8,'#c8402f',20);}}
-  // trucks arriving at today: they pay for the plants, more for healthy ones
   for(const t of S.tr)if(!t.paid&&S.t>=t.d){t.paid=true;const hAvg=S.health.reduce((a,b)=>a+b,0)/S.health.length,pay=Math.round(40+140*hAvg*hAvg);S.cash+=pay;S.earned+=pay;
-    const sym=pay<20?'+$':pay<60?'+$$':'+$$$',n=Math.max(1,Math.min(6,Math.round(pay/50))),bx=L.gx+L.gw*.25;
-    const fz=pay<60?24:30;cx.font=`900 ${fz}px system-ui`;const tw=cx.measureText(sym).width+8,mid=Math.max(tw*1.5,Math.min(VW-tw*1.5,L.gx+L.gw/2));
-    // up to three across; a big payout stacks a second row above
+    const sym=pay<20?'+$':pay<60?'+$$':'+$$$',n=Math.max(1,Math.min(6,Math.round(pay/50))),fz=pay<60?24:30;cx.font=`900 ${fz}px system-ui`;const tw=cx.measureText(sym).width+8,mid=Math.max(tw*1.5,Math.min(VW-tw*1.5,L.gx+L.gw/2));
     for(let k=0;k<n;k++){const col=[0,1,-1][k%3],row=Math.floor(k/3);float(sym,mid+col*tw,L.benchY-50-row*40-(k%2)*8,'#24924a',fz,k*240);}}
   if(S.t>=DAYS)end();}
-function end(){S.run=false;const hAvg=S.health.reduce((a,b)=>a+b,0)/S.health.length,pct=Math.round(S.good/DAYS*100);
-  card(`<h2>Season over</h2><p>The house was comfortable <b>${pct}%</b> of the time. Your plants finished at <b>${Math.round(hAvg*100)}%</b> health.</p>
+function end(){S.run=false;const hAvg=S.health.reduce((a,b)=>a+b,0)/S.health.length,pct=Math.round(S.good/Math.max(1e-6,S.real)*100);
+  card(`<h2>Spring is over</h2><p>The house was comfortable <b>${pct}%</b> of the time. Your plants finished at <b>${Math.round(hAvg*100)}%</b> health.</p>
   <p>Trucks paid <b style="color:#24924a">$${S.earned}</b>; the heater-fan cost <b style="color:#c8402f">$${S.spent}</b>.</p><button id="go">Play again</button>`,()=>{newSeason();S.run=true;});}
-// ---- input: the button ----
-cv.addEventListener('pointerdown',e=>{if(!S||!S.run)return;const b=L.btn;if(Math.hypot(e.clientX-b.x,e.clientY-b.y)<b.r*2.2){S.mode=(S.mode+1)%3;if(S.mode)S.glowCol=S.mode===1?[1,.3,.06]:[.18,.58,1];S.press=performance.now();if(navigator.vibrate)navigator.vibrate(15);}});
+// ---- input: the button (locked at night) ----
+cv.addEventListener('pointerdown',e=>{if(!S||!S.run)return;const b=L.btn;if(Math.hypot(e.clientX-b.x,e.clientY-b.y)>=b.r*2.2)return;
+  if(isNight()){S.shake=performance.now();note('Locked up till morning');if(navigator.vibrate)navigator.vibrate([10,40,10]);return;}
+  S.mode=(S.mode+1)%3;if(S.mode)S.glowCol=S.mode===1?[1,.3,.06]:[.18,.58,1];S.press=performance.now();if(navigator.vibrate)navigator.vibrate(15);});
 document.getElementById('spd').addEventListener('click',()=>{if(!S)return;S.ff=S.ff>1?1:3;document.getElementById('spd').classList.toggle('on',S.ff>1);});
 // ---- start ----
 function card(html,go){const m=document.getElementById('modal');document.getElementById('card').innerHTML=html;m.hidden=false;
-  // the legend's icons, drawn by the same functions as the line
-  for(const c of m.querySelectorAll('canvas[data-i]')){const k=+c.dataset.i,g=c.getContext('2d'),d=Math.min(3,devicePixelRatio||1);c.width=34*d;c.height=34*d;g.setTransform(d,0,0,d,0,0);drawIconTo(g,k);}
+  for(const c of m.querySelectorAll('canvas[data-i]')){const k=c.dataset.i,g=c.getContext('2d'),d=Math.min(3,devicePixelRatio||1);c.width=34*d;c.height=34*d;g.setTransform(d,0,0,d,0,0);
+    const saved=cx;cx=g;({mild:()=>iconMild(17,17,13),hot:()=>iconHot(17,17,13),moon:()=>iconMoon(17,19,11,false),cold:()=>iconMoon(15,19,11,true),truck:()=>iconTruck(17,17,11)})[k]();cx=saved;}
   document.getElementById('go').onclick=()=>{m.hidden=true;go();};}
-function drawIconTo(g,k){const saved=cx;cx=g;[iconCold,iconWarm,iconHot,iconTruck][k](17,17,13);cx=saved;}
 let last=performance.now();
 function loop(ts){const dt=Math.min(.1,(ts-last)/1000);last=ts;const now=ts/1000;
-  if(S){if(S.run)step(dt*S.ff/DAY_S);cx.clearRect(0,0,VW,VH);drawHouse(now,dt);drawLine(now);drawFloats();document.getElementById('cash').textContent='$'+Math.round(S.cash);}
+  if(S){if(S.run)step(dt*S.ff);cx.clearRect(0,0,VW,VH);drawHouse(now,dt);drawLine(now);drawFloats();
+    document.getElementById('cash').textContent='$'+Math.round(S.cash);document.getElementById('day').textContent=`Day ${Math.min(DAYS,Math.floor(S.t)+1)} of ${DAYS}`;}
   requestAnimationFrame(loop);}
 size();newSeason();requestAnimationFrame(loop);
-card(`<h2>The weather line</h2><p>Your plants like the greenhouse <b>warm</b>. The line at the top brings the weather toward today:</p>
-  <div class="row"><canvas data-i="0"></canvas>Cold spell: heat the house</div>
-  <div class="row"><canvas data-i="2"></canvas>Hot spell: cool it</div>
-  <div class="row"><canvas data-i="1"></canvas>Warm: switch it off and save</div>
-  <div class="row"><canvas data-i="3"></canvas>A truck: pays more for healthy plants</div>
-  <p>Tap the button under the heater-fan to switch it: off → heat → cool. The house takes a while to change, so switch a little early.</p><button id="go">Start</button>`,()=>{S.run=true;});
+card(`<h2>The weather line</h2><p>Your plants like the greenhouse <b>warm</b>. The line at the top brings each day and night toward today:</p>
+  <div class="row"><canvas data-i="mild"></canvas>A mild day: switch it off and save</div>
+  <div class="row"><canvas data-i="hot"></canvas>A sunny day: the house cooks, so cool it</div>
+  <div class="row"><canvas data-i="moon"></canvas>A mild night: nothing needed</div>
+  <div class="row"><canvas data-i="cold"></canvas>A cold night: heat it before dark</div>
+  <div class="row"><canvas data-i="truck"></canvas>A truck: pays more for healthy plants</div>
+  <p>The button under the heater-fan switches it: off → heat → cool. <b>At dusk you lock up</b>, and it stays as you left it until morning. Watch for a <b>cold snap</b> or a <b>heat wave</b> rolling in.</p><button id="go">Start</button>`,()=>{S.run=true;});
 </script>
 </body>
 </html>
