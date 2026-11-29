@@ -1195,9 +1195,10 @@ function drawPot(now,pot1){const ms=performance.now();drawMesh(PBENCHM,I4());
   // trays arcing over to their spots
   POT.fly=POT.fly.filter(f=>{const u=Math.min(1,(ms-f.t0)/480),e=u*u*(3-2*u);if(u>=1){f.done();return false;}const q=[0,1,2,3].map(i=>f.from[i]+(f.to[i]-f.from[i])*e);drawPotTray(f.t,q[0],q[1]+Math.sin(u*Math.PI)*2.2,q[2],q[3]);return true;});
   // what you're dragging: snapped onto a bench with a gold outline where it'll land, or held up (red if it can't go there)
-  const d=POT.drag;if(d&&d.type==='tray'){if(d.spot){const[cx,cz]=potCenter(d.spot.cells);
-      tileOutline(d.spot.cells,[1,.78,.12],BH+.55,.04,potXZ);drawPotTray({...d.tray,rel:d.spot.rel},cx,BH+.25,cz,1);}
-    else drawPotTray(d.tray,d.at[0],d.at[1]+Math.sin(now*5.5)*.05,d.at[2],PL.ms,d.bad?{over:[.85,.15,.1,.45]}:{});}}
+  const d=POT.drag;if(d&&d.type==='tray'){
+    // the bench cells it will land on light up gold; the tray itself stays in your hand (red if it can't go where you are)
+    if(d.spot){const gl2=.82+.18*Math.sin(now*6);for(const[x,y]of d.spot.cells){const[X,Z]=potXZ(x,y);drawMesh(CUBE,MM(TR(X,BH+.012,Z),SC(.96,.02,.96)),{over:[.98,.62*gl2+.08,0,1]});}}
+    drawPotTray(d.spot?{...d.tray,rel:d.spot.rel}:d.tray,d.at[0],d.at[1]+Math.sin(now*5.5)*.05,d.at[2],PL.ms,d.bad?{over:[.85,.15,.1,.45]}:{});}}
 function potOverlay(now){ox.clearRect(0,0,VW,VH);
   for(const b of BENCHES){const g=PL.grid[b.id],q=proj(g.ox+2,BH-.2,g.oz+4.25+PL.zoff);if(!q)continue;const r=11;
     ox.fillStyle='#8a5a2b';ox.strokeStyle='#2c3b31';ox.lineWidth=2.5;rr2(q[0]-r*1.05,q[1]-r*.95,r*2.1,r*1.9,5);ox.fill();ox.stroke();
@@ -1252,7 +1253,8 @@ function potMove(e){const P=POT,[sx,sy]=scr(e);if(P.pan){P.viewTo=Math.max(0,Mat
     if(trayFull(P.drag.tray)){P.view0=P.viewTo;P.viewTo=1;}potHud();}
   const d=P.drag;if(!d)return;const y=sy-d.lift;
   if(d.type==='plug'){$('plugG').style.transform=`translate(${e.clientX-28}px,${e.clientY-d.lift-28}px)`;potPlant(onPlaneY(sx,y,BH+.3),false);return;}
-  d.at=onPlaneY(sx,y,BH+1.3);if(d.from!=='pile'){const bt=benchTile(onPlaneY(sx,y,BH));d.spot=bt&&trayFull(d.tray)?spotFor(trayShape(d.tray),bt):null;d.bad=!!bt&&!d.spot;}}
+  // a full tray rides a little above the spot you're pointing at, so the gold cells under it stay in view
+  d.at=onPlaneY(sx,y-(d.from!=='pile'&&trayFull(d.tray)?58:0),BH+1.3);if(d.from!=='pile'){const bt=benchTile(onPlaneY(sx,y,BH));d.spot=bt&&trayFull(d.tray)?spotFor(trayShape(d.tray),bt):null;d.bad=!!bt&&!d.spot;}}
 function potUpEv(e,cancel){const P=POT;if(P.pan){P.pan=null;return;}
   if(P.press){const q=P.press;P.press=null;if(!cancel){if(q.kind==='mat'){const t=P.mat[q.slot];t.rel=turnShape(trayShape(t));}else potRotate(q.o);}potHud();return;}
   const d=P.drag;if(!d)return;P.drag=null;if(P.view0!=null){P.viewTo=P.view0;P.view0=null;}const[sx,sy0]=scr(e),sy=sy0-d.lift;
