@@ -275,6 +275,7 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
   for(let d=Math.floor(t0)+1;d<=Math.floor(G.t)&&d<DAYS;d++)newDay(d);
   grow(dd/7);
   let run=0;G.dial.forEach(x=>run+=DIAL[x].cost);if(run){const c=run*dd/7;G.cash-=c;G.st.run+=c;}
+  if(HV.mode){G.hvAcc=(G.hvAcc||0)+HVCOST[HV.mode]*dd;while(G.hvAcc>=HVSTEP){G.hvAcc-=HVSTEP;G.cash-=HVSTEP;G.st.run+=HVSTEP;const nw=performance.now(),lf=HVF[HVF.length-1];if(!lf||nw-lf.t0>800)HVF.push({t0:nw,dz:(Math.random()-.5)*.6});}}
   if(!G.truck){const tr=G.trucks.find(t=>t.state==='future'&&G.t>=t.arr);if(tr)arrive(tr);}
   if(G.t>=DAYS&&!G.truck)finish();
 }
@@ -819,6 +820,10 @@ function overlay(base,now){
         if(i===0&&list.length>1){ox.fillStyle='#1d5fd1';ox.font=`800 ${Math.round(h*.28)}px system-ui`;ox.fillText('top',ix+h*.2,y-3);}
         G.carryR.push({o,r:{x:ix,y,w:iw,h}});});
       ox.fillStyle='#1d5fd1';ox.font=`800 ${Math.round(h*.38)}px system-ui`;ox.fillText(cap,x+w-cw,y+h*.62);}}
+  // −$ rising off the heater-fan while it runs: up and away, fading, a little sideways drift
+  {const nw=performance.now();for(let i=HVF.length-1;i>=0;i--){const f=HVF[i],a=(nw-f.t0)/2600;if(a>=1){HVF.splice(i,1);continue;}
+    const e=1-(1-a)*(1-a),c=proj(HVX-HVD-.15,HVY+HVH/2+.15+e*1.9,HVZ+f.dz+e*f.dz*.6);if(!c)continue;const sz=Math.round(Math.max(15,Math.min(24,T*.55)));
+    ox.globalAlpha=Math.min(1,a*6)*(1-a)*(1-a*.3);ox.font=`900 ${sz}px system-ui`;ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=4;ox.strokeStyle='#fff';ox.strokeText('−$',c[0],c[1]);ox.fillStyle='#c8402f';ox.fillText('−$',c[0],c[1]);ox.textAlign='left';ox.globalAlpha=1;}}
   {const nw=performance.now();for(let i=FLOATS.length-1;i>=0;i--){const f=FLOATS[i],a=(nw-f.t0)/1200;if(a>=1){FLOATS.splice(i,1);continue;}const c=proj(wx(f.tx),BH+1.2+a*1.2,wz(f.ty));if(!c)continue;ox.globalAlpha=1-a;ox.fillStyle=f.col;ox.font=`900 ${Math.round(br*1.25)}px system-ui`;ox.fillText(f.text,c[0]-br*.6,c[1]);ox.globalAlpha=1;}}
   // where the grower is headed, and a ring while they work
   const p=G.pl;if(p.path.length){ox.fillStyle='#1d5fd1aa';for(const[x,y]of p.path){const c=proj(wx(x),.05,wz(y));if(c){ox.beginPath();ox.arc(c[0],c[1],3,0,7);ox.fill();}}}
@@ -1364,6 +1369,8 @@ function tuneUp(e){TUNE.ptrs.delete(e.pointerId);if(TUNE.ptrs.size<2)TUNE.pinch=
 // (a test of whether it reads as temperature: nothing grows differently yet)
 // TINT: how far the house's colours shift toward warm or cool at full strength (?tint=, 0–1)
 const TINT=num('tint',.25),HVTINT=[null,[1.3,.92,.74],[.76,.94,1.32]];
+// what it costs to run, per day (heat, cool), paid in steps of HVSTEP; each step floats up off the unit as a −$
+const HVCOST=[0,8,6],HVSTEP=2,HVF=[];
 const HV={mode:0,spin:0,ang:0,glow:0,col:[1,.3,.08],pressT:-1e9,last:0},HVCOL=[null,[1,.3,.06],[.18,.58,1]];
 const HVX=W/2-.3,HVY=3.3,HVZ=0,HVW=2.1,HVH=1.75,HVD=.85,HVBTN=[W/2-.27,2.05,HVW/2+.75];
 let HVBOX,HVIN,HVFAN,HVPLATE,HVCAP;
@@ -1389,7 +1396,7 @@ function buildHeater(){const hous=hx('#e4e7e1'),trim=hx('#8d958f');
   const pl=new Mesh();pl.add(GEO.box,MM(TR(HVBTN[0]+.02,HVBTN[1],HVBTN[2]),SC(.06,.86,.86)),hx('#2c3b31'),.2);pl.add(GEO.box,MM(TR(HVBTN[0]-.02,HVBTN[1],HVBTN[2]),SC(.04,.72,.72)),hx('#cfd4cd'),.2);HVPLATE=pl.up();
   HVCAP=new Mesh().add(cyl(.28,.26,.24,20,true),MM(RZ(Math.PI/2)),[1,1,1],.4).add(cyl(.31,.31,.05,20,false),MM(RZ(Math.PI/2)),hx('#2c3b31')).up();}
 function hvPress(){if(HV.mode)HV.lastMode=HV.mode;HV.mode=(HV.mode+1)%3;HV.pressT=performance.now();if(HV.mode)HV.col=HVCOL[HV.mode];if(navigator.vibrate)navigator.vibrate(15);draw();}
-const hvBusy=()=>HV.spin>.002||HV.mode||performance.now()-HV.pressT<400;
+const hvBusy=()=>HV.spin>.002||HV.mode||HVF.length||performance.now()-HV.pressT<400;
 function drawHeater(){const ms=performance.now(),dt=HV.last?Math.min(.1,(ms-HV.last)/1000):0;HV.last=ms;
   HV.spin+=((HV.mode?1:0)-HV.spin)*Math.min(1,dt*(HV.mode?1.4:.9));HV.ang+=HV.spin*dt*16;HV.glow+=((HV.mode?1:0)-HV.glow)*Math.min(1,dt*3);
   drawMesh(HVBOX,I4());
@@ -1496,7 +1503,7 @@ let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('o
 function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
   const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+flowersOf(G.stack)+flowersOf(G.stage),trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
   const txt=[`Greenhouse prototype results: 3D, trucks`,`Season ${G.seed} · ${DAY_S.toFixed(1)}s days`,
-    `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)}`,
+    `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heater-fan ${fmt(s.run)}`,
     `Trucks: ${trucks} · filled ${s.full} · partly ${s.partial} · left empty ${s.missed} · flowers shipped ${s.shipped} of ${s.wanted} ordered (${fill}%), ${s.shippedUnready} not ready, ${s.given} extra given free`,
     `Grades shipped: A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C} · flowers potted ${s.potted} · left over at the end ${left}`,
     `Flats picked up ${s.moves}`,
