@@ -102,7 +102,7 @@ const SHAPES={
 };
 const SHAPE_W={duo:1,tri:2,vee:2,sq:2,bar:2,L:3,J:3,T:3,S:3,Z:3,P:2,U:1,bigL:1};
 const CUST=["Rosa's Café",'Hendricks Landscaping','Mrs. Albright',"St. Mark's Plant Sale"];
-const ZN=['Front','Middle','Back'];
+const ZN=['House 1','House 2','House 3'];
 
 function rng(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const pickR=(r,a)=>a[Math.floor(r()*a.length)];
@@ -126,10 +126,13 @@ function tile(x,y){
   return'.';
 }
 const walk=(x,y)=>{const t=tile(x,y);return t==='.'||t==='D';};
+// each house is walled off from the next (and the last from the headhouse), with one doorway on the middle aisle
+const PARTS=ZONES.map(z=>z.y1);
+const wallBetween=(x,y,nx,ny)=>ny!==y&&PARTS.includes(Math.min(y,ny))&&x!==DOOR.x;
 const benchAt=(x,y)=>BENCHES.find(b=>x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h);
 const zoneOfY=y=>ZONES.findIndex(z=>y>=z.y0&&y<=z.y1);
 function bfs(sx,sy){const D=new Map(),P=new Map(),q=[[sx,sy]];D.set(sx+','+sy,0);
-  while(q.length){const[x,y]=q.shift(),d=D.get(x+','+y);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(D.has(k)||!walk(nx,ny))continue;D.set(k,d+1);P.set(k,x+','+y);q.push([nx,ny]);}}
+  while(q.length){const[x,y]=q.shift(),d=D.get(x+','+y);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(D.has(k)||!walk(nx,ny)||wallBetween(x,y,nx,ny))continue;D.set(k,d+1);P.set(k,x+','+y);q.push([nx,ny]);}}
   return{D,P};}
 function pathTo(goals){const p=G.pl,sx=Math.round(p.x),sy=Math.round(p.y),{D,P}=bfs(sx,sy);let best=null,bd=1e9;
   for(const[gx,gy]of goals){const d=D.get(gx+','+gy);if(d!=null&&d<bd){bd=d;best=[gx,gy];}}
@@ -185,7 +188,7 @@ const incAt=(x,y)=>G.inc.find(o=>o.cells&&o.cells.some(([a,b])=>a===x&&b===y));
 function grow(frac){if(frac<=0)return;const base=wxNow();G.wkFrac=Math.min(1,(G.wkFrac||0)+frac);
   for(const o of placed()){const c=crop(o),v=zoneTemp(o.zone,base),e=tempEffect(c,v),r=Math.max(0,1+e.rate);
     o.prog+=r*frac;o.wkGrow=(o.wkGrow||0)+r*frac;
-    if(e.dmg){const h0=o.health;o.health=Math.max(0,o.health-e.dmg*frac);o.wkDmg=(o.wkDmg||0)+e.dmg*frac;o.wkWhy=`${ZN[o.zone]} zone ${TEMPS[v]}, ${e.why}`;
+    if(e.dmg){const h0=o.health;o.health=Math.max(0,o.health-e.dmg*frac);o.wkDmg=(o.wkDmg||0)+e.dmg*frac;o.wkWhy=`${ZN[o.zone]} ${TEMPS[v]}, ${e.why}`;
       if(Math.floor(h0/5)>Math.floor(o.health/5)&&!window.__fast){const cs=o.cells[0];FLOATS.push({tx:cs[0],ty:cs[1],text:'−5',col:'#c8402f',t0:performance.now()});}}}}
 const FLOATS=[];
 function startWeek(first){G.wkFrac=0;for(const o of G.orders){o.wkGrow=0;o.wkDmg=0;o.wkWhy='';}
@@ -372,11 +375,24 @@ function buildScene(){
   for(const x of[-W/2+.15,W/2-.15])s.add(GEO.box,MM(TR(x,4.4,0),SC(.18,.18,H)),post,.3);
   for(let x=-W/2;x<=W/2+.01;x+=2.6)for(const z of[-H/2+.15,H/2-.15])if(z<0||Math.abs(x-wx(DOOR.x))>.9)s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
   for(const z of[-H/2+.15,H/2-.15])s.add(GEO.box,MM(TR(0,4.4,z),SC(W,.18,.18)),post,.3);
+  const dx0=wx(DOOR.x)-.5,dx1=wx(DOOR.x)+.5,bounds=[-H/2+.15];
+  for(const Z of ZONES){const zb=wz(Z.y1)+.5;bounds.push(zb);
+    kw(-W/2,zb,dx0,zb);kw(dx1,zb,W/2,zb);
+    for(let x=-W/2+.15;x<=W/2;x+=2.6)if(x<dx0-.3||x>dx1+.3)s.add(GEO.box,MM(TR(x,2.2,zb),SC(.14,4.4,.14)),post,.3);
+    for(const x of[dx0-.05,dx1+.05])s.add(GEO.box,MM(TR(x,1.6,zb),SC(.14,3.2,.16)),hx('#d2d6cf'),.3);
+    s.add(GEO.box,MM(TR((dx0+dx1)/2,3.2,zb),SC(1.2,.16,.16)),hx('#d2d6cf'),.3);
+    s.add(GEO.box,MM(TR(0,4.4,zb),SC(W,.22,.26)),hx('#cdd3cb'),.3);}
+  bounds.push(H/2-.15);
+  // each bay's roof line: a gable on the far wall only, so nothing crosses the benches
+  for(let i=0;i+1<bounds.length;i++){const z0=bounds[i],z1=bounds[i+1],zm=(z0+z1)/2,rise=1.1,half=(z1-z0)/2,len=Math.hypot(half,rise),ang=Math.atan2(rise,half);
+    const x=W/2-.15;s.add(GEO.box,MM(TR(x,4.4+rise/2,(z0+zm)/2),RX(-ang),SC(.12,.12,len)),post,.3);s.add(GEO.box,MM(TR(x,4.4+rise/2,(zm+z1)/2),RX(ang),SC(.12,.12,len)),post,.3);
+    s.add(GEO.box,MM(TR(x,4.4+rise/2,zm),SC(.1,rise,.1)),post,.3);}
   // benches: a slatted top on legs; the Incoming table is darker
   const bench=(x0,y0,w,h,col)=>{const cx0=wx(x0)+(w-1)/2,cz0=wz(y0)+(h-1)/2;
     s.add(GEO.box,MM(TR(cx0,BH-.12,cz0),SC(w+.2,.1,h+.2)),col.map(v=>v*.8));
     for(let i=0;i<w*3;i++)s.add(GEO.box,MM(TR(wx(x0)-.5+(i+.5)/3,BH-.03,cz0),SC(.28,.08,h+.15)),vary(col,.05),.05);
-    for(const dx of[-w/2+.1,w/2-.1])for(const dz of[-h/2+.1,h/2-.1])s.add(GEO.box,MM(TR(cx0+dx,(BH-.15)/2,cz0+dz),SC(.14,BH-.15,.14)),col.map(v=>v*.6));};
+    for(const dx of[-w/2+.1,w/2-.1])for(const dz of[-h/2+.1,h/2-.1])s.add(GEO.box,MM(TR(cx0+dx,(BH-.15)/2,cz0+dz),SC(.14,BH-.15,.14)),col.map(v=>v*.6));
+    const gc=col.map(v=>v*.72);for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(wx(x0)-.5+i,BH+.016,cz0),SC(.03,.012,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.016,wz(y0)-.5+j),SC(w,.012,.03)),gc);};
   for(const b of BENCHES)bench(b.x0,b.y0,b.w,b.h,wood);
   bench(INC.x0,INC.y0,INC.w,INC.h,hx('#8f6b45'));
   for(const t of THERMO)s.add(GEO.box,MM(TR(W/2-.35,2.2,wz(t.y)+.5),SC(.25,1.3,.9)),hx('#3d4f44'),.3);
@@ -410,7 +426,7 @@ function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=s
   ox.setTransform(DPR,0,0,DPR,0,0);
   const portrait=VW/VH<1.05,pitch=portrait?1.02:.9,fov=.55,tgt=[0,1.2,portrait?.6:0];
   const dir=portrait?[0,Math.sin(pitch),Math.cos(pitch)]:[-Math.cos(pitch),Math.sin(pitch),0];
-  const corners=[];for(const x of[-W/2,W/2])for(const y of[0,4.4])for(const z of[-H/2,H/2])corners.push([x,y,z]);
+  const corners=[];for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2])corners.push([x,y,z]);
   const fit=d=>{const e=[tgt[0]+dir[0]*d,tgt[1]+dir[1]*d,tgt[2]+dir[2]*d],vp=mul(persp(fov,VW/VH,1,400),look(e,tgt,[0,1,0]));
     return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&Math.abs(q[0]/q[3])<.95&&q[1]/q[3]>-.95&&q[1]/q[3]<.82;});};
   let lo=5,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
@@ -472,7 +488,7 @@ function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // zone names and temperatures, now and next week
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base),nb=G.week<WEEKS?G.season.wx[G.week]:null,nv=nb!=null?zoneTemp(i,nb):null;
-    const tall=VH>VW,q=tall?proj(-W/2+.6,BH,wz(Z.y0)):proj(-W/2-.3,0,wz(Z.y0)+2.5);if(!q)return;const a=pill(`${ZN[i]} zone · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]-fs*.8:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
+    const tall=VH>VW,q=tall?proj(-W/2+.6,BH,wz(Z.y0)):proj(-W/2-.3,0,wz(Z.y0)+2.5);if(!q)return;const a=pill(`${ZN[i]} · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]-fs*.8:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
     if(nv!=null)pill(`next ${TICON[nv]} ${TEMPS[nv]}`,tall?a.x+a.w+4:a.x+a.w/2,tall?a.y+fs*.12:a.y+a.h+3,TCOL[nv]+'b0',Math.round(fs*.82),tall?null:'c');});
   // thermostats: ▲ warmer, ▼ cooler, the setting between
   THERMO.forEach((t,i)=>{const q=proj(W/2-.2,4.5,wz(t.y)+.5);if(!q)return;const d=G.dial[i],wd=G.want[i],bw=Math.max(44,fs*3.2),bh=Math.max(30,fs*2.1),x=Math.min(VW-bw-4,q[0]-bw/2),y=Math.max(2,q[1]-bh*3.1);
@@ -608,7 +624,7 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind,cr=CROPS[o.crop],onBenc
       if(e.rate>0)hand('faster',x+bw-82,y+86,22,INK);else if(e.rate<0)hand('slower',x+bw-82,y+86,22,PENCIL);}}
   // this week
   label('THIS WEEK',L,336);
-  if(onBench){const v=zoneTemp(o.zone,wxNow()),e=tempEffect(cr,v),a=`${ZN[o.zone]} zone is ${TEMPS[v]}`;const w=hand(a,L,376,32,INK,400,330);
+  if(onBench){const v=zoneTemp(o.zone,wxNow()),e=tempEffect(cr,v),a=`${ZN[o.zone]} is ${TEMPS[v]}`;const w=hand(a,L,376,32,INK,400,330);
     hand(e.dmg?`— ${e.why}, hurting it`:e.rate>0?'— growing faster':e.rate<0?'— growing slower':'— growing normally',L+w+12,376,32,e.dmg?RED:e.rate>0?'#2f8a4e':INK,400,R-L-w-12);}
   else hand('Waiting on Incoming — not growing yet',L,376,32,PENCIL,400,R-L);
   // schedule: the season's weeks, a bar from now to the week it's ready, the truck at pickup
@@ -666,7 +682,7 @@ function showBub(o,kind){const c=CROPS[o.crop];G.bub={o,kind};let h;
   if(kind==='inc'){const R0=G.week+Math.ceil(c.need)-1,st=status(o,R0);h=`<b>${c.n}</b> · ${o.shape.length} flats for ${o.cust}<br>Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).<br>Takes ${c.need} weeks to grow: set down now it’s ready at the end of week ${R0}, <b style="color:${st.c}">${st.k==='late'?`${R0-o.due} wk late`:st.k==='just'?'just in time':`${o.due-R0} wk to spare`}</b>.<br>${LIKES[c.temp]}<br>Pays ${fmt(o.price)} at B · plugs ${fmt(o.cost)}${o.exp<=G.week?'<br><span class="r">Leaves after this week</span>':''}<div class="h">Tap again to pick it up</div>`;}
   else{const sc=sched(o),g=proj_g(o),v=zoneTemp(o.zone,wxNow()),e=tempEffect(c,v);
     const st=status(o),rd=st.R;
-    h=`<b>${c.n}</b> for ${o.cust}<br>${o.late?`<b>${o.late} wk late</b>: picked up as soon as it’s ready.`:`Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).`}<br>Ready <b style="color:${st.c}">${rd<G.week?'now':`at the end of week ${rd}`}</b>${st.k==='late'?`: <span class="r">${rd-o.due} wk late</span>`:st.k==='just'?': just in time':`: ${o.due-rd} wk to spare`}. Grown ${Math.round(Math.min(1,o.prog/o.need)*100)}%.<br>${LIKES[c.temp]}<br>${ZN[o.zone]} zone is <b style="color:${TCOL[v]}">${TEMPS[v]}</b> this week${e.dmg?`: <span class="r">${e.why}</span>`:e.rate>0?': growing faster':''}<br>Heading for grade <span class="gr g${g}">${g==='X'?'cull':g}</span><div class="h">Tap again to pick it up and move it</div>`;}
+    h=`<b>${c.n}</b> for ${o.cust}<br>${o.late?`<b>${o.late} wk late</b>: picked up as soon as it’s ready.`:`Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).`}<br>Ready <b style="color:${st.c}">${rd<G.week?'now':`at the end of week ${rd}`}</b>${st.k==='late'?`: <span class="r">${rd-o.due} wk late</span>`:st.k==='just'?': just in time':`: ${o.due-rd} wk to spare`}. Grown ${Math.round(Math.min(1,o.prog/o.need)*100)}%.<br>${LIKES[c.temp]}<br>${ZN[o.zone]} is <b style="color:${TCOL[v]}">${TEMPS[v]}</b> this week${e.dmg?`: <span class="r">${e.why}</span>`:e.rate>0?': growing faster':''}<br>Heading for grade <span class="gr g${g}">${g==='X'?'cull':g}</span><div class="h">Tap again to pick it up and move it</div>`;}
   fc();openClip(o,kind);}
 function hideBub(){const had=G&&G.bub;if(G)G.bub=null;$('bub').hidden=true;closeClip();if(had)fc();}
 
@@ -736,8 +752,8 @@ function finish(rep){G.phase='done';for(const o of placed()){o.state='failed';G.
   $('again').onclick=()=>location.reload();render();}
 function intro(){modal(`<h2>Greenhouse in 3D: heat only</h2><p>One spring, ${WEEKS} weeks, ${TIMER} seconds each. No menus: everything is a tap on the greenhouse. Plants grow <b>while the clock runs</b>: a thermostat change counts from the moment your grower sets it. <b>Skip to week’s end</b> plays out the rest of the week with your current settings.</p><ul>
   <li><b>Requests</b> arrive on the <b>Incoming</b> bench by the door as the shape of their flats. Tap one to read it, tap again to pick it up.</li>
-  <li>Tap a <b>bench</b> to line the shape up, the <b>⟳</b> button (or R) to turn it, and tap the green shape to set it down. Shapes can lock together, so pack them well. Each 4×4 bench is in one zone.</li>
-  <li>Each zone is <b>Cold</b>, <b>Warm</b> or <b>Hot</b> (top right of the zone, with next week beside it). The weather sets it; the zone’s <b>thermostat</b> on the right wall moves it one step: tap ▲ for warmer, ▼ for cooler (cooling, off or heating). The forecast strip shows the coming weeks: ❄ Cold, 🌡 Warm, 🔥 Hot.</li>
+  <li>Tap a <b>bench</b> to line the shape up, the <b>⟳</b> button (or R) to turn it, and tap the green shape to set it down. Shapes can lock together, so pack them well. Each house has two 4×4 benches.</li>
+  <li>Three houses, walled off from each other with a doorway on the middle aisle. Each house is <b>Cold</b>, <b>Warm</b> or <b>Hot</b> (its label shows next week too). The weather sets it; the house’s <b>thermostat</b> on the right wall moves it one step: tap ▲ for warmer, ▼ for cooler (cooling, off or heating). The forecast strip shows the coming weeks: ❄ Cold, 🌡 Warm, 🔥 Hot.</li>
   <li>❄ crops are fine Cold or Warm and hurt by Hot; 🔥 crops are fine Warm or Hot and hurt by Cold; ✿ crops don’t mind. The wrong temperature hurts them while it lasts: a red outline, frost or heat shimmer, and −5 floating up as they lose health. Temperature never changes how fast they grow: each crop takes its set number of weeks.</li>
   <li>Each order’s <b>circle</b> counts the growing weeks left before pickup, this one included (1 = picked up at the end of this week). Its ring fills as the plants grow. The color says whether they’ll be ready in time: <b style="color:#2f8a4e">green</b> early, <b style="color:#d39a12">amber</b> just in time, <b style="color:#c8402f">red</b> late. The small letter is the grade it’s heading for. The forecast strip shows how many pickups (🚚) are coming each week.</li>
   <li>A late order still ships when it’s ready, a bit lower in grade for each week late.</li>
