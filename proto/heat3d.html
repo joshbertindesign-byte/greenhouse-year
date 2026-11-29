@@ -305,6 +305,13 @@ function pullAuto(o){const inHand=G.hand.filter(f=>f.crop===o.crop).length,room=
   if(n<=0){toast(room<=0?`Your arms are full (${HAND_CAP} flats)`:`You're already carrying enough ${o.crop==='tomato'?'tomato starts':CROPS[o.crop].n.toLowerCase()} for this truck`);return;}
   const set=new Set(o.cells.map(c=>c+'')),nb=c=>[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>set.has([c[0]+dx,c[1]+dy]+'')).length;
   pullCells(o,o.cells.slice().sort((a,b)=>nb(a)-nb(b)).slice(0,n));}
+function pullFromBench(bid,k){if(G.carry){toast('Set down what you are carrying first');return;}const ft=focusTr(),room=HAND_CAP-G.hand.length;if(room<=0){toast(`Your arms are full (${HAND_CAP} flats)`);return;}
+  const gs=placed().filter(o=>o.bench===bid&&o.crop===k).sort((a,b)=>b.prog/b.need-a.prog/a.need),tot=gs.reduce((a,o)=>a+o.cells.length,0),inHand=G.hand.filter(f=>f.crop===k).length;
+  let n=ft&&remaining(ft,k)>0?remaining(ft,k)-inHand:tot;n=Math.min(n,tot,room);
+  if(n<=0){toast(`You're already carrying enough ${CROPS[k].n.toLowerCase()} for this truck`);return;}
+  const picks=[];for(const o of gs){const set=new Set(o.cells.map(c=>c+'')),nb=c=>[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>set.has([c[0]+dx,c[1]+dy]+'')).length;
+    for(const c of o.cells.slice().sort((a,b)=>nb(a)-nb(b))){if(picks.length>=n)break;picks.push([o,c]);}if(picks.length>=n)break;}
+  cmd(reachOf(picks.map(p=>p[1])),'pull',()=>{for(const[o,[x,y]]of picks){const i=o.cells.findIndex(c=>c[0]===x&&c[1]===y);if(i<0||G.hand.length>=HAND_CAP)continue;o.cells.splice(i,1);G.hand.push({crop:o.crop,need:o.need,prog:o.prog,health:o.health});if(!o.cells.length)o.state='done';}});}
 // the load-out cart: drop what you're carrying, or take flats back (the waiting truck's first)
 const LOAD_NEAR=()=>nearOf(LOAD.tiles);
 function stageDrop(){if(!G.hand.length)return;cmd(LOAD_NEAR(),'stage',()=>{while(G.hand.length&&G.stage.length<STAGE_CAP)G.stage.push(G.hand.shift());if(G.hand.length)toast('The cart is full');});}
@@ -453,9 +460,10 @@ function buildScene(){
   // benches: a slatted top on legs; the Incoming table is darker
   const bench=(x0,y0,w,h,col)=>{const cx0=wx(x0)+(w-1)/2,cz0=wz(y0)+(h-1)/2;
     s.add(GEO.box,MM(TR(cx0,BH-.12,cz0),SC(w+.2,.1,h+.2)),col.map(v=>v*.8));
-    for(let i=0;i<w*3;i++)s.add(GEO.box,MM(TR(wx(x0)-.5+(i+.5)/3,BH-.03,cz0),SC(.28,.08,h+.15)),vary(col,.05),.05);
+    s.add(GEO.box,MM(TR(cx0,BH-.03,cz0),SC(w+.1,.08,h+.1)),col,.05);
     for(const dx of[-w/2+.1,w/2-.1])for(const dz of[-h/2+.1,h/2-.1])s.add(GEO.box,MM(TR(cx0+dx,(BH-.15)/2,cz0+dz),SC(.14,BH-.15,.14)),col.map(v=>v*.6));
-    const gc=col.map(v=>v*.72);for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(wx(x0)-.5+i,BH+.016,cz0),SC(.03,.012,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.016,wz(y0)-.5+j),SC(w,.012,.03)),gc);};
+    const gc=col.map(v=>v*.5);for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(wx(x0)-.5+i,BH+.017,cz0),SC(.05,.014,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,wz(y0)-.5+j),SC(w,.014,.05)),gc);
+    for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2+.02),BH+.02,cz0),SC(.07,.03,h+.14)),col.map(v=>v*.62));s.add(GEO.box,MM(TR(cx0,BH+.02,cz0+e*(h/2+.02)),SC(w+.14,.03,.07)),col.map(v=>v*.62));}};
   for(const b of BENCHES)bench(b.x0,b.y0,b.w,b.h,wood);
   bench(INC.x0,INC.y0,INC.w,INC.h,hx('#8f6b45'));
   {const x0=wx(INC.x0),z0=wz(INC.y0);s.add(GEO.sph2,MM(TR(x0+.6,BH+.05,z0+.8),SC(.75,.32,.6)),hx('#4a3526'));s.add(GEO.sph2,MM(TR(x0+1.1,BH+.02,z0+1.5),SC(.5,.18,.45)),hx('#53402e'));
@@ -729,21 +737,23 @@ function overlay(base,now){
     if(G.boardList.some(o=>!o.seen)){ox.fillStyle='#c8402f';ox.beginPath();ox.arc(q[0],q[1]-r0+bob,r0,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.stroke();ox.fillStyle='#fff';ox.font=`900 ${Math.round(r0*1.3)}px system-ui`;ox.textAlign='center';ox.fillText('!',q[0],q[1]-r0*.55+bob);ox.textAlign='left';}
     if(more)pill(`+${more} more`,q[0]+r0*1.4,q[1]-r0*1.6,'#c8402f',Math.round(fs*.75));}}
   const br=Math.max(10,Math.min(19,T*.36));
-  // each group: frost or heat while it's hurt; a bubble with its crop and count once it's ready, or whenever the waiting truck wants that crop
-  G.bubR=[];
-  for(const o of placed()){const v=zoneTemp(o.zone,base),e=tempEffect(crop(o),v);
-    if(e.dmg)for(const[x,y]of o.cells)for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1,c=proj(wx(x)+(k?.2:-.2),BH+.4+ph*1.1,wz(y));if(!c)continue;ox.globalAlpha=1-ph;
+  // frost or heat over groups being hurt
+  for(const o of placed()){const v=zoneTemp(o.zone,base),e=tempEffect(crop(o),v);if(!e.dmg)continue;
+    for(const[x,y]of o.cells)for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1,c=proj(wx(x)+(k?.2:-.2),BH+.4+ph*1.1,wz(y));if(!c)continue;ox.globalAlpha=1-ph;
       if(v===0){ox.fillStyle='#ffffff';ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText('❄',c[0]-br*.4,c[1]);}
-      else{ox.strokeStyle='#ff7a2a';ox.lineWidth=2.5;ox.beginPath();ox.moveTo(c[0],c[1]);ox.quadraticCurveTo(c[0]+br*.4,c[1]-br*.5,c[0],c[1]-br);ox.stroke();}ox.globalAlpha=1;}
-    const ft=focusTr(),f=Math.min(1,o.prog/o.need),wanted=!!(ft&&remaining(ft,o.crop)>0);if(f<1&&!wanted)continue;
-    const[tx,ty]=topOf(o),q=proj(wx(tx),BH+1.3,wz(ty));if(!q)continue;
-    const h=Math.max(28,Math.min(44,T*.95)),w=h*2.05,x=q[0]-w/2,y=q[1]-h,pulse=wanted?.5+.5*Math.sin(now*5):0;
-    ox.fillStyle='#fffdf6';ox.strokeStyle=wanted?`rgba(29,95,209,${.6+.4*pulse})`:'#0000002a';ox.lineWidth=wanted?3:1.5;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();
-    ox.beginPath();ox.moveTo(q[0]-5,y+h-1);ox.lineTo(q[0],y+h+7);ox.lineTo(q[0]+5,y+h-1);ox.closePath();ox.fill();
-    drawIcon(ox,o.crop,x+h/2+1,y+h/2,h*.78);
-    if(f<1){ox.strokeStyle='#d39a12';ox.lineWidth=3;ox.beginPath();ox.arc(x+h/2+1,y+h/2,h*.45,-1.57,-1.57+6.28*f);ox.stroke();}
-    ox.fillStyle='#2c3b31';ox.font=`900 ${Math.round(h*.46)}px system-ui`;ox.fillText('×'+o.cells.length,x+h+1,y+h*.66);
-    G.bubR.push({o,r:{x,y,w,h:h+8}});}
+      else{ox.strokeStyle='#ff7a2a';ox.lineWidth=2.5;ox.beginPath();ox.moveTo(c[0],c[1]);ox.quadraticCurveTo(c[0]+br*.4,c[1]-br*.5,c[0],c[1]-br);ox.stroke();}ox.globalAlpha=1;}}
+  // one bubble per bench, at the edge nearest you: each crop on it and how many (amber with a ring while some aren't ready; blue when the truck you're working for wants it)
+  G.bubR=[];{const ft=focusTr(),h=Math.max(20,Math.min(30,T*.62)),iw=h*1.95;
+    for(const b of BENCHES){const by={};for(const o of placed())if(o.bench===b.id&&o.cells.length){const e=by[o.crop]=by[o.crop]||{n:0,ready:0,minf:1};e.n+=o.cells.length;const f=Math.min(1,o.prog/o.need);if(f>=1)e.ready+=o.cells.length;e.minf=Math.min(e.minf,f);}
+      const ks=Object.keys(by);if(!ks.length)continue;
+      const cx=wx(b.x0)+(b.w-1)/2,cz=wz(b.y0)+(b.h-1)/2;let q=null;for(const[dx,dz]of[[0,-b.h/2-.15],[0,b.h/2+.15],[-b.w/2-.15,0],[b.w/2+.15,0]]){const p=proj(cx+dx,BH,cz+dz);if(p&&(!q||p[1]>q[1]))q=p;}if(!q)continue;
+      const w=ks.length*iw+8,x=Math.max(2,Math.min(VW-w-2,q[0]-w/2)),y=q[1]+3;
+      ox.fillStyle='#fffdf6dd';ox.strokeStyle='#00000022';ox.lineWidth=1.2;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();
+      ks.forEach((k,i)=>{const e=by[k],ix=x+4+i*iw,want=!!(ft&&remaining(ft,k)>0);
+        if(want){ox.strokeStyle=`rgba(29,95,209,${.55+.45*Math.sin(now*5)})`;ox.lineWidth=2.5;rr2(ix-1,y+1,iw-2,h-2,(h-2)/2);ox.stroke();}
+        drawIcon(ox,k,ix+h/2,y+h/2,h*.78);if(e.ready<e.n){ox.strokeStyle='#d39a12';ox.lineWidth=2.2;ox.beginPath();ox.arc(ix+h/2,y+h/2,h*.44,-1.57,-1.57+6.28*e.minf);ox.stroke();}
+        ox.fillStyle=e.ready<e.n?'#a06e0c':'#2c3b31';ox.font=`900 ${Math.round(h*.46)}px system-ui`;ox.fillText('×'+e.n,ix+h*.98,y+h*.66);
+        G.bubR.push({bench:b.id,crop:k,r:{x:ix,y,w:iw,h}});});}}
   // the truck: what it still wants, and how much longer it'll wait
   G.truckR=G.truckR2=null;if(TV.tr){const tr=TV.tr,bx=wx(DOOR.x)+PARK.dx+TV.x,bz=H/2+PARK.dz;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
     for(const dx of[-2.5,2.7])for(const dy of[0,3])for(const dz of[-1.1,1.1]){const q=proj(bx+dx,dy,bz+dz);if(!q)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
@@ -757,8 +767,15 @@ function overlay(base,now){
       G.truckR2={x,y,w,h};}}
     const nw=performance.now();for(let i=TRUCKFLOAT.length-1;i>=0;i--){const f=TRUCKFLOAT[i],a=(nw-f.t0)/1400;if(a>=1){TRUCKFLOAT.splice(i,1);continue;}const q=proj(bx,2.6+a*2,bz);if(!q)continue;ox.globalAlpha=1-a;ox.fillStyle='#2f8a4e';ox.font=`900 ${Math.round(br*1.4)}px system-ui`;ox.textAlign='center';ox.fillText(f.text,q[0],q[1]);ox.textAlign='left';ox.globalAlpha=1;}}
   // what's in the grower's arms
-  if(G.carry&&G.carryQueue.length){const c=proj(wx(G.pl.x),4.5,wz(G.pl.y));if(c)pill(`then ${G.carryQueue.map(o=>`${o.shape.length} ${CROPS[o.crop].n.toLowerCase()}`).join(', ')}`,c[0],c[1]-fs*1.6,'#2f7a48',Math.round(fs*.72),'c');}
-  if(G.hand.length){const c=proj(wx(G.pl.x),4.3,wz(G.pl.y));if(c)pill(`${G.hand.length}/${HAND_CAP} flats`,c[0],c[1]-fs*1.6,'#1d5fd1',Math.round(fs*.75),'c');}
+  // what the grower is carrying: a group from the potting bench (and the ones still to set down), or flats in their arms
+  {const items=[];if(G.carry){items.push({k:G.carry.o.crop,n:G.carry.shape.length,cur:1,un:G.carry.o.prog<G.carry.o.need});for(const o of G.carryQueue)items.push({k:o.crop,n:o.shape.length,next:1});}
+    else if(G.hand.length){const by={};for(const f of G.hand){const e=by[f.crop]=by[f.crop]||{k:f.crop,n:0,un:0};e.n++;if(f.prog<f.need)e.un=1;}items.push(...Object.values(by));}
+    const c=items.length?proj(wx(G.pl.x),4.6,wz(G.pl.y)):null;
+    if(c){const h=Math.max(24,Math.min(34,T*.72)),iw=h*1.95,cap=G.hand.length?`${G.hand.length}/${HAND_CAP}`:'',cw=cap?h*1.3:0,w=items.length*iw+cw+10,x=Math.max(2,Math.min(VW-w-2,c[0]-w/2)),y=c[1]-h-8;
+      ox.fillStyle='#fffdf6';ox.strokeStyle='#1d5fd1';ox.lineWidth=2.5;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();ox.beginPath();ox.moveTo(c[0]-5,y+h-1);ox.lineTo(c[0],y+h+7);ox.lineTo(c[0]+5,y+h-1);ox.closePath();ox.fill();
+      items.forEach((it,i)=>{const ix=x+5+i*iw;ox.globalAlpha=it.next?.45:1;drawIcon(ox,it.k,ix+h/2,y+h/2,h*.78);ox.fillStyle=it.un?'#a06e0c':'#2c3b31';ox.font=`900 ${Math.round(h*.46)}px system-ui`;ox.fillText('×'+it.n,ix+h*.98,y+h*.66);ox.globalAlpha=1;
+        if(it.next&&i===1){ox.fillStyle='#6b675e';ox.font=`700 ${Math.round(h*.32)}px system-ui`;ox.fillText('next',ix-2,y-3);}});
+      if(cap){ox.fillStyle='#1d5fd1';ox.font=`800 ${Math.round(h*.4)}px system-ui`;ox.fillText(cap,x+w-cw-2,y+h*.64);}}}
   {const nw=performance.now();for(let i=FLOATS.length-1;i>=0;i--){const f=FLOATS[i],a=(nw-f.t0)/1200;if(a>=1){FLOATS.splice(i,1);continue;}const c=proj(wx(f.tx),BH+1.2+a*1.2,wz(f.ty));if(!c)continue;ox.globalAlpha=1-a;ox.fillStyle=f.col;ox.font=`900 ${Math.round(br*1.25)}px system-ui`;ox.fillText(f.text,c[0]-br*.6,c[1]);ox.globalAlpha=1;}}
   // where the grower is headed, and a ring while they work
   const p=G.pl;if(p.path.length){ox.fillStyle='#1d5fd1aa';for(const[x,y]of p.path){const c=proj(wx(x),.05,wz(y));if(c){ox.beginPath();ox.arc(c[0],c[1],3,0,7);ox.fill();}}}
@@ -767,7 +784,7 @@ function overlay(base,now){
 }
 // the rotate button floats beside whatever you're carrying
 function placeRot(){const b=document.getElementById('rotb');if(!G||!G.carry||G.phase!=='week'){b.hidden=true;return;}const gc=ghost();let x,y;
-  if(gc){const bx=cellsBox(gc,BH+.5);x=bx.x1+6;y=bx.y0-46;}else{const c=proj(wx(G.pl.x),3.2,wz(G.pl.y));x=c?c[0]+14:10;y=c?c[1]-40:10;}
+  if(gc){const bx=cellsBox(gc,BH+.5);x=bx.x1+6;y=bx.y0-46;}else{const c=proj(wx(G.pl.x),.4,wz(G.pl.y));x=c?c[0]+18:10;y=c?c[1]-20:10;}
   x=Math.min(VW-48,Math.max(4,x));y=Math.min(VH-48,Math.max(4,y));b.style.left=x+'px';b.style.top=y+'px';b.hidden=false;}
 
 // ============ the clipboard: a work-order sheet brought up into view when you tap an order ============
@@ -1014,7 +1031,7 @@ ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy
   const inC=(b,x,y)=>b&&Math.hypot(x-b.cx,y-b.cy)<=b.r;
   for(const k in G.thR||{}){const R0=G.thR[k];if(inC(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inC(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
   if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){hideBub();loadTruck();draw();return;}
-  for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pullAuto(b.o);draw();return;}
+  for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pullFromBench(b.bench,b.crop);draw();return;}
   if(boardHit(sx,sy)){if(G.carry){toast('Set down what you are carrying first');return;}zoomIn();draw();return;}
   const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
   if(G.carry){
@@ -1111,7 +1128,7 @@ function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
 function intro(){modal(`<h2>Greenhouse in 3D: trucks</h2><p>One spring, March to May. Time runs on its own, about a minute a week; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
   <li><b>Trucks</b> come to the door to pick up flats. The <b>order board</b> in the headhouse shows the coming pickups (a red <b>!</b> means a new one). Tap the board to look closer: each slip shows what the truck wants and a bar for how well what you’re growing covers it, green ready in time, amber at risk, grey still time to pot, red too late.</li>
   <li>Tap the <b>potting bench</b> and choose an order (or <b>grow extra</b>). Its slip is taped to the corner of the potting sheet; pick a shape for each crop it needs, then <b>Pot up</b> pots the whole order. Set the groups down on the benches one after another; shapes lock together. Each crop takes its set number of weeks.</li>
-  <li>When a truck arrives, groups it wants show a <b>bubble</b> with their crop and count. Tap a bubble to pull what the truck needs from that group, or tap single flats to choose which ones. You can carry ${HAND_CAP}. Then tap the truck to hand them over. Trucks won’t wait forever; while one waits the clock slows to a crawl.</li>
+  <li>Each bench has a small <b>bubble</b> listing every crop on it and how many (amber with a ring while some aren’t ready). When a truck arrives, the crops it wants are outlined in blue. Tap a crop in a bench’s bubble to pull what the truck needs from that bench, or tap single flats to choose which ones. You can carry ${HAND_CAP}. Then tap the truck to hand them over. Trucks won’t wait forever; while one waits the clock slows to a crawl.</li>
   <li>Not-ready flats can go on the truck too, but for a fraction of their worth. The <b>load-out cart</b> by the door holds ${STAGE_CAP} flats you can stage ahead of time.</li>
   <li>Three houses, each with a big <b>thermometer</b>: low and blue is Cold, middle and green Warm, high and orange Hot. ▼ and ▲ on top set cooling and heating, one step either way of the weather. ❄ crops are hurt by Hot, 🔥 crops by Cold; hurt plants lose grade.</li></ul>
   <div class="row"><button class="btn go" id="go">Start spring</button></div>`);
