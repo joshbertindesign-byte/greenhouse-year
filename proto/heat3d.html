@@ -19,7 +19,6 @@ button{font:inherit;cursor:pointer}
 #hud .tbar.low b{background:#f2b632}
 #hud .sp{flex:1}
 #ff{background:var(--sun);border:0;border-radius:10px;padding:6px 11px;font-weight:800;color:#3a2a00}
-#bsty{background:#ffffff22;border:0;border-radius:10px;padding:6px 10px;font-weight:800;color:#fff}
 #ff.on{background:#ffd76a;box-shadow:inset 0 0 0 2px #3a2a00}
 #pause{background:#ffffff22;border:0;border-radius:8px;padding:6px 9px;color:#fff}
 #tl{display:block;cursor:pointer;width:100%;height:78px;background:#f4efe2;border-bottom:1px solid var(--line);flex:none}
@@ -753,15 +752,12 @@ function overlay(base,now){
     for(const[x,y]of o.cells)for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1,c=proj(wx(x)+(k?.2:-.2),BH+.4+ph*1.1,wz(y));if(!c)continue;ox.globalAlpha=1-ph;
       if(v===0){ox.fillStyle='#ffffff';ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText('❄',c[0]-br*.4,c[1]);}
       else{ox.strokeStyle='#ff7a2a';ox.lineWidth=2.5;ox.beginPath();ox.moveTo(c[0],c[1]);ox.quadraticCurveTo(c[0]+br*.4,c[1]-br*.5,c[0],c[1]-br);ox.stroke();}ox.globalAlpha=1;}}
-  // bench readouts, in one of three cartoon styles (?bubbles=tray|cloud|balloon): what's on each bench and how many,
-  // amber with a ring while some aren't ready, blue when the truck you're working for wants it; tap a crop to pull it
-  G.bubR=[];{const ft=focusTr(),items=[];
+  // bench signs: a little wooden sign in front of each bench with its number, glowing gold when it has flats on it;
+  // tap it for a tall pill beside the bench, its tail pointing at the bench, counting each flower (tap one to pull it)
+  G.bubR=[];G.signR=[];G.pillR=null;{const ft=focusTr(),items=[];
     for(const b of BENCHES){const by={};for(const o of placed())if(o.bench===b.id&&o.cells.length){const e=by[o.crop]=by[o.crop]||{n:0,ready:0,minf:1};e.n+=o.cells.length;const f=Math.min(1,o.prog/o.need);if(f>=1)e.ready+=o.cells.length;e.minf=Math.min(e.minf,f);}
-      const ks=Object.keys(by);if(!ks.length)continue;const cx=wx(b.x0)+(b.w-1)/2,cz=wz(b.y0)+(b.h-1)/2,a=proj(cx,BH+.15,cz);if(!a)continue;
-      // the bench corner nearest you, for its number sticker or balloon strings
-      let cn=null;for(const sx of[-1,1])for(const sz of[-1,1]){const q=proj(cx+sx*(b.w/2+.05),BH+.05,cz+sz*(b.h/2+.05));if(q&&(!cn||q[1]-q[0]*.2>cn[1]-cn[0]*.2))cn=q;}
-      items.push({b,by,ks,a,cn,no:b.id+1});}
-    if(items.length)drawBenchReadouts(items,ft,base,now,fs);}
+      items.push({b,by,ks:Object.keys(by),no:b.id+1});}
+    drawBenchSigns(items,ft,now);}
   // the next truck's warning at the dock: when, who, and what it's picking up against what you have ready
   G.nextR=null;{const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const q=proj(wx(DOOR.x)+PARK.dx-.2,.6,H/2+PARK.dz);if(q){const d=Math.floor(nt.arr)-today(),when=d<=0?'today':d===1?'tomorrow':`in ${d} days`,sp=nt.arr-G.t<1?9:nt.arr-G.t<2.5?6:3.5,flash=.5+.5*Math.sin(now*sp);
     const r=Math.max(16,Math.min(24,T*.5)),iw=r*3.6,w=Math.max(nt.wants.length*iw+18,r*9),h=r*2.1+38,x=Math.max(4,Math.min(VW-w-4,q[0]-w/2)),y=Math.max(4,q[1]-h-6);
@@ -799,66 +795,52 @@ function overlay(base,now){
   if(p.work>0){const c=proj(wx(p.x),2.6,wz(p.y));if(c){ox.strokeStyle='#1d5fd1';ox.lineWidth=4;ox.beginPath();ox.arc(c[0],c[1],br,-1.57,-1.57+6.28*(1-p.work/ACT_T[p.workAct]));ox.stroke();}}
   placeRot();
 }
-// ---- bench readouts: three cartoon styles to compare ----
-let BSTYLE=Q.get('bubbles')||'tray';window.setBubbles=v=>{BSTYLE=v;if(G)draw();};
+// ---- bench signs and their pills ----
 const INK2='#2c3b31',CREAM='#fffaf0';
 function circ(x,y,r){ox.beginPath();ox.arc(x,y,r,0,7);}
-function sticker(x,y,r,n){ox.fillStyle='rgba(0,0,0,.22)';circ(x+1.5,y+2.5,r);ox.fill();ox.fillStyle='#ffd34d';circ(x,y,r);ox.fill();ox.strokeStyle=INK2;ox.lineWidth=2.4;ox.stroke();
-  ox.fillStyle=INK2;ox.font=`900 ${Math.round(r*1.25)}px system-ui`;ox.textAlign='center';ox.fillText(String(n),x,y+r*.45);ox.textAlign='left';}
-function puffy(x,y,w,h,fill){ox.fillStyle='rgba(0,0,0,.18)';rr2(x+2,y+4,w,h,h/2);ox.fill();ox.fillStyle=fill||CREAM;rr2(x,y,w,h,h/2);ox.fill();ox.strokeStyle=INK2;ox.lineWidth=2.6;ox.stroke();}
-// a row of crop entries (picture and count), with their tap areas
-function crops(it,x,y,h,ft,now){const iw=h*1.95;it.ks.forEach((k,i)=>{const e=it.by[k],ix=x+i*iw,want=!!(ft&&remaining(ft,k)>0);
-    if(want){ox.strokeStyle=`rgba(29,95,209,${.55+.45*Math.sin(now*5)})`;ox.lineWidth=3;rr2(ix-1,y+2,iw-2,h-4,(h-4)/2);ox.stroke();}
-    drawIcon(ox,k,ix+h/2,y+h/2,h*.8);if(e.ready<e.n){ox.strokeStyle='#d39a12';ox.lineWidth=2.4;ox.beginPath();ox.arc(ix+h/2,y+h/2,h*.45,-1.57,-1.57+6.28*e.minf);ox.stroke();}
-    ox.fillStyle=e.ready<e.n?'#a06e0c':INK2;ox.font=`900 ${Math.round(h*.5)}px system-ui`;ox.fillText('×'+e.n,ix+h*.98,y+h*.68);G.bubR.push({bench:it.b.id,crop:k,r:{x:ix,y,w:iw,h}});});return it.ks.length*iw;}
-// the open space beside the greenhouse: below it on wide screens, above it on tall ones
-function openSpace(fs){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const add=q=>{if(!q)return;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);};
-  for(const x of[-W/2,W/2])for(const y of[0,4.4])for(const z of[-H/2,H/2+PARK.dz+1.2])add(proj(x,y,z));// the truck bay counts as play area toofor(const t of THM){const m=xf(thM(t),[0,TUBE0+TUBEH+.45,0,1]),q=proj(m[0],m[1],m[2]);if(q)add([q[0],q[1]-fs*2.8]);}
-  const tall=VH>VW;return{x0,x1,y0,y1,side:tall?(y0>VH-y1?'above':'below'):(VH-y1>y0?'below':'above')};}
-// lay items out in rows across the open side, each as near its bench's x as the row allows
-function rowsLayout(items,wOf,h,os,gap){const rs=[[]];let used=0;for(const it of items.slice().sort((p,q)=>p.a[0]-q.a[0])){const w=wOf(it);if(used&&used+w+gap>VW-16){rs.push([]);used=0;}rs[rs.length-1].push(it);used+=w+gap;}
-  rs.forEach((rw,ri)=>{const y=os.side==='below'?os.y1+14+ri*(h+gap):Math.max(os.pad||6,os.y0-14-rs.length*(h+gap))+ri*(h+gap);let px=8;for(const it of rw){const w=wOf(it);it.x=Math.max(px,Math.min(VW-8-w,it.a[0]-w/2));px=it.x+w+gap;it.y=y;it.w=w;it.ri=ri;it.nr=rs.length;}
-    for(let k=rw.length-1,lim=VW-8;k>=0;k--){const it=rw[k];if(it.x+it.w>lim)it.x=lim-it.w;lim=it.x-gap;}});}
-function drawBenchReadouts(items,ft,base,now,fs){const os=openSpace(fs);
-  // as big as the open space allows: shrink until every row fits between the greenhouse and the screen's edge
-  const room=os.side==='below'?VH-os.y1-18:os.y0-20;let U=Math.max(24,Math.min(46,VW*.085,VH*.06));
-  const need=u=>{const lay=BSTYLE==='balloon'?[it=>it.ks.length*u*1.25+u*.4,u*2.4,u*.5]:BSTYLE==='cloud'?[it=>it.ks.length*u*1.95+u*1.25,u*1.3,u*.55]:[it=>it.ks.length*u*1.95+u*1.15,u,u*.4];let rows=1,used=0;for(const it of items.slice().sort((p,q)=>p.a[0]-q.a[0])){const w=lay[0](it);if(used&&used+w+lay[2]>VW-16){rows++;used=0;}used+=w+lay[2];}return rows*(lay[1]+lay[2]);};
-  while(U>22&&need(U)>room)U*=.9;
-  // every style numbers the benches with a sticker at the bench's front corner, matching the number on its readout
-  const sr=U*.36;for(const it of items)if(it.cn)sticker(it.cn[0],it.cn[1],sr,it.no);
-  if(BSTYLE==='balloon'){
-    // balloon bunches: one balloon per crop in the crop's colour, strings gathered to the bench's numbered tag below
-    const rb=U*.58,bw=rb*2.15,gap=U*.5,hh=rb*2+U*1.25;rowsLayout(items,it=>it.ks.length*bw+rb*.7,hh,os,gap);
-    for(const it of items){const n=it.ks.length,kx=it.x+(it.w-rb*.7)/2,ky=it.y+hh-U*.4;
-      const pos=it.ks.map((k,i)=>{const off=i-(n-1)/2;return[kx+off*bw,it.y+rb+Math.abs(off)*rb*.35+Math.sin(now*1.6+it.no*2+i)*2.5];});
-      ox.strokeStyle='rgba(44,59,49,.55)';ox.lineWidth=1.6;for(const[bx,by]of pos){ox.beginPath();ox.moveTo(bx,by+rb*1.1);ox.quadraticCurveTo(bx+(kx-bx)*.2+4,(by+ky)/2+6,kx,ky);ox.stroke();}
-      it.ks.forEach((k,i)=>{const e=it.by[k],[bx,by]=pos[i];
-        ox.fillStyle='rgba(0,0,0,.18)';ox.beginPath();ox.ellipse(bx+2,by+4,rb*.92,rb,0,0,7);ox.fill();
-        ox.fillStyle=shade(CROPS[k].col,.62);ox.beginPath();ox.ellipse(bx,by,rb*.92,rb,0,0,7);ox.fill();ox.strokeStyle=INK2;ox.lineWidth=2.6;ox.stroke();
-        ox.fillStyle='rgba(255,255,255,.65)';ox.beginPath();ox.ellipse(bx-rb*.4,by-rb*.45,rb*.15,rb*.26,-.5,0,7);ox.fill();
-        ox.fillStyle=shade(CROPS[k].col,.35);ox.strokeStyle=INK2;ox.lineWidth=1.6;ox.beginPath();ox.moveTo(bx,by+rb*.98);ox.lineTo(bx-rb*.16,by+rb*1.14);ox.lineTo(bx+rb*.16,by+rb*1.14);ox.closePath();ox.fill();ox.stroke();
-        drawIcon(ox,k,bx,by-rb*.06,rb*1.1);if(e.ready<e.n){ox.strokeStyle='#d39a12';ox.lineWidth=2.6;ox.beginPath();ox.arc(bx,by,rb*.74,-1.57,-1.57+6.28*e.minf);ox.stroke();}
-        if(ft&&remaining(ft,k)>0){ox.strokeStyle=`rgba(29,95,209,${.55+.45*Math.sin(now*5)})`;ox.lineWidth=3.5;ox.beginPath();ox.ellipse(bx,by,rb*1.1,rb*1.18,0,0,7);ox.stroke();}
-        const t='×'+e.n;ox.font=`900 ${Math.round(rb*.6)}px system-ui`;const tw=ox.measureText(t).width+10,th=rb*.8,tx=bx+rb*.3,ty=by-rb*1.05;
-        puffy(tx,ty,tw,th,e.ready<e.n?'#fff1cf':CREAM);ox.fillStyle=e.ready<e.n?'#a06e0c':INK2;ox.fillText(t,tx+5,ty+th*.74);
-        G.bubR.push({bench:it.b.id,crop:k,r:{x:bx-rb,y:by-rb,w:rb*2,h:rb*2.2}});});
-      sticker(kx,ky,U*.36,it.no);}
-    return;}
-  if(BSTYLE==='cloud'){
-    // thought clouds: scalloped, the front row with a trail of dots toward its bench that stops at the greenhouse's edge
-    const h=U,gap=U*.55;os.pad=h*.32;rowsLayout(items,it=>it.ks.length*h*1.95+h*1.25,h*1.3,os,gap);
-    for(const it of items){const bob=Math.sin(now*1.4+it.no)*2,x=it.x,y=it.y+bob,w=it.w,cs=[];
-      for(let k=0,n=Math.max(2,Math.round(w/(h*.75)));k<=n;k++){const fx=x+h*.35+k*(w-h*.7)/n;cs.push([fx,y+h*.24,h*(k%2?.4:.5)]);cs.push([fx,y+h*.8,h*(k%2?.36:.3)]);}cs.push([x+h*.3,y+h*.52,h*.5]);cs.push([x+w-h*.3,y+h*.52,h*.5]);
-      if(it.ri===(os.side==='below'?0:it.nr-1)){const below=os.side==='below',sx=Math.max(x+h*.6,Math.min(x+w-h*.6,it.a[0])),sy=below?y-h*.2:y+h*1.2,ang=Math.atan2(it.a[1]-sy,it.a[0]-sx),edge=below?os.y1:os.y0;
-        [[h*.35,h*.17],[h*.72,h*.12],[h*1.02,h*.08]].forEach(([d,r])=>{const px=sx+Math.cos(ang)*d,py=sy+Math.sin(ang)*d;if(below?py<edge+r:py>edge-r)return;ox.fillStyle=CREAM;circ(px,py,r);ox.fill();ox.strokeStyle=INK2;ox.lineWidth=2.2;ox.stroke();});}
-      ox.fillStyle='rgba(0,0,0,.16)';for(const[a,b,r]of cs){circ(a+2,b+4,r);ox.fill();}
-      ox.strokeStyle=INK2;ox.lineWidth=5.4;for(const[a,b,r]of cs){circ(a,b,r);ox.stroke();}ox.fillStyle=CREAM;for(const[a,b,r]of cs){circ(a,b,r);ox.fill();}ox.fillRect(x+h*.3,y+h*.2,w-h*.6,h*.65);
-      sticker(x+h*.45,y+h*.52,h*.36,it.no);crops(it,x+h*1.0,y,h,ft,now);}
-    return;}
-  // tray (default): a puffy chip per bench, its number up front, in the open space; nothing drawn across the greenhouse
-  const h=U,gap=U*.4;rowsLayout(items,it=>it.ks.length*h*1.95+h*1.15,h,os,gap);
-  for(const it of items){puffy(it.x,it.y,it.w,h);sticker(it.x+h*.5,it.y+h/2,h*.36,it.no);crops(it,it.x+h*1.05,it.y,h,ft,now);}
-}
+function drawBenchSigns(items,ft,now){let open=null;const taken=[];
+  if(G.openBench!=null&&!(items.find(it=>it.b.id===G.openBench)||{ks:[]}).ks.length)G.openBench=null;
+  for(const it of items){const b=it.b,cx=wx(b.x0)+(b.w-1)/2,cz=wz(b.y0)+(b.h-1)/2;
+    // the bench's front: the aisle side lowest on screen (nearest you), where you'd walk up to it
+    let fr=null;for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const ex=cx+dx*(b.w/2+.05),ez=cz+dz*(b.h/2+.05),q=proj(ex,BH*.8,ez);if(!q)continue;
+      let aisle=0;for(let k=0;k<(dx?b.h:b.w);k++){const tx=dx?(dx>0?b.x0+b.w:b.x0-1):b.x0+k,ty=dz?(dz>0?b.y0+b.h:b.y0-1):b.y0+k;if(tile(tx,ty)==='.')aisle++;}
+      // two benches facing across one aisle would put their signs side by side: the second takes another side
+      const clash=taken.some(t=>Math.hypot(t[0]-q[0],t[1]-q[1])<44);const sc=(aisle?1e5:0)+(clash?0:5e4)+q[1];if(!fr||sc>fr.sc)fr={q,ex,ez,dx,dz,sc};}if(!fr)continue;taken.push(fr.q);
+    const foot=proj(fr.ex,0,fr.ez),side=proj(fr.ex+(fr.dz?1:0),BH*.8,fr.ez+(fr.dx?1:0)),u=side?Math.hypot(side[0]-fr.q[0],side[1]-fr.q[1]):30;
+    const sw=Math.max(26,Math.min(46,u*.95)),sh=sw*.68,x=fr.q[0]-sw/2,y=fr.q[1]-sh*.5,has=it.ks.length>0,want=has&&ft&&it.ks.some(k=>remaining(ft,k)>0),isOpen=G.openBench===b.id;
+    // the post
+    if(foot){ox.fillStyle='#6b4423';ox.strokeStyle=INK2;ox.lineWidth=1.6;const pw=Math.max(3,sw*.12);ox.beginPath();ox.rect(fr.q[0]-pw/2,y+sh-2,pw,Math.max(4,foot[1]-(y+sh)+2));ox.fill();ox.stroke();}
+    // the glow: gold when there's something to look at, brighter while its pill is open
+    if(has){const g=isOpen?1:.55+.45*Math.sin(now*2.4+it.no);ox.save();ox.shadowColor=want?`rgba(60,140,255,${.6+.4*g})`:`rgba(255,196,40,${.55+.45*g})`;ox.shadowBlur=10+10*g;ox.fillStyle=want?'#cfe2ff':'#ffe28a';rr2(x-3,y-3,sw+6,sh+6,7);ox.fill();ox.restore();}
+    // the plank, with its grain, nails and painted number
+    ox.fillStyle='rgba(0,0,0,.2)';rr2(x+1.5,y+3,sw,sh,5);ox.fill();
+    const gr=ox.createLinearGradient(0,y,0,y+sh);gr.addColorStop(0,has?'#d9a066':'#bfa185');gr.addColorStop(1,has?'#b47a42':'#9c8268');ox.fillStyle=gr;rr2(x,y,sw,sh,5);ox.fill();
+    ox.strokeStyle='rgba(90,55,25,.35)';ox.lineWidth=1;for(const f of[.3,.62]){ox.beginPath();ox.moveTo(x+4,y+sh*f);ox.bezierCurveTo(x+sw*.35,y+sh*f-2,x+sw*.6,y+sh*f+2,x+sw-4,y+sh*f);ox.stroke();}
+    ox.strokeStyle=INK2;ox.lineWidth=2.4;rr2(x,y,sw,sh,5);ox.stroke();
+    ox.fillStyle='#5a4632';for(const nx of[x+sw*.13,x+sw*.87]){circ(nx,y+sh*.22,1.6);ox.fill();}
+    ox.fillStyle=has?'#fff6dc':'#e9dccb';ox.strokeStyle=INK2;ox.lineWidth=3;ox.font=`900 ${Math.round(sh*.78)}px system-ui`;ox.textAlign='center';ox.lineJoin='round';ox.strokeText(String(it.no),fr.q[0],y+sh*.8);ox.fillText(String(it.no),fr.q[0],y+sh*.8);ox.textAlign='left';
+    if(has)G.signR.push({bench:b.id,r:{x:x-8,y:y-8,w:sw+16,h:sh+16}});
+    if(isOpen){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const sx of[-1,1])for(const sz of[-1,1]){const q=proj(cx+sx*b.w/2,BH,cz+sz*b.h/2);if(q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}}open={it,x0,x1,y0,y1};}}
+  if(open)drawBenchPill(open,ft,now);}
+// the pill: one row per flower, top to bottom, beside the bench with a speech-bubble tail pointing at it
+function drawBenchPill({it,x0,x1,y0,y1},ft,now){const rh=Math.max(34,Math.min(46,VW*.1)),pw=rh*2.25,pad=rh*.3,hd=rh*.62,ph=hd+it.ks.length*rh+pad,gap=rh*.55;
+  const right=x1+gap+pw<VW-8||(VW-x1)>=x0;let px=right?x1+gap:x0-gap-pw;px=Math.max(8,Math.min(VW-8-pw,px));
+  let py=(y0+y1)/2-ph/2;py=Math.max(8,Math.min(VH-8-ph,py));const ty=Math.max(py+rh*.5,Math.min(py+ph-rh*.5,(y0+y1)/2)),tipX=right?Math.max(px-gap+4,x1-rh*.2):Math.min(px+pw+gap-4,x0+rh*.2);
+  const body=()=>{rr2(px,py,pw,ph,rh*.5);ox.moveTo(right?px+2:px+pw-2,ty-rh*.22);ox.lineTo(tipX,ty);ox.lineTo(right?px+2:px+pw-2,ty+rh*.22);};
+  ox.save();ox.translate(2,4);ox.fillStyle='rgba(0,0,0,.2)';body();ox.fill();ox.restore();
+  ox.fillStyle=CREAM;body();ox.fill();ox.strokeStyle=INK2;ox.lineWidth=3;ox.lineJoin='round';body();ox.stroke();
+  // cover the seam where the tail meets the pill
+  ox.fillStyle=CREAM;ox.fillRect(right?px-1:px+pw-3,ty-rh*.2,4,rh*.4);
+  // header: the bench's number on a little plank
+  const bw=rh*.9,bh=hd*.78;ox.fillStyle='#c98f55';rr2(px+pw/2-bw/2,py+hd*.2,bw,bh,4);ox.fill();ox.strokeStyle=INK2;ox.lineWidth=2;ox.stroke();
+  ox.fillStyle='#fff6dc';ox.font=`900 ${Math.round(bh*.8)}px system-ui`;ox.textAlign='center';ox.lineWidth=2.6;ox.strokeText(String(it.no),px+pw/2,py+hd*.2+bh*.8);ox.fillText(String(it.no),px+pw/2,py+hd*.2+bh*.8);ox.textAlign='left';
+  G.pillR={x:px,y:py,w:pw,h:ph};
+  it.ks.forEach((k,i)=>{const e=it.by[k],ry=py+hd+i*rh,ix=px+rh*.62,iy=ry+rh/2,want=!!(ft&&remaining(ft,k)>0);
+    if(i){ox.strokeStyle='rgba(44,59,49,.15)';ox.lineWidth=1;ox.beginPath();ox.moveTo(px+rh*.3,ry);ox.lineTo(px+pw-rh*.3,ry);ox.stroke();}
+    if(want){ox.strokeStyle=`rgba(29,95,209,${.55+.45*Math.sin(now*5)})`;ox.lineWidth=3;rr2(px+5,ry+3,pw-10,rh-6,(rh-6)/2);ox.stroke();}
+    drawIcon(ox,k,ix,iy,rh*.78);if(e.ready<e.n){ox.strokeStyle='#d39a12';ox.lineWidth=2.6;ox.beginPath();ox.arc(ix,iy,rh*.42,-1.57,-1.57+6.28*e.minf);ox.stroke();}
+    ox.fillStyle=e.ready<e.n?'#a06e0c':INK2;ox.font=`900 ${Math.round(rh*.5)}px system-ui`;ox.fillText('×'+e.n,ix+rh*.5,iy+rh*.18);
+    G.bubR.push({bench:it.b.id,crop:k,r:{x:px,y:ry,w:pw,h:rh}});});}
 // the rotate button floats beside whatever you're carrying
 function placeRot(){const b=document.getElementById('rotb');if(!G||!G.carry||G.phase!=='week'){b.hidden=true;return;}const gc=ghost();let x,y;
   if(gc){const bx=cellsBox(gc,BH+.5);x=bx.x1+6;y=bx.y0-46;}else{const c=proj(wx(G.pl.x),.4,wz(G.pl.y));x=c?c[0]+18:10;y=c?c[1]-20:10;}
@@ -1110,6 +1092,9 @@ ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy
   if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){hideBub();loadTruck();draw();return;}
   if(G.nextR&&inR(G.nextR,sx,sy)){G.nextR.tr.seen=1;showBub(G.nextR.tr,'truck');draw();return;}
   for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pullFromBench(b.bench,b.crop);draw();return;}
+  if(G.pillR&&inR(G.pillR,sx,sy))return;
+  for(const g of G.signR||[])if(inR(g.r,sx,sy)){G.openBench=G.openBench===g.bench?null:g.bench;draw();return;}
+  if(G.openBench!=null){G.openBench=null;draw();}
   if(boardHit(sx,sy)){if(G.carry){toast('Set down what you are carrying first');return;}zoomIn();draw();return;}
   const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
   if(G.carry){
@@ -1131,8 +1116,8 @@ $('rotb').addEventListener('click',e=>{e.stopPropagation();rotateCarry();});
 addEventListener('keydown',e=>{if(!G)return;if((e.key==='r'||e.key==='R')&&G.carry)rotateCarry();});
 
 // ============ HUD and the timeline ============
-function hud(){$('hud').innerHTML=`<span class="wk" id="date"></span><span class="cash" id="cash"></span><span class="sp"></span><button id="bsty" title="Try the bench readout styles">Bubbles ${{tray:'A',cloud:'B',balloon:'C'}[BSTYLE]||'A'}</button><button id="ff" class="${G.ff>1?'on':''}">${G.ff>1?'⏩ Fast':'⏩'}</button><button id="pause">${G.paused?'▶ Play':'⏸'}</button>`;
-  $('ff').onclick=()=>{G.ff=G.ff>1?1:FF;hud();};$('bsty').onclick=()=>{const L=['tray','cloud','balloon'];setBubbles(L[(L.indexOf(BSTYLE)+1)%3]);hud();};$('pause').onclick=()=>{G.paused=!G.paused;hud();};hudTxt='';hudLive();}
+function hud(){$('hud').innerHTML=`<span class="wk" id="date"></span><span class="cash" id="cash"></span><span class="sp"></span><button id="ff" class="${G.ff>1?'on':''}">${G.ff>1?'⏩ Fast':'⏩'}</button><button id="pause">${G.paused?'▶ Play':'⏸'}</button>`;
+  $('ff').onclick=()=>{G.ff=G.ff>1?1:FF;hud();};$('pause').onclick=()=>{G.paused=!G.paused;hud();};hudTxt='';hudLive();}
 let hudTxt='';function hudLive(){const d=today(),t=`${dateOf(G.t)}|${fmt(G.cash)}`;if(t===hudTxt||!$('date'))return;hudTxt=t;
   $('date').textContent=`${dateOf(G.t)} · day ${d+1} of ${DAYS}`;$('cash').textContent=fmt(G.cash);}
 // a strip of the coming four weeks that scrolls as time runs: the temperature as a stepped band, today as a line,
