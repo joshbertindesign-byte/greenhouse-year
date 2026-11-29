@@ -15,6 +15,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#dfe6dc;font-family:sy
 #foot{position:fixed;left:12px;bottom:14px;width:calc(100vw - 262px);min-width:124px;max-width:420px;display:flex;flex-direction:column;gap:6px;z-index:3}
 #done{font:inherit;font-weight:900;font-size:17px;padding:12px 8px;border-radius:14px;border:3px solid var(--ink);background:#5cc27c;color:#123b20;box-shadow:0 5px 0 #2a7a45;cursor:pointer;white-space:nowrap}
 #done:disabled{background:#cfd6cf;color:#7d877f;box-shadow:0 5px 0 #a8b0a9}
+#hint{font-weight:800;font-size:11px;line-height:1.25;color:#2c3b31;background:rgba(255,250,240,.9);border:2px solid var(--ink);border-radius:10px;padding:3px 8px;align-self:flex-start}
 #arms{font-weight:900;font-size:11px;display:flex;align-items:center;gap:3px;align-self:flex-start;background:rgba(255,250,240,.9);border:2px solid var(--ink);border-radius:999px;padding:2px 8px}
 #arms i{width:13px;height:13px;border-radius:3px;border:2px solid var(--ink);background:#fff}#arms i.f{background:#5cc27c}
 /* the crop drawer on the right edge */
@@ -45,7 +46,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#dfe6dc;font-family:sy
 <body>
 <canvas id="gl"></canvas><canvas id="ov"></canvas>
 <div id="hud"><h1>🪴 Potting bench</h1><div id="cash"></div></div>
-<div id="foot"><div id="arms"></div><button id="done" disabled>Pot up</button></div>
+<div id="foot"><div id="hint">drag a full tray onto a bench,<br>or tap its outline</div><button id="done" disabled>Place all</button></div>
 <div id="drawer"><div id="handle">⟩</div><div id="chips"></div></div>
 <div id="clip"><div class="board"><div class="clamp"></div><canvas id="slipc"></canvas><div class="flip"><b data-flip="-1">◀</b><span id="oN"></span><b data-flip="1">▶</b></div></div></div>
 <img id="plugG" alt="">
@@ -181,7 +182,8 @@ const PRESET=[{b:0,k:'pansy',s:'sq',at:[0,0],g:.9},{b:0,k:'marigold',s:'tri',at:
   {b:2,k:'snap',s:'P',at:[2,1],g:.7},{b:2,k:'tomato',s:'duo',at:[0,0],g:.3},{b:3,k:'pansy',s:'vee',at:[2,2],g:.2},{b:4,k:'tomato',s:'sq',at:[0,0],g:1},{b:4,k:'tomato',s:'sq',at:[2,0],g:1},{b:4,k:'pansy',s:'tri',at:[0,3],g:.5}]
   .map(f=>({...f,cells:SHAPES[f.s].map(([a,c])=>[f.at[0]+a,f.at[1]+c])}));
 const ghCell=(b,i,j)=>[b.cx+i-1.5,b.cz+j-1.5];
-const takenGH=(bid,i,j,extra)=>PRESET.some(f=>f.b===bid&&f.cells.some(c=>c[0]===i&&c[1]===j))||extra.some(g=>g.b===bid&&g.cells.some(c=>c[0]===i&&c[1]===j));
+let FLATS=PRESET.map(f=>({...f}));
+const takenGH=(bid,i,j,extra)=>FLATS.some(f=>f.b===bid&&f.cells.some(c=>c[0]===i&&c[1]===j))||extra.some(g=>g.b===bid&&g.cells.some(c=>c[0]===i&&c[1]===j));
 function layout(portrait){PORTRAIT=portrait;
   if(!portrait){MAT={x:0,z:0,w:10.4,d:4};SLOTS=[-3.4,0,3.4].map(x=>({x,z:MAT.z}));SLOT_W=3.2;MS=.95;
     PILES=POT_SHAPES.map((k,i)=>({k,x:-4.65+i*1.55,z:3.4}));TS=.42;BENCH={x0:-5.7,x1:5.7,z0:-2.4,z1:4.6};TILT=.72;
@@ -276,12 +278,27 @@ function onPlane(sx,sy,y){const nx=sx/VW*2-1,ny=1-sy/VH*2,a=xf(IVP,[nx,ny,-1,1])
   const t=(y-p0[1])/(p1[1]-p0[1]);return[p0[0]+(p1[0]-p0[0])*t,y,p0[2]+(p1[2]-p0[2])*t];}
 
 // ======== what's where: trays on the mat as living objects that ease into place ========
-const cellsOf=(t,cx,cz,s=1)=>{const[w,h]=dims(SHAPES[t.shape]);return SHAPES[t.shape].map(([a,b])=>[cx+(a-(w-1)/2)*s,cz+(b-(h-1)/2)*s]);};
+const cellsOf=(t,cx,cz,s=1)=>{const sh=t.rel||SHAPES[t.shape],[w,h]=dims(sh);return sh.map(([a,b])=>[cx+(a-(w-1)/2)*s,cz+(b-(h-1)/2)*s]);};
 function newTray(k){return{shape:k,plants:SHAPES[k].map(()=>null),pt:SHAPES[k].map(()=>0),pos:[0,0,0]};}
 const now=()=>performance.now();
-function drawTray(t,x,y,z,s,opt={}){const ps=cellsOf(t,x,z,s);ps.forEach(([cx,cz],i)=>{drawMesh(CELLM,MM(TR(cx,y,cz),SC(s,s,s)),{tray:opt.tray});
+function drawTray(t,x,y,z,s,opt={}){const ps=cellsOf(t,x,z,s);ps.forEach(([cx,cz],i)=>{drawMesh(CELLM,MM(TR(cx,y,cz),SC(s,s,s)),{tray:opt.tray,over:opt.over});
   if(t.plants&&t.plants[i]){drawMesh(SOILM,MM(TR(cx,y,cz),SC(s,s,s)));const g=Math.max(.01,Math.min(1.35,(now()-t.pt[i])/180));const e=g<1?g*g*(3-2*g)*1.25:1+Math.max(0,.25-(g-1)*1.2);drawMesh(PLANTM,MM(TR(cx,y,cz),SC(s*e,s*e,s*e)),{bloom:hx(CROPS[t.plants[i]].col)});}});}
 let drag=null,flying=[],GHOSTS=[];
+const turn=sh=>{const r=sh.map(([a,c])=>[-c,a]),mx=Math.min(...r.map(c=>c[0])),my=Math.min(...r.map(c=>c[1]));return r.map(([a,c])=>[a-mx,c-my]);};
+// the bench and cell under a point on the floor plane
+function benchCell(p){const b=GH.find(b=>Math.abs(p[0]-b.cx)<2.1&&Math.abs(p[2]-b.cz)<2.1);if(!b)return null;return{b,i:Math.max(0,Math.min(3,Math.floor(p[0]-(b.cx-2)))),j:Math.max(0,Math.min(3,Math.floor(p[2]-(b.cz-2))))};}
+// where a tray would land around that cell, turned if it has to be (null if it can't fit there)
+function spotAt(t,bc){let sh=SHAPES[t.shape].map(a=>a.slice());for(let r=0;r<4;r++){const[w,h]=dims(sh);const ax=Math.max(0,Math.min(4-w,bc.i-Math.floor((w-1)/2))),ay=Math.max(0,Math.min(4-h,bc.j-Math.floor((h-1)/2)));
+    const cs=sh.map(([a,c])=>[ax+a,ay+c]);if(cs.every(([a,c])=>!takenGH(bc.b.id,a,c,[])))return{b:bc.b.id,cells:cs,rel:sh};sh=turn(sh);}return null;}
+const spotCenter=sp=>{const b=GH[sp.b],n=sp.cells.length;return ghCell(b,sp.cells.reduce((a,c)=>a+c[0],0)/n,sp.cells.reduce((a,c)=>a+c[1],0)/n);};
+// set a full tray down on a bench: plugs paid for now, and the order counts it
+function placeTray(t,sp,from){const k=trayCrop(t),cost=t.plants.length*plugCost(k);if(S.cash<cost){toast('Not enough cash for the plugs');return false;}
+  S.cash-=cost;const fl={b:sp.b,k,cells:sp.cells,g:.04,s:t.shape};FLATS.push({...fl,pending:1});
+  const[cx,cz]=spotCenter(sp);flying.push({t:{...t,rel:sp.rel},from,to:[cx,0,cz,1],t0:now(),done:()=>{const f=FLATS.find(f=>f.pending&&f.cells===sp.cells);if(f){delete f.pending;f.t0=now();}}});
+  const o=S.orders[S.sel],l=o.lines.find(l=>l.crop===k);if(l)l.done+=t.plants.length;
+  if(o.lines.every(l=>l.done>=l.n)){const extra=o.lines.reduce((a,l)=>a+Math.max(0,l.done-l.n),0);let msg=`${o.cust}: all potted and placed${extra?`, ${extra} extra`:''}`;
+    const nx=S.orders.findIndex((q,i)=>i!==S.sel&&q.lines.some(l=>l.done<l.n));if(nx>=0){S.sel=nx;msg+=` · next: ${S.orders[nx].cust}`;}toast(msg);}
+  if(navigator.vibrate)navigator.vibrate(12);hud();return true;}
 // where each tray on the mat would go, in order: the first free spot on the benches, turned if it has to be
 function ghosts(){const out=[];S.mat.forEach((t,slot)=>{if(!t)return;let s0=SHAPES[t.shape].map(a=>a.slice()),got=null;
   for(let r=0;r<4&&!got;r++){const[w,h]=dims(s0);for(const b of GH){for(let j=0;j<=4-h&&!got;j++)for(let i=0;i<=4-w&&!got;i++){const cs=s0.map(([a,c])=>[i+a,j+c]);if(cs.every(([a,c])=>!takenGH(b.id,a,c,out)))got={b:b.id,cells:cs};}if(got)break;}s0=s0.map(([a,c])=>[-c,a]);const mx=Math.min(...s0.map(c=>c[0])),my=Math.min(...s0.map(c=>c[1]));s0=s0.map(([a,c])=>[a-mx,c-my]);}
@@ -289,7 +306,7 @@ function ghosts(){const out=[];S.mat.forEach((t,slot)=>{if(!t)return;let s0=SHAP
 function frame(){if(slipDirty)drawSlip();S.view+=(S.viewTo-S.view)*.2;setCam();
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VP);gl.uniform3fv(UNI.eye,EYE);
   drawMesh(GHM,I4());
-  for(const f of PRESET){const b=GH[f.b],sc=.5+.5*f.g;for(const[i,j]of f.cells){const[x,z]=ghCell(b,i,j);drawMesh(CELLM,TR(x,0,z));drawMesh(SOILM,TR(x,0,z));drawMesh(f.g>=.6?PLANTM:PLANTL,MM(TR(x,0,z),SC(sc,sc,sc)),{bloom:hx(CROPS[f.k].col)});}}
+  for(const f of FLATS){if(f.pending)continue;const b=GH[f.b],sc=.6+.4*f.g,dy=f.t0?Math.max(0,1-(now()-f.t0)/220):0;for(const[i,j]of f.cells){const[x,z]=ghCell(b,i,j);if(dy){const y=dy*dy*.8;drawMesh(CELLM,TR(x,y,z));drawMesh(SOILM,TR(x,y,z));drawMesh(PLANTM,MM(TR(x,y,z),SC(sc,sc,sc)),{bloom:hx(CROPS[f.k].col)});continue;}drawMesh(CELLM,TR(x,0,z));drawMesh(SOILM,TR(x,0,z));drawMesh(PLANTM,MM(TR(x,0,z),SC(sc,sc,sc)),{bloom:hx(CROPS[f.k].col)});}}
   GHOSTS=ghosts();const gp=.5+.5*Math.sin(now()/220);for(const g of GHOSTS)for(const[i,j]of g.cells){const[x,z]=ghCell(GH[g.b],i,j);drawMesh(GLOWM,MM(TR(x,.02,z),SC(.9,1.5,.9)),{over:[...(g.crop?hx(CROPS[g.crop].col):[1,1,1]),.55+.4*gp]});}
   drawMesh(BENCHM,I4());drawMesh(MATM,I4());
   // tray piles: a real stack per shape, or a crate when you're out
@@ -298,9 +315,10 @@ function frame(){if(slipDirty)drawSlip();S.view+=(S.viewTo-S.view)*.2;setCam();
   // trays on the mat ease into their spots
   S.mat.forEach((t,i)=>{if(!t)return;const g=[SLOTS[i].x,.08,SLOTS[i].z];t.pos=t.pos.map((v,j)=>v+(g[j]-v)*.25);drawTray(t,t.pos[0],t.pos[1],t.pos[2],MS);});
   // potted trays flying off to your arms
-  flying=flying.filter(f=>{const u=(now()-f.t0)/650;if(u>=1)return false;const e=u*u;drawTray(f.t,f.pos[0],f.pos[1]+e*9,f.pos[2]+e*7,MS*(1-.6*u));return true;});
+  flying=flying.filter(f=>{const u=Math.min(1,(now()-f.t0)/480),e=u*u*(3-2*u);if(u>=1){f.done();return false;}const q=[0,1,2,3].map(i=>f.from[i]+(f.to[i]-f.from[i])*e);drawTray(f.t,q[0],q[1]+Math.sin(u*Math.PI)*2.2,q[2],q[3]);return true;});
   // whatever you're holding, lifted above the bench
-  if(drag&&drag.type==='tray'){const[x,,z]=drag.at;drawTray(drag.tray,x,1.3+Math.sin(now()/180)*.05,z,MS);}
+  if(drag&&drag.type==='tray'){const sp=drag.spot;if(sp){const[cx,cz]=spotCenter(sp);drawTray({...drag.tray,rel:sp.rel},cx,.35,cz,1);}
+    else{const[x,,z]=drag.at;drawTray(drag.tray,x,1.3+Math.sin(now()/180)*.05,z,MS,drag.bad?{over:[.85,.15,.1,.45]}:{});}}
   labels();requestAnimationFrame(frame);}
 // ======== labels in the flat layer: counts, prices, ticks ========
 function pill(t,x,y,fill,col,size=13){ox.font=`900 ${size}px system-ui`;const w=ox.measureText(t).width+12,h=size+8;ox.fillStyle=fill;ox.beginPath();ox.roundRect(x-w/2,y-h/2,w,h,h/2);ox.fill();ox.strokeStyle='#2c3b31';ox.lineWidth=2;ox.stroke();ox.fillStyle=col;ox.textAlign='center';ox.fillText(t,x,y+size*.36);ox.textAlign='left';}
@@ -315,9 +333,9 @@ function labels(){ox.clearRect(0,0,VW,VH);
 // ======== input ========
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200);}
 const LIFT=e=>e.pointerType==='mouse'?0:46; // lift the held thing above your finger
-function hud(){$('#cash').textContent=fmt(S.cash);const trays=S.mat.filter(Boolean),ok=trays.every(full),cost=trays.reduce((a,t)=>a+(full(t)?t.plants.length*plugCost(trayCrop(t)):0),0),d=$('#done');
-  d.disabled=!trays.length;d.textContent=!trays.length?'Pot up':!ok?'Fill trays':`Pot up ${fmt(cost)}`;d.dataset.ok=ok?1:0;
-  $('#arms').innerHTML=`in your arms ${[0,1,2].map(i=>`<i class="${i<S.arms?'f':''}"></i>`).join('')}`;slipDirty=1;chips();}
+function hud(){$('#cash').textContent=fmt(S.cash);const fullT=S.mat.filter(t=>t&&full(t)),cost=fullT.reduce((a,t)=>a+t.plants.length*plugCost(trayCrop(t)),0),d=$('#done');
+  d.disabled=!fullT.length;d.textContent=fullT.length?`Place all ${fmt(cost)}`:'Place all';
+  slipDirty=1;chips();}
 const inRect=(p,cx,cz,hw,hd)=>Math.abs(p[0]-cx)<hw&&Math.abs(p[2]-cz)<hd;
 function plantAt(p,fill){let hit=-1,ci=-1;S.mat.forEach((t,i)=>{if(!t)return;cellsOf(t,SLOTS[i].x,SLOTS[i].z,MS).forEach(([cx,cz],j)=>{if(Math.abs(p[0]-cx)<MS*.5&&Math.abs(p[2]-cz)<MS*.5){hit=i;ci=j;}});
     if(hit<0&&fill&&inRect(p,SLOTS[i].x,SLOTS[i].z,SLOT_W/2,MAT.d/2))hit=i;});
@@ -326,31 +344,31 @@ function plantAt(p,fill){let hit=-1,ci=-1;S.mat.forEach((t,i)=>{if(!t)return;cel
   if(fill)t.plants.forEach((v,i)=>{if(!v){t.plants[i]=drag.crop;t.pt[i]=now()+(k++)*70;ch=1;}});
   if(ch){hud();if(navigator.vibrate)navigator.vibrate(8);}}
 ov.addEventListener('pointerdown',e=>{const sx=e.clientX,sy=e.clientY;if(clipBig){setClip(false);return;}const p=onPlane(sx,sy,0);
+  {const bc=benchCell(p),g=bc&&GHOSTS.find(g=>g.b===bc.b.id&&g.cells.some(c=>c[0]===bc.i&&c[1]===bc.j));
+    if(g){const t=S.mat[g.slot];if(!full(t)){toast(`Fill tray ${g.slot+1} first`);return;}if(placeTray(t,g,[SLOTS[g.slot].x,.08,SLOTS[g.slot].z,MS]))S.mat[g.slot]=null;hud();return;}}
   for(const q of PILES)if(inRect(p,q.x,q.z,TS*1.75,TS*1.75)){if(!S.trays[q.k]){const c=packCost(q.k);if(S.cash<c){toast('Not enough cash');return;}S.cash-=c;S.trays[q.k]+=TRAY_PACK;toast(`Bought ${TRAY_PACK} more ${SHAPES[q.k].length}-plant trays`);hud();return;}
     drag={type:'tray',from:'pile',tray:newTray(q.k),lift:LIFT(e)};drag.at=onPlane(sx,sy-drag.lift,1.3);return;}
   for(let i=0;i<3;i++){const t=S.mat[i];if(t&&inRect(p,SLOTS[i].x,SLOTS[i].z,SLOT_W/2,MAT.d/2)){S.mat[i]=null;drag={type:'tray',from:'mat',slot:i,tray:t,lift:LIFT(e)};drag.at=onPlane(sx,sy-drag.lift,1.3);hud();return;}}
   pan={y0:sy,v0:S.viewTo};});
 let pan=null;addEventListener('wheel',e=>{S.viewTo=Math.max(0,Math.min(1,S.viewTo+e.deltaY*.0015));},{passive:true});
 addEventListener('pointermove',e=>{if(pan){S.viewTo=Math.max(0,Math.min(1,pan.v0+(e.clientY-pan.y0)/(VH*.45)));return;}if(!drag)return;const sx=e.clientX,sy=e.clientY-drag.lift;drag.at=onPlane(sx,sy,drag.type==='tray'?1.3:1.1);
+  if(drag.type==='tray'&&drag.from==='mat'){const bc=benchCell(onPlane(sx,sy,0));drag.spot=bc&&full(drag.tray)?spotAt(drag.tray,bc):null;drag.bad=!!bc&&!drag.spot;}
   if(drag.type==='plug'){const g=$('#plugG');g.style.transform=`translate(${sx-28}px,${sy-28}px)`;plantAt(onPlane(sx,sy,.3),false);}});
 function endDrag(e,cancel){if(pan){pan=null;return;}if(!drag)return;const d=drag,sx=e.clientX,sy=e.clientY-d.lift,p=onPlane(sx,sy,.3);
   if(d.type==='plug'){if(!cancel)plantAt(p,true);drag=null;$('#plugG').style.display='none';return;}drag=null;
+  if(d.from==='mat'&&!cancel){const bc=benchCell(onPlane(sx,sy,0));if(bc){
+    if(!full(d.tray)){toast('Fill it first, then set it on a bench');S.mat[d.slot]=d.tray;hud();return;}
+    const sp=d.spot||spotAt(d.tray,bc);if(sp){const[cx,cz]=spotCenter(sp);if(placeTray(d.tray,sp,[cx,.35,cz,1]))return;}else toast("It doesn't fit there");S.mat[d.slot]=d.tray;hud();return;}}
   const overMat=!cancel&&inRect(p,MAT.x,MAT.z,MAT.w/2+.3,MAT.d/2+.4);
   if(overMat){let i=SLOTS.findIndex(s=>inRect(p,s.x,s.z,SLOT_W/2+.1,MAT.d/2+.4));if(i<0||S.mat[i])i=S.mat.findIndex(t=>!t);
-    if(d.from==='pile'&&S.arms+S.mat.filter(Boolean).length>=CAP){toast(`You can carry ${CAP} flats`);hud();return;}
     if(i>=0){if(d.from==='pile')S.trays[d.tray.shape]--;d.tray.pos=d.at.slice();S.mat[i]=d.tray;hud();return;}}
   // anywhere else: back on its pile (plants and all come off)
   if(d.from==='mat'){S.trays[d.tray.shape]++;if(d.tray.plants.some(Boolean))toast('Tray back on the pile');}hud();}
 addEventListener('pointerup',e=>endDrag(e,false));addEventListener('pointercancel',e=>endDrag(e,true));
 // ======== pot up ========
-$('#done').addEventListener('click',()=>{if($('#done').dataset.ok!=='1'){toast('Fill every tray first');return;}
-  const trays=S.mat.filter(Boolean),cost=trays.reduce((a,t)=>a+t.plants.length*plugCost(trayCrop(t)),0);if(S.cash<cost){toast('Not enough cash for the plugs');return;}
-  const o=S.orders[S.sel];let extra=0;for(const t of trays){const l=o.lines.find(l=>l.crop===trayCrop(t));if(l)l.done+=t.plants.length;}for(const l of o.lines)extra+=Math.max(0,l.done-l.n);
-  S.mat.forEach((t,i)=>{if(t)flying.push({t,pos:[SLOTS[i].x,.08,SLOTS[i].z],t0:now()+i*90});});
-  S.cash-=cost;S.arms=Math.min(CAP,S.arms+trays.length);S.mat=[null,null,null];
-  const fin=o.lines.every(l=>l.done>=l.n);let msg=fin?`${o.cust}: all potted${extra?`, ${extra} extra`:''}`:'Potted. Set them down on a bench';
-  if(fin){const nx=S.orders.findIndex((q,i)=>i!==S.sel&&q.lines.some(l=>l.done<l.n));if(nx>=0){S.sel=nx;msg+=` · next: ${S.orders[nx].cust}`;}}
-  toast(msg);hud();setTimeout(()=>{S.arms=0;hud();},2600);});
+$('#done').addEventListener('click',()=>{const gs=GHOSTS.filter(g=>full(S.mat[g.slot]));if(!gs.length){toast('Fill a tray first');return;}
+  for(const g of gs){const t=S.mat[g.slot];if(placeTray(t,g,[SLOTS[g.slot].x,.08,SLOTS[g.slot].z,MS]))S.mat[g.slot]=null;}
+  if(S.mat.some(Boolean)&&!S.mat.some(t=>t&&full(t)))toast('Placed. Fill the rest to place them');hud();});
 // the drawer: a chip per crop to drag onto a tray; the ones the order still wants glow; the handle tucks it away
 function chips(){const o=S.orders[S.sel],want=new Set(o.lines.filter(l=>l.done+onMat(l.crop)<l.n).map(l=>l.crop));
   $('#chips').innerHTML=CK.map(k=>`<div class="chip${want.has(k)?' want':''}" data-crop="${k}"><img src="${ICONS[k]}" alt="" draggable="false"><em>${fmt(plugCost(k))}</em></div>`).join('');}
