@@ -21,7 +21,7 @@ button{font:inherit;cursor:pointer}
 #ff{background:var(--sun);border:0;border-radius:10px;padding:6px 11px;font-weight:800;color:#3a2a00}
 #ff.on{background:#ffd76a;box-shadow:inset 0 0 0 2px #3a2a00}
 #pause{background:#ffffff22;border:0;border-radius:8px;padding:6px 9px;color:#fff}
-#tl{display:block;width:100%;height:78px;background:#f4efe2;border-bottom:1px solid var(--line);flex:none}
+#tl{display:block;cursor:pointer;width:100%;height:78px;background:#f4efe2;border-bottom:1px solid var(--line);flex:none}
 #stage{flex:1;min-height:0;overflow:hidden;position:relative;background:#e0e8dc}
 #wrap{position:relative}
 #stage canvas{position:absolute;left:0;top:0;display:block}#ov{touch-action:none;cursor:pointer}
@@ -181,7 +181,7 @@ function makeSeason(seed){
 function newGame(seed){
   const S=makeSeason(seed);
   G={seed,t:0,cash:START_CASH,phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],hand:[],stage:[],dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
-    potSel:{id:-1,crop:'pansy',shape:'sq'},boardList:[],bubR:[],
+    potSel:{id:-1,crop:'pansy',shape:'sq'},boardList:[],filedList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
   newDay(0);render();
@@ -282,8 +282,10 @@ function pullCells(o,cells){if(G.carry){toast('Set down what you are carrying fi
       G.hand.push({crop:o.crop,need:o.need,prog:o.prog,health:o.health});}
     if(!o.cells.length)o.state='done';});}
 // tapping a group's bubble pulls what the waiting truck still needs from it (or as many as you can carry), from the ends first
-function pullAuto(o){const inHand=G.hand.filter(f=>f.crop===o.crop).length,room=HAND_CAP-G.hand.length;
-  let n=G.truck&&remaining(G.truck,o.crop)>0?remaining(G.truck,o.crop)-inHand:Math.min(o.cells.length,room);n=Math.min(n,o.cells.length,room);
+// the truck you're working for: the one at the door, or the pickup whose sheet is open
+const focusTr=()=>G.truck||(G.bub&&G.bub.kind==='truck'&&G.bub.o.state!=='gone'?G.bub.o:null);
+function pullAuto(o){const inHand=G.hand.filter(f=>f.crop===o.crop).length,room=HAND_CAP-G.hand.length,ft=focusTr();
+  let n=ft&&remaining(ft,o.crop)>0?remaining(ft,o.crop)-inHand:Math.min(o.cells.length,room);n=Math.min(n,o.cells.length,room);
   if(n<=0){toast(room<=0?`Your arms are full (${HAND_CAP} flats)`:`You're already carrying enough ${o.crop==='tomato'?'tomato starts':CROPS[o.crop].n.toLowerCase()} for this truck`);return;}
   const set=new Set(o.cells.map(c=>c+'')),nb=c=>[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>set.has([c[0]+dx,c[1]+dy]+'')).length;
   pullCells(o,o.cells.slice().sort((a,b)=>nb(a)-nb(b)).slice(0,n));}
@@ -552,7 +554,15 @@ function camUpdate(){const ms=performance.now(),dt=ZM.last?Math.min(.1,(ms-ZM.la
 function boardM(){return MM(TR(wx(OBD.c[0]),0,wz(OBD.c[1])),RY(OBYAW),RX(-.28),SC(1.2,1.2,1.2));}
 const SLOTXY=[[-.94,2.82],[0,2.82],[.94,2.82],[-.94,1.86],[0,1.86],[.94,1.86]],SLIPW=.88,SLIPH=.9;
 const slipTilt=o=>((o.id*37)%9-4)*.018;
-function boardLayout(){G.boardList=G.trucks.filter(t=>t.state!=='gone'&&t.vis<=G.t).sort((a,b)=>a.arr-b.arr);G.boardList.forEach((t,i)=>t.slot=i<6?i:-1);}
+// a pickup needs you while it still needs potting, while something meant for it is being hurt, or once its truck is 3 days out
+function needsYou(tr){if(tr.state==='here'||tr.arr-G.t<=3)return true;return cov(tr).some(v=>v.open>0||v.risk>0);}
+// most urgent first: the truck at the door, then the nearest pot-by date (or arrival)
+function urgency(tr){if(tr.state==='here')return -1;let u=tr.arr;for(const v of cov(tr))if(v.open>0)u=Math.min(u,v.lastPot);return u;}
+const FILED={id:0,slot:5,filed:1};
+function boardLayout(){const vis=G.trucks.filter(t=>t.state!=='gone'&&t.vis<=G.t);
+  for(const t of vis){const nb=needsYou(t);if(t.onB===false&&nb)t.seen=0;t.onB=nb;}
+  G.boardList=vis.filter(t=>t.onB).sort((a,b)=>urgency(a)-urgency(b));G.filedList=vis.filter(t=>!t.onB).sort((a,b)=>a.arr-b.arr);
+  const cap=G.filedList.length?5:6;G.boardList.forEach((t,i)=>t.slot=i<cap?i:-1);for(const t of G.filedList)t.slot=-1;}
 function slipM(o){const[x,y]=SLOTXY[o.slot],sel=G.bub&&G.bub.o===o;return MM(boardM(),TR(x,y,sel?.16:.045),RZ(slipTilt(o)),SC(SLIPW*(sel?1.08:1),SLIPH*(sel?1.08:1),1));}
 // crop pictures, one per crop, used everywhere: slips, bubbles, the truck, the clipboard
 const shade=(h,a)=>{const c=hx(h).map(v=>Math.max(0,Math.min(1,a>0?v+(1-v)*a:v*(1+a))));return'#'+c.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');};
@@ -585,13 +595,21 @@ function drawSlips(){const c=scx;c.setTransform(1,0,0,1,0,0);
     covBar(c,x0+16,y0+SH-36,SW-32,18,cv);
     c.textAlign='left';if(!o.seen){c.fillStyle='#e8b923';c.beginPath();c.arc(x0+SW-22,y0+24,13,0,7);c.fill();}
     c.strokeStyle='#d8d0bb';c.lineWidth=3;c.strokeRect(x0+1.5,y0+1.5,SW-3,SH-3);}
+  if(G.filedList.length){const x0=2*SW,y0=SH,fl=G.filedList,short=fl.filter(t=>cov(t).some(v=>v.short>0)).length;c.fillStyle='#f3efe2';c.fillRect(x0,y0,SW,SH);
+    c.textAlign='center';c.fillStyle='#2f7a48';c.font='900 30px system-ui';c.fillText('✓ FILED',x0+SW/2,y0+76);c.fillStyle='#2c2a26';c.font='900 54px system-ui';c.fillText(String(fl.length),x0+SW/2,y0+140);
+    c.font='700 20px system-ui';c.fillStyle='#6b675e';c.fillText(fl.length===1?'pickup covered':'pickups covered',x0+SW/2,y0+168);
+    if(short){c.fillStyle='#c0392b';c.font='800 20px system-ui';c.fillText(`${short} can't be filled`,x0+SW/2,y0+198);}
+    c.fillStyle='#6b675e';c.font='600 18px system-ui';c.fillText('next: '+fl.slice(0,2).map(t=>dateOf(t.day)).join(', '),x0+SW/2,y0+SH-22);c.textAlign='left';
+    c.strokeStyle='#d8d0bb';c.lineWidth=3;c.strokeRect(x0+1.5,y0+1.5,SW-3,SH-3);}
   gl.bindTexture(gl.TEXTURE_2D,STEX);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scv);}
-function drawBoardSlips(){drawMesh(OBMESH,boardM());const list=G.boardList.filter(o=>o.slot>=0);if(!list.length)return;
+function drawBoardSlips(){drawMesh(OBMESH,boardM());const list=G.boardList.filter(o=>o.slot>=0);if(G.filedList.length)list.push(FILED);if(!list.length)return;
   if(!STEX){STEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,STEX);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
     const mk=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return b;};
     SLIPQ={bp:mk([-.5,.5,0,.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,-.5,-.5,0]),bu:mk([0,0,1,0,1,1,0,0,1,1,0,1])};}
-  const sig=list.map(o=>[o.id,o.slot,o.seen?1:0,o.state,...cov(o).map(v=>[v.got,v.ok,v.risk,v.open,v.short].join('.'))].join(':')).join(',');if(sig!==slipSig){slipSig=sig;drawSlips();}
-  for(const o of list){const[x,y]=SLOTXY[o.slot];drawMesh(PIN,MM(boardM(),TR(x+Math.sin(slipTilt(o))*-.4,y+.4,(G.bub&&G.bub.o===o)?.2:.09),SC(.07,.07,.05)));}
+  const sig=G.filedList.map(t=>t.id+(cov(t).some(v=>v.short)?'s':'')).join('.')+'|'+list.filter(o=>!o.filed).map(o=>[o.id,o.slot,o.seen?1:0,o.state,...cov(o).map(v=>[v.got,v.ok,v.risk,v.open,v.short].join('.'))].join(':')).join(',');if(sig!==slipSig){slipSig=sig;drawSlips();}
+  for(const o of list){const[x,y]=SLOTXY[o.slot];if(o.filed){const n=Math.min(5,G.filedList.length);for(let i=1;i<n;i++)drawMesh(CUBE,MM(boardM(),TR(x+i*.025,y-i*.02,.04-i*.004),RZ((i%2?1:-1)*.03*i),SC(SLIPW,SLIPH,.008)),{over:[.95,.93,.86,1]});
+      drawMesh(CUBE,MM(boardM(),TR(x,y+.43,.1),SC(.42,.12,.08)),{over:[.55,.58,.6,1]});drawMesh(CUBE,MM(boardM(),TR(x,y+.52,.1),SC(.3,.06,.05)),{over:[.4,.42,.45,1]});continue;}
+    drawMesh(PIN,MM(boardM(),TR(x+Math.sin(slipTilt(o))*-.4,y+.4,(G.bub&&G.bub.o===o)?.2:.09),SC(.07,.07,.05)));}
   for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
   gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,VPm);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,STEX);gl.uniform1i(PUNI.tex,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,SLIPQ.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
@@ -601,7 +619,7 @@ function drawBoardSlips(){drawMesh(OBMESH,boardM());const list=G.boardList.filte
 const inQuad=(q,sx,sy)=>{if(q.some(v=>!v))return false;let pos=0,neg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],cr=(b[0]-a[0])*(sy-a[1])-(b[1]-a[1])*(sx-a[0]);if(cr>0)pos++;else neg++;}return!pos||!neg;};
 function boardHit(sx,sy){const M=boardM();return inQuad([[-1.6,3.45],[1.6,3.45],[1.6,1.25],[-1.6,1.25]].map(([x,y])=>{const w=xf(M,[x,y,.05,1]);return proj(w[0],w[1],w[2]);}),sx,sy);}
 // which slip is under a screen point
-function slipAt(sx,sy){let hit=null;for(const o of G.boardList){if(o.slot<0)continue;const M=slipM(o),q=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>{const w=xf(M,[x,y,0,1]);return proj(w[0],w[1],w[2]);});if(inQuad(q,sx,sy))hit=o;}return hit;}
+function slipAt(sx,sy){let hit=null;for(const o of[...G.boardList,...(G.filedList.length?[FILED]:[])]){if(o.slot<0)continue;const M=slipM(o),q=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>{const w=xf(M,[x,y,0,1]);return proj(w[0],w[1],w[2]);});if(inQuad(q,sx,sy))hit=o;}return hit;}
 // ---- one frame ----
 let lastPos=null;
 function draw(){
@@ -612,7 +630,7 @@ function draw(){
   const stageOf=o=>o.state==='placed'?Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999)):0;
   const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
   const trayOf=o=>hx(CROPS[o.crop].col).map(v=>v*.32+.04);
-  boardLayout();if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}
+  if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}boardLayout();
   for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)drawMesh(FLAT[st],TR(wx(x),BH,wz(y)),{bloom:bc,leaf:lt,tray:trayOf(o)});}
   // each order reads as one group: a line in the crop's colour around its outline on the bench, and one plant tag in a corner
   for(const o of placed()){const col=hx(crop(o).col),set=new Set(o.cells.map(c=>c+'')),ov={over:[...col,1]};
@@ -662,7 +680,7 @@ function draw(){
 function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   if(ZM.t>0){G.zbR=null;if(ZM.want&&ZM.t>.6){ox.globalAlpha=Math.min(1,(ZM.t-.6)/.3);const a=pill('✕  Back to the greenhouse',10,10,'#2c3b31',15);G.zbR={x:a.x,y:a.y,w:a.w,h:a.h};
-      if(!G.bub){const m=G.boardList.length?'Tap a pickup to see what it needs':'No pickups announced yet';ox.font='700 14px system-ui';const tw=ox.measureText(m).width;pill(m,VW/2-(tw+13)/2,VH-38,'#2c3b31cc',14);}ox.globalAlpha=1;}
+      if(!G.bub){const m=G.boardList.length?'Tap a pickup to see what it needs':G.filedList.length?'Nothing needs you right now':'No pickups announced yet';ox.font='700 14px system-ui';const tw=ox.measureText(m).width;pill(m,VW/2-(tw+13)/2,VH-38,'#2c3b31cc',14);}ox.globalAlpha=1;}
     placeRot();return;}
   // each thermometer: its house's name beneath, and a small marker when the temperature is about to change
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);let nv=null,nd=0;for(let k=1;k<=3;k++){const b=fcDay(today()+k);if(b==null)break;const z=zoneTemp(i,b);if(z!==v){nv=z;nd=k;break;}}
@@ -682,7 +700,12 @@ function overlay(base,now){
   // the potting bench, the load-out cart, and the board's ! while there's a pickup you haven't looked at
   {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);}}
   {const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=proj((wx(a[0])+wx(b[0]))/2,1.5+Math.ceil(G.stage.length/lt.length)*.19,(wz(a[1])+wz(b[1]))/2);
-    if(q)pill(G.stage.length?`Load-out ${G.stage.length}/${STAGE_CAP}`:'Load-out',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');}
+    if(q&&!G.stage.length)pill('Load-out',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');
+    else if(q){// a bubble over the cart: each crop on it, how many, and how many of those are ready
+      const by={};for(const f of G.stage){const e=by[f.crop]=by[f.crop]||{n:0,ready:0};e.n++;if(f.prog>=f.need)e.ready++;}const ks=Object.keys(by),h=Math.max(26,Math.min(38,T*.8)),iw=h*1.9,w=ks.length*iw+12,x=q[0]-w/2,y=q[1]-h-fs*1.6;
+      ox.fillStyle='#fffdf6';ox.strokeStyle='#5f6f66';ox.lineWidth=2;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();ox.beginPath();ox.moveTo(q[0]-5,y+h-1);ox.lineTo(q[0],y+h+7);ox.lineTo(q[0]+5,y+h-1);ox.closePath();ox.fill();
+      ks.forEach((k,i)=>{const ix=x+6+i*iw;drawIcon(ox,k,ix+h/2,y+h/2,h*.78);ox.fillStyle=by[k].ready<by[k].n?'#b07d12':'#2c3b31';ox.font=`900 ${Math.round(h*.44)}px system-ui`;ox.fillText('×'+by[k].n,ix+h*.95,y+h*.66);});
+      pill(`Load-out ${G.stage.length}/${STAGE_CAP}`,q[0],y+h+9,'#5f6f66',Math.round(fs*.65),'c');}}
   {const bw=xf(boardM(),[0,3.55,0,1]),q=proj(bw[0],bw[1],bw[2]);if(q){const more=G.boardList.filter(o=>o.slot<0).length,r0=Math.max(11,Math.min(18,T*.42)),bob=Math.sin(now*4)*3;
     if(G.boardList.some(o=>!o.seen)){ox.fillStyle='#c8402f';ox.beginPath();ox.arc(q[0],q[1]-r0+bob,r0,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.stroke();ox.fillStyle='#fff';ox.font=`900 ${Math.round(r0*1.3)}px system-ui`;ox.textAlign='center';ox.fillText('!',q[0],q[1]-r0*.55+bob);ox.textAlign='left';}
     if(more)pill(`+${more} more`,q[0]+r0*1.4,q[1]-r0*1.6,'#c8402f',Math.round(fs*.75));}}
@@ -693,7 +716,7 @@ function overlay(base,now){
     if(e.dmg)for(const[x,y]of o.cells)for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1,c=proj(wx(x)+(k?.2:-.2),BH+.4+ph*1.1,wz(y));if(!c)continue;ox.globalAlpha=1-ph;
       if(v===0){ox.fillStyle='#ffffff';ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText('❄',c[0]-br*.4,c[1]);}
       else{ox.strokeStyle='#ff7a2a';ox.lineWidth=2.5;ox.beginPath();ox.moveTo(c[0],c[1]);ox.quadraticCurveTo(c[0]+br*.4,c[1]-br*.5,c[0],c[1]-br);ox.stroke();}ox.globalAlpha=1;}
-    const f=Math.min(1,o.prog/o.need),wanted=!!(G.truck&&remaining(G.truck,o.crop)>0);if(f<1&&!wanted)continue;
+    const ft=focusTr(),f=Math.min(1,o.prog/o.need),wanted=!!(ft&&remaining(ft,o.crop)>0);if(f<1&&!wanted)continue;
     const[tx,ty]=topOf(o),q=proj(wx(tx),BH+1.3,wz(ty));if(!q)continue;
     const h=Math.max(28,Math.min(44,T*.95)),w=h*2.05,x=q[0]-w/2,y=q[1]-h,pulse=wanted?.5+.5*Math.sin(now*5):0;
     ox.fillStyle='#fffdf6';ox.strokeStyle=wanted?`rgba(29,95,209,${.6+.4*pulse})`:'#0000002a';ox.lineWidth=wanted?3:1.5;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();
@@ -799,6 +822,7 @@ function clipToScreen(u,v){if(!CLIP.M)return null;const PV=mul(persp(CFOV,VW/VH,
 function clipTap(h){const b=CLIP.btn.find(r=>h.u>=r.x&&h.u<=r.x+r.w&&h.v>=r.y&&h.v<=r.y+r.h);if(!b)return;const o=CLIP.o,kind=CLIP.kind;
   if(b.id.startsWith('crop:')){G.potSel.crop=b.id.slice(5);CLIP.drawn=0;draw();return;}
   if(b.id.startsWith('shape:')){G.potSel.shape=b.id.slice(6);CLIP.drawn=0;draw();return;}
+  if(b.id.startsWith('truck:')){const tr=G.trucks.find(t=>t.id===+b.id.slice(6));if(tr){tr.seen=1;showBub(tr,'truck');draw();}return;}
   if(b.id==='potfor'){G.potSel.crop=b.crop;zoomOut();showBub(G.potSel,'pot');draw();return;}
   hideBub();if(b.id==='pick'&&kind==='bench')pickupPlaced(o);if(b.id==='pot')potUp(G.potSel.crop,G.potSel.shape);render();}
 
@@ -846,14 +870,24 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind;
     lines.slice(0,2).forEach(({tr,v},i)=>{const y=730+i*38,txt=v.open?`${dateOf(tr.day)} · ${tr.cust}: ${v.open} more · pot by ${dateOf(v.lastPot)}`:`${dateOf(tr.day)} · ${tr.cust}: ${v.short} short, too late`;hand(txt,L,y,26,v.open?INK:RED,400,R-L);});
     if(G.cash<cost)hand('Not enough cash for this',L,812,24,RED,700);
     buttons([{id:'pot',t:'POT UP',main:1,x:L,y:836,w:400,h:74},{id:'close',t:'CLOSE',x:L+420,y:836,w:R-L-420,h:74}]);return;}
+  if(kind==='filed'){
+    label('FILED PICKUPS',L,44);c.textAlign='right';label('COVERED OR TOO LATE',R,44);c.textAlign='left';rule(56);
+    const fl=G.filedList;if(!fl.length)hand('Nothing filed',L,120,32,PENCIL);
+    fl.slice(0,8).forEach((tr,i)=>{const y=72+i*94,cv=cov(tr),short=cv.reduce((a,v)=>a+v.short,0);c.fillStyle=i%2?'rgba(0,0,0,.025)':'rgba(0,0,0,0)';c.fillRect(L-8,y,R-L+16,88);
+      hand(dateOf(tr.day),L,y+40,32,INK,700);c.fillStyle='#6b675e';c.font='600 18px system-ui';c.fillText(tr.cust,L,y+68);
+      tr.wants.forEach((w,j)=>{const ix=L+250+j*110;drawIcon(c,w.crop,ix,y+34,44);c.fillStyle='#2c2a26';c.font='900 24px system-ui';c.fillText('×'+w.n,ix+26,y+44);});
+      covBar(c,R-150,y+20,150,16,cv);c.font='700 17px system-ui';c.fillStyle=short?RED:'#2f8a4e';c.fillText(short?`${short} short`:'covered',R-150,y+64);
+      CLIP.btn.push({id:'truck:'+tr.id,x:L-8,y,w:R-L+16,h:88});});
+    if(fl.length>8)hand(`and ${fl.length-8} more`,L,830,24,PENCIL);
+    buttons([{id:'close',t:'CLOSE',x:L+170,y:836,w:R-L-340,h:74}]);return;}
   if(kind==='truck'){
     // a pickup: what it wants, and whether what you've got growing will cover it
     const tr=o,cv=cov(tr),here=tr.state==='here';label('PICKUP',L,44);c.textAlign='right';label('No. '+(300+tr.id),R,44);c.textAlign='left';rule(56);
     hand(here?'Here now — waiting':`${dateOf(tr.day)}, morning`,L,118,52,here?RED:INK,700,R-L);hand(tr.cust,L,164,32,INK,400,R-L);rule(190);
     label('WANTS',L,222);cv.forEach((v,i)=>{const y=240+i*150,cc=CROPS[v.crop];drawIcon(c,v.crop,L+52,y+52,96);c.fillStyle='#2c2a26';c.font='900 40px system-ui';c.fillText(`×${v.n}`,L+112,y+50);
       c.font='700 22px system-ui';c.fillText(cc.n,L+112,y+82);covBar(c,L+250,y+22,R-L-250,30,[v]);
-      const parts=[];if(v.got)parts.push(`${v.got} loaded`);if(v.ok)parts.push(`${v.ok} ready in time`);if(v.risk)parts.push(`${v.risk} at risk`);if(v.open)parts.push(`pot ${v.open} more by ${dateOf(v.lastPot)}`);if(v.short)parts.push(`${v.short} short: too late to pot`);
-      hand(parts.join(' · ')||'covered',L+112,y+124,27,v.short?RED:v.open?INK:'#2f8a4e',400,R-L-112);});
+      const parts=[],onCart=G.stage.filter(f=>f.crop===v.crop).length,inArms=G.hand.filter(f=>f.crop===v.crop).length;if(v.got)parts.push(`${v.got} loaded`);if(onCart)parts.push(`${onCart} on the cart`);if(inArms)parts.push(`${inArms} in your arms`);if(v.ok)parts.push(`${v.ok} ready in time`);if(v.risk)parts.push(`${v.risk} at risk`);if(v.open)parts.push(`pot ${v.open} more by ${dateOf(v.lastPot)}`);if(v.short)parts.push(`${v.short} short: too late to pot`);
+      hand(parts.join(' · ')||'covered',L+112,y+124,27,v.short?RED:v.open?INK:v.risk?'#b07d12':'#2f8a4e',400,R-L-112);});
     rule(560);label('KEY',L,592);[['got','#1f6e3a','loaded'],['ok','#2f8a4e','ready in time'],['risk','#d39a12','at risk (hurt)'],['open','#d9d2bf','still time to pot'],['short','#c8402f','too late']].forEach(([k2,cl,t],i)=>{const x=L+(i%3)*212,y=610+Math.floor(i/3)*40;c.fillStyle=cl;c.fillRect(x,y,26,22);c.fillStyle='#6b675e';c.font='600 19px system-ui';c.fillText(t,x+34,y+18);});
     hand(`Pays about ${fmt(cv.reduce((a,v)=>a+v.n*value(v.crop),0))} at grade B`,L,736,28,PENCIL,400,R-L);
     const first=cv.find(v=>v.open);if(first)buttons([{id:'potfor',crop:first.crop,t:`POT ${CROPS[first.crop].n.toUpperCase()}`,main:1,x:L,y:836,w:400,h:74},{id:'close',t:'CLOSE',x:L+420,y:836,w:R-L-420,h:74}]);
@@ -903,12 +937,12 @@ function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.cli
 ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy]=scr(e);
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   if(ZM.want){if(G.zbR&&inR(G.zbR,sx,sy)){zoomOut();draw();return;}
-    const so=slipAt(sx,sy);if(so){so.seen=1;showBub(so,'truck');draw();return;}
+    const so=slipAt(sx,sy);if(so){if(so.filed)showBub(FILED,'filed');else{so.seen=1;showBub(so,'truck');}draw();return;}
     if(!boardHit(sx,sy)){zoomOut();draw();}return;}
   const inC=(b,x,y)=>b&&Math.hypot(x-b.cx,y-b.cy)<=b.r;
   for(const k in G.thR||{}){const R0=G.thR[k];if(inC(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inC(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
   if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){hideBub();loadTruck();draw();return;}
-  for(const b of G.bubR||[])if(inR(b.r,sx,sy)){hideBub();pullAuto(b.o);draw();return;}
+  for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pullAuto(b.o);draw();return;}
   if(boardHit(sx,sy)){if(G.carry){toast('Set down what you are carrying first');return;}zoomIn();draw();return;}
   const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
   if(G.carry){
@@ -916,11 +950,11 @@ ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy
       if(onGhost||e.pointerType==='mouse'){if(!onGhost)aim(x,y);if(ghostOK())place();else toast("It doesn't fit there");}else aim(x,y);render();return;}
     if(t==='I'){putBack();render();return;}
   }
-  if(t==='L'){hideBub();if(G.hand.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The load-out cart is empty: stage flats here before a truck comes');draw();return;}
+  if(t==='L'){if(!(G.bub&&G.bub.kind==='truck'))hideBub();if(G.hand.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The load-out cart is empty: stage flats here before a truck comes');draw();return;}
   if(t==='I'&&!G.carry){if(G.hand.length){toast('Set down the flats in your arms first');return;}if(G.bub&&G.bub.kind==='pot')hideBub();else showBub(G.potSel,'pot');draw();return;}
   if(t==='B'&&!G.carry){const o=orderAt(x,y);if(o){
       // with flats in your arms or a truck waiting, tapping a flat pulls that one; otherwise it brings up the group's sheet
-      if(G.hand.length||G.truck){hideBub();pullCells(o,[[x,y]]);draw();return;}
+      if(G.hand.length||G.truck||(G.bub&&G.bub.kind==='truck')){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pullCells(o,[[x,y]]);draw();return;}
       if(G.bub&&G.bub.o===o){hideBub();pickupPlaced(o);}else showBub(o,'bench');draw();}else{hideBub();draw();}return;}
   hideBub();if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){G.pl.path=path;G.pl.job=null;}}draw();
 });
@@ -937,6 +971,9 @@ let hudTxt='';function hudLive(){const d=today(),t=`${dateOf(G.t)}|${fmt(G.cash)
 // a strip of the coming four weeks that scrolls as time runs: the temperature as a stepped band, today as a line,
 // pickups as trucks; tap an order and it shows that order's house, its ready day and its pickup
 const tl=document.getElementById('tl'),tx=tl.getContext('2d');
+tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left,px=tl.clientWidth/30,X=d=>(d-(G.t-2.5))*px;
+  let best=null,bd=Math.max(14,px*.7);for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(X(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
+  if(!best)return;best.seen=1;if(ZM.want)zoomOut();showBub(best,'truck');draw();fc();});
 function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(2,devicePixelRatio||1);
   if(tl.width!==Math.round(w*dp)||tl.height!==Math.round(h*dp)){tl.width=Math.round(w*dp);tl.height=Math.round(h*dp);}
   const c=tx;c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,w,h);
