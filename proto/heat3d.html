@@ -64,7 +64,7 @@ button{font:inherit;cursor:pointer}
 const Q=new URLSearchParams(location.search);
 const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
 // time runs continuously: one day every DAY_S seconds (a week is about a minute), 13 weeks of spring from March 1
-const WEEKS=13,DAYS=91,START_CASH=250,DAY_S=num('day',60/7),SPEED=num('speed',10),FF=4,ACT_T={take:.4,place:.7,pickup:.5,dial:.35};
+const WEEKS=13,DAYS=91,START_CASH=250,DAY_S=num('day',60/7),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35};
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
 const dateOf=d=>{const t=dayDate(d);return MON[t.getMonth()]+' '+t.getDate();};
@@ -112,7 +112,10 @@ const W=ISO?12:13,H=ISO?19:25;
 const ZONES=[0,1,2].map(z=>ISO?{y0:1+4*z,y1:4+4*z}:{y0:1+6*z,y1:6+6*z});
 const BENCHES=[];ZONES.forEach((z,zi)=>{for(const x0 of ISO?[1,6]:[2,7])BENCHES.push({id:BENCHES.length,zone:zi,x0,y0:ISO?z.y0:z.y0+1,w:4,h:4});});
 const THERMO=ZONES.map((z,zi)=>({zone:zi,x:W-1,y:ISO?z.y0+1:z.y0+2}));
-const INC=ISO?{x0:1,y0:14,w:9,h:3}:{x0:2,y0:20,w:9,h:3},DOOR={x:ISO?5:6,y:H-1};
+const INC=ISO?{x0:1,y0:14,w:4,h:3}:{x0:2,y0:20,w:4,h:3},DOOR={x:ISO?5:6,y:H-1};
+// the order board: a freestanding corkboard in the headhouse that turns to face whichever camera is in use
+const OBD=ISO?{x0:6,y0:14,c:[7,15]}:{x0:8,y0:20,c:[9,21]};OBD.tiles=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)OBD.tiles.push([OBD.x0+a,OBD.y0+b]);
+let OBYAW=0; // the board turns to face the camera
 function tile(x,y){
   if(x<0||y<0||x>=W||y>=H)return'#';
   if(x===DOOR.x&&y===DOOR.y)return'D';
@@ -120,6 +123,7 @@ function tile(x,y){
   if(x===0||y===0||x===W-1||y===H-1)return'#';
   for(const b of BENCHES)if(x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h)return'B';
   if(x>=INC.x0&&x<INC.x0+INC.w&&y>=INC.y0&&y<INC.y0+INC.h)return'I';
+  if(OBD.tiles.some(([a,b])=>a===x&&b===y))return'K';
   return'.';
 }
 const walk=(x,y)=>{const t=tile(x,y);return t==='.'||t==='D';};
@@ -186,8 +190,9 @@ const crop=o=>CROPS[o.crop];
 const orderAt=(x,y)=>placed().find(o=>o.cells.some(([a,b])=>a===x&&b===y));
 const fmt=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString();
 
-// the Incoming bench: requests sit there as their real shapes, first come first placed
-function layoutIncoming(){const occ=new Set();
+// waiting orders are slips on the board, first come first pinned (six fit); they have no place on a bench until they're potted up
+function layoutIncoming(){G.inc.forEach((o,i)=>{o.cells=null;o.slot=i<6?i:-1;});}
+function layoutIncoming_old(){const occ=new Set();
   for(const o of G.inc){o.cells=null;let s=o.shape;
     for(let t=0;t<4&&!o.cells;t++){const[w,h]=dims(s);
       for(let y=INC.y0;y<=INC.y0+INC.h-h&&!o.cells;y++)for(let x=INC.x0;x<=INC.x0+INC.w-w&&!o.cells;x++){const cs=s.map(([a,b])=>[x+a,y+b]);if(cs.every(([a,b])=>!occ.has(a+','+b))){o.cells=cs;o.shape=s;}}
@@ -218,7 +223,7 @@ function newDay(d){let n=0;
   for(const o of G.inc.slice())if(o.exp<=d){G.inc.splice(G.inc.indexOf(o),1);G.st.expired++;if(G.bub&&G.bub.o===o)hideBub();toast(`✉️ ${o.cust}’s ${CROPS[o.crop].n} request went to another grower`);}
   for(const o of G.season.offers)if(o.arr===d){G.inc.push(Object.assign({},o,{shape:o.shape.map(a=>a.slice())}));n++;}
   for(const o of placed())if(o.hurt){G.st.hurtDays++;o.hurt=0;}
-  if(n&&d>0)toast(`📬 ${n} new request${n>1?'s':''} on the Incoming bench`);
+  if(n&&d>0)toast(n>1?`📌 ${n} new orders on the board`:'📌 New order on the board');
   layoutIncoming();}
 const score=o=>o.health-1.5*(o.late||0);
 const gradeOf=s=>s>=85?'A':s>=68?'B':s>=45?'C':'X';
@@ -237,7 +242,7 @@ function cmd(goals,act,fn){
 function doJob(){const j=G.pl.job;G.pl.job=null;G.st.acts[j.act]=(G.st.acts[j.act]||0)+1;j.fn();render();}
 function take(o){
   if(G.carry){toast('Your hands are full: set them down first');return;}
-  cmd(reachOf(o.cells),'take',()=>{const i=G.inc.indexOf(o);if(i<0)return;G.inc.splice(i,1);layoutIncoming();
+  cmd(reachOf(INC_CELLS),'pot',()=>{const i=G.inc.indexOf(o);if(i<0)return;G.inc.splice(i,1);layoutIncoming();
     const n={id:o.id,crop:o.crop,shape:o.shape,cust:o.cust,due:o.due,price:o.price,cost:o.cost,need:CROPS[o.crop].need,prog:0,health:100,late:0,state:'carried',cells:[],fresh:true,exp:o.exp,arr:o.arr};
     G.orders.push(n);G.carry={o:n,shape:o.shape.map(a=>a.slice()),anchor:null};});
 }
@@ -258,7 +263,7 @@ function place(){
     const b=benchAt(cs[0][0],cs[0][1]);o.cells=ghost();o.shape=G.carry.shape;o.zone=b.zone;o.bench=b.id;o.state='placed';G.carry=null;});
 }
 function putBack(){const c=G.carry;if(!c||!c.o.fresh)return;
-  cmd(adjOf(INC_CELLS),'take',()=>{G.orders.splice(G.orders.indexOf(c.o),1);const of=G.season.offers.find(x=>x.id===c.o.id);G.inc.push(Object.assign({},of,{shape:c.shape.map(a=>a.slice()),exp:Math.max(of.exp,today()+1)}));layoutIncoming();G.carry=null;});}
+  cmd(adjOf(INC_CELLS),'take',()=>{G.orders.splice(G.orders.indexOf(c.o),1);const of=G.season.offers.find(x=>x.id===c.o.id);G.inc.push(Object.assign({},of,{shape:c.shape.map(a=>a.slice()),exp:Math.max(of.exp,today()+1),seen:1}));layoutIncoming();G.carry=null;});}
 const INC_CELLS=[];for(let x=INC.x0;x<INC.x0+INC.w;x++)for(let y=INC.y0;y<INC.y0+INC.h;y++)INC_CELLS.push([x,y]);
 // thermostat: tap ▲ for one step warmer, ▼ for one step cooler (cooling, off, heating); the grower walks over and sets it
 function dialTap(zi,dir){const w=Math.max(0,Math.min(2,G.want[zi]+dir));if(w===G.want[zi]){toast(dir>0?'Already heating':'Already cooling');return;}
@@ -318,7 +323,7 @@ function box(){const P=[],N=[],f=(n,u,v)=>{const c=(a,b)=>[n[0]*.5+u[0]*a+v[0]*b
 // a five-lobed bloom: a cupped disc
 function bloom(){const P=[],N=[],seg=15;for(let j=0;j<seg;j++){const a0=j/seg*6.2832,a1=(j+1)/seg*6.2832,r=a=>.75+.25*Math.cos(5*a);
   const p0=[Math.cos(a0)*r(a0),.25*r(a0),Math.sin(a0)*r(a0)],p1=[Math.cos(a1)*r(a1),.25*r(a1),Math.sin(a1)*r(a1)];P.push([0,0,0],p0,p1);N.push([0,1,0],[0,1,0],[0,1,0]);}return{P,N};}
-const GEO={sph:sphere(6,4),leaf:sphere(6,3),box:box(),bloom:bloom(),pot:cyl(.12,.16,.28,10,false),soil:cyl(.15,.15,.02,8,true)};
+const GEO={sph2:sphere(14,8),sph:sphere(6,4),leaf:sphere(6,3),box:box(),bloom:bloom(),pot:cyl(.12,.16,.28,10,false),soil:cyl(.15,.15,.02,8,true)};
 
 // ---- meshes: position, normal, colour + shine, and a kind (0 plain, 1 bloom takes the crop colour, 2 leaf takes the health tint) ----
 function Mesh(){this.p=[];this.n=[];this.c=[];this.k=[];}
@@ -360,7 +365,7 @@ function drawMesh(me,m,o={}){
   bind(me.bp,LOC.p,3);bind(me.bn,LOC.n,3);bind(me.bc,LOC.c,4);bind(me.bk,LOC.k,1);gl.drawArrays(gl.TRIANGLES,0,me.count);}
 
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,FLAT=[],PERSON,CUBE;
+let STATIC,FLAT=[],PERSON,CUBE,PIN,OBMESH;
 function buildScene(){
   const s=new Mesh(),wood=hx('#b98d5c'),post=hx('#e9ece6'),wall=hx('#c9cfc4'),floor=hx('#b7b9ad');
   s.add(GEO.box,MM(TR(0,-.05,0),SC(W,.1,H)),floor);
@@ -397,6 +402,12 @@ function buildScene(){
     const gc=col.map(v=>v*.72);for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(wx(x0)-.5+i,BH+.016,cz0),SC(.03,.012,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.016,wz(y0)-.5+j),SC(w,.012,.03)),gc);};
   for(const b of BENCHES)bench(b.x0,b.y0,b.w,b.h,wood);
   bench(INC.x0,INC.y0,INC.w,INC.h,hx('#8f6b45'));
+  {const x0=wx(INC.x0),z0=wz(INC.y0);s.add(GEO.sph2,MM(TR(x0+.6,BH+.05,z0+.8),SC(.75,.32,.6)),hx('#4a3526'));s.add(GEO.sph2,MM(TR(x0+1.1,BH+.02,z0+1.5),SC(.5,.18,.45)),hx('#53402e'));
+    for(const[dx,dz]of[[2.4,.3],[2.9,.6],[2.5,1.7]])for(let k=0;k<5;k++)s.add(cyl(.17,.22,.28,10,true),MM(TR(x0+dx,BH+.02+k*.07,z0+dz)),hx('#1c1f1d'),.3);
+    s.add(GEO.box,MM(TR(x0+1.6,BH+.06,z0+.7),SC(.9,.12,.6)),hx('#2b2e2a'),.2);}
+  {const b=new Mesh();const M=I4(),wood=hx('#6e4f33');for(const lx of[-1.42,1.42]){b.add(GEO.box,MM(M,TR(lx,1.7,0),SC(.12,3.4,.12)),wood);b.add(GEO.box,MM(M,TR(lx,.03,0),SC(.14,.06,.9)),wood);}
+    b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
+    for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
   for(const t of THERMO)s.add(GEO.box,MM(TR(W/2-.35,2.2,wz(t.y)+.5),SC(.25,1.3,.9)),hx('#3d4f44'),.3);
   STATIC=s.up();
   // one flat per bench square, in six growth stages: a black tray of four pots, leaves filling in, blooms from stage 3
@@ -419,6 +430,7 @@ function buildScene(){
   p.add(cyl(.5,.5,.04,16,true),MM(TR(0,2.14,0)),hat,.1);p.add(cyl(.22,.18,.2,12,true),MM(TR(0,2.16,0)),hat,.1);
   PERSON=p.up();
   CUBE=new Mesh().add(GEO.box,I4(),[1,1,1]).up();
+  PIN=new Mesh().add(GEO.sph,I4(),hx('#d23b2e'),.7).up();
 }
 
 // ---- camera: fixed, framed so the whole house fits; from the side on wide screens, from the door end on tall ones ----
@@ -426,14 +438,14 @@ let CAM=null;
 function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=st.clientHeight;DPR=Math.min(2,devicePixelRatio||1);
   for(const c of[glc,ov]){c.width=Math.round(VW*DPR);c.height=Math.round(VH*DPR);c.style.width=VW+'px';c.style.height=VH+'px';}
   ox.setTransform(DPR,0,0,DPR,0,0);
-  if(ISO){isoCam();gl.viewport(0,0,glc.width,glc.height);T=Math.max(14,Math.hypot(proj(1,BH,0)[0]-proj(0,BH,0)[0],proj(1,BH,0)[1]-proj(0,BH,0)[1]));return;}
+  if(ISO){isoCam();OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));gl.viewport(0,0,glc.width,glc.height);T=Math.max(14,Math.hypot(proj(1,BH,0)[0]-proj(0,BH,0)[0],proj(1,BH,0)[1]-proj(0,BH,0)[1]));return;}
   const portrait=VW/VH<1.05,pitch=portrait?1.02:.9,fov=.55,tgt=[0,1.2,portrait?.6:0];
   const dir=portrait?[0,Math.sin(pitch),Math.cos(pitch)]:[-Math.cos(pitch),Math.sin(pitch),0];
   const corners=[];for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2])corners.push([x,y,z]);
   const fit=d=>{const e=[tgt[0]+dir[0]*d,tgt[1]+dir[1]*d,tgt[2]+dir[2]*d],vp=mul(persp(fov,VW/VH,1,400),look(e,tgt,[0,1,0]));
     return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&Math.abs(q[0]/q[3])<.95&&q[1]/q[3]>-.95&&q[1]/q[3]<.82;});};
   let lo=5,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
-  EYE=[tgt[0]+dir[0]*hi,tgt[1]+dir[1]*hi,tgt[2]+dir[2]*hi];VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));
+  EYE=[tgt[0]+dir[0]*hi,tgt[1]+dir[1]*hi,tgt[2]+dir[2]*hi];OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));
   gl.viewport(0,0,glc.width,glc.height);
   T=Math.max(14,Math.abs(proj(1,BH,0)[0]-proj(0,BH,0)[0])); // pixels per tile at the house centre
 }
@@ -460,6 +472,40 @@ function isoCam(){const tall=VW/VH<1.05,yaw=tall?.32:Math.PI/4,pitch=tall?.98:Ma
   for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2]){const v=xf(V,[x,y,z,1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
   y1+=(y1-y0)*.14;y0-=(y1-y0)*.05;let w=(x1-x0)*1.04,h=(y1-y0)*1.04;const a=VW/VH;if(w/h>a)h=w/a;else w=h*a;const cx=(x0+x1)/2,cy=(y0+y1)/2;
   VPm=mul(ortho(cx-w/2,cx+w/2,cy-h/2,cy+h/2,1,300),V);}
+// ---- the order board ----
+// it leans back a little, like an easel, so it reads from above too
+function boardM(){return MM(TR(wx(OBD.c[0]),0,wz(OBD.c[1])),RY(OBYAW),RX(-.28),SC(1.2,1.2,1.2));}
+const SLOTXY=[[-.94,2.82],[0,2.82],[.94,2.82],[-.94,1.86],[0,1.86],[.94,1.86]],SLIPW=.88,SLIPH=.9;
+const slipTilt=o=>((o.id*37)%9-4)*.018;
+function slipM(o){const[x,y]=SLOTXY[o.slot],sel=G.bub&&G.bub.o===o;return MM(boardM(),TR(x,y,sel?.16:.045),RZ(slipTilt(o)),SC(SLIPW*(sel?1.08:1),SLIPH*(sel?1.08:1),1));}
+// the slips are drawn into one sheet (3 × 2) and each slip quad shows its part of it
+const SW=256,SH=272,scv=document.createElement('canvas');scv.width=SW*3;scv.height=SH*2;const scx=scv.getContext('2d');let STEX=null,SLIPQ=null,slipSig='';
+function drawSlips(){const c=scx;c.setTransform(1,0,0,1,0,0);
+  for(const o of G.inc){if(o.slot<0)continue;const x0=(o.slot%3)*SW,y0=Math.floor(o.slot/3)*SH,cr=CROPS[o.crop],last=o.exp-G.t<=1;
+    c.fillStyle='#fffdf4';c.fillRect(x0,y0,SW,SH);c.fillStyle=cr.col;c.fillRect(x0,y0+34,SW,10);
+    c.fillStyle='#2c2a26';c.font='800 26px system-ui';c.textAlign='center';c.fillText(cr.n,x0+SW/2,y0+28);
+    const s=o.shape,w=Math.max(...s.map(a=>a[0]))+1,h=Math.max(...s.map(a=>a[1]))+1,cs=Math.min(52,170/Math.max(w,h)),ox0=x0+(SW-w*cs)/2,oy0=y0+56+(176-h*cs)/2;
+    for(const[a,b]of s){c.fillStyle=cr.col;c.fillRect(ox0+a*cs+3,oy0+b*cs+3,cs-6,cs-6);c.strokeStyle='#2c2a26';c.lineWidth=4;c.strokeRect(ox0+a*cs+3,oy0+b*cs+3,cs-6,cs-6);}
+    c.fillStyle=last?'#c0392b':'#6b675e';c.font=`${last?800:600} 22px system-ui`;c.fillText(last?'LAST DAY':o.cust.split(' ')[0].replace(/'s$/,''),x0+SW/2,y0+SH-14);c.textAlign='left';
+    if(!o.seen){c.fillStyle='#e8b923';c.beginPath();c.arc(x0+SW-22,y0+64,14,0,7);c.fill();}
+    c.strokeStyle='#d8d0bb';c.lineWidth=3;c.strokeRect(x0+1.5,y0+1.5,SW-3,SH-3);}
+  gl.bindTexture(gl.TEXTURE_2D,STEX);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scv);}
+function drawBoardSlips(){drawMesh(OBMESH,boardM());if(!G.inc.length)return;
+  if(!STEX){STEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,STEX);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    const mk=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return b;};
+    SLIPQ={bp:mk([-.5,.5,0,.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,-.5,-.5,0]),bu:mk([0,0,1,0,1,1,0,0,1,1,0,1])};}
+  const sig=G.inc.map(o=>o.id+':'+o.slot+':'+(o.seen?1:0)+':'+(o.exp-G.t<=1?1:0)).join(',');if(sig!==slipSig){slipSig=sig;drawSlips();}
+  // the pins, in the ordinary shader
+  for(const o of G.inc)if(o.slot>=0){const[x,y]=SLOTXY[o.slot];drawMesh(PIN,MM(boardM(),TR(x+Math.sin(slipTilt(o))*-.4,y+.4,(G.bub&&G.bub.o===o)?.2:.09),SC(.07,.07,.05)));}
+  for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
+  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,VPm);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,STEX);gl.uniform1i(PUNI.tex,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,SLIPQ.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,SLIPQ.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
+  for(const o of G.inc)if(o.slot>=0){gl.uniformMatrix4fv(PUNI.m,false,slipM(o));gl.uniform4fv(PUNI.uvr,[(o.slot%3)/3,Math.floor(o.slot/3)/2,1/3,1/2]);gl.drawArrays(gl.TRIANGLES,0,6);}
+  gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);}
+// which slip is under a screen point
+function slipAt(sx,sy){let hit=null;for(const o of G.inc){if(o.slot<0)continue;const M=slipM(o),q=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>{const w=xf(M,[x,y,0,1]);return proj(w[0],w[1],w[2]);});
+    if(q.some(v=>!v))continue;let pos=0,neg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],cr=(b[0]-a[0])*(sy-a[1])-(b[1]-a[1])*(sx-a[0]);if(cr>0)pos++;else neg++;}if(!pos||!neg)hit=o;}return hit;}
 // ---- one frame ----
 let lastPos=null;
 function draw(){
@@ -485,6 +531,7 @@ function draw(){
   drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));
   if(G.carry){const sh=G.carry.shape,[w,h]=dims(sh),o=G.carry.o,st=stageOf(o),sc=.42;
     for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;drawMesh(FLAT[st],MM(TR(px,2.5+bob,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),{bloom:hx(crop(o).col),leaf:leafT(o),tray:trayOf(o)});}}
+  drawBoardSlips();
   // see-through layers: each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);if(v===1)return;const c=v===0?[.29,.56,.84]:[.9,.45,.17];
@@ -522,8 +569,10 @@ function overlay(base,now){
     if(wd!==d){ox.fillStyle='#1d5fd1';rr2(x-4,y+bh*1.1,bw+8,bh*.8,6);ox.fill();ox.fillStyle='#fff';ox.fillText('→'+['Cool','Off','Heat'][wd],x+bw/2,y+bh*1.62);}
     ox.textAlign='left';G.thR[i]={up:{x,y,w:bw,h:bh*1.2},dn:{x,y:y+bh*1.8,w:bw,h:bh*1.2}};});
   // Incoming label and anything waiting that has no room yet
-  {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${fs}px system-ui`;ox.fillText('Incoming',q[0],q[1]);
-    const hidden=G.inc.filter(o=>!o.cells).length;if(hidden)pill(`+${hidden} waiting`,q[0]+fs*5.5,q[1]-fs*1.1,'#c8402f',Math.round(fs*.8));}}
+  {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);}}
+  {const bw=xf(boardM(),[0,3.55,0,1]),q=proj(bw[0],bw[1],bw[2]);if(q){const more=G.inc.filter(o=>o.slot<0).length,r0=Math.max(11,Math.min(18,T*.42)),bob=Math.sin(now*4)*3;
+    if(G.inc.some(o=>!o.seen)){ox.fillStyle='#c8402f';ox.beginPath();ox.arc(q[0],q[1]-r0+bob,r0,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.stroke();ox.fillStyle='#fff';ox.font=`900 ${Math.round(r0*1.3)}px system-ui`;ox.textAlign='center';ox.fillText('!',q[0],q[1]-r0*.55+bob);ox.textAlign='left';}
+    if(more)pill(`+${more} more`,q[0]+r0*1.4,q[1]-r0*1.6,'#c8402f',Math.round(fs*.75));}}
   const br=Math.max(10,Math.min(19,T*.36));
   for(const o of G.inc)if(o.cells){const[tx,ty]=topOf(o),q=proj(wx(tx)-.2,BH+.5,wz(ty)-.2);if(!q)continue;badge(o,q[0],q[1],br);
     ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText(LIKE_ICON[CROPS[o.crop].temp],q[0]+br*1.1,q[1]+br*.4);if(o.exp-G.t<=1)pill('last day',q[0]+br*2.2,q[1]-br*.7,'#c8402f',Math.round(br*.75));}
@@ -557,9 +606,9 @@ function initClip(){
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;};
   PT=gl.createProgram();
   gl.attachShader(PT,sh(gl.VERTEX_SHADER,`attribute vec3 p;attribute vec2 uv;uniform mat4 vp,m;varying vec2 vUV;varying float vZ;void main(){vUV=uv;vZ=p.z;gl_Position=vp*m*vec4(p,1.);}`));
-  gl.attachShader(PT,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D tex;varying vec2 vUV;varying float vZ;
-    void main(){vec4 c=texture2D(tex,vUV);float s=1.-.05*vUV.y-(vZ-${CB.pz.toFixed(3)})*1.5;gl_FragColor=vec4(c.rgb*s,1.);}`));
-  gl.linkProgram(PT);PLOC.p=gl.getAttribLocation(PT,'p');PLOC.uv=gl.getAttribLocation(PT,'uv');for(const u of['vp','m','tex'])PUNI[u]=gl.getUniformLocation(PT,u);
+  gl.attachShader(PT,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D tex;uniform vec4 uvr;varying vec2 vUV;varying float vZ;
+    void main(){vec4 c=texture2D(tex,uvr.xy+vUV*uvr.zw);float s=1.-.05*vUV.y-(vZ-${CB.pz.toFixed(3)})*1.5;gl_FragColor=vec4(c.rgb*s,1.);}`));
+  gl.linkProgram(PT);PLOC.p=gl.getAttribLocation(PT,'p');PLOC.uv=gl.getAttribLocation(PT,'uv');for(const u of['vp','m','tex','uvr'])PUNI[u]=gl.getUniformLocation(PT,u);
   // the sheet: a fine grid so the bottom corner can lift a little
   const P=[],U=[],nx=12,ny=14,pt=(i,j)=>{const u=i/nx,v=j/ny,x=CB.px0+u*(CB.px1-CB.px0),y=CB.py1-v*(CB.py1-CB.py0),cu=Math.max(0,(u-.55)/.45),cv=Math.max(0,(v-.7)/.3);return[[x,y,CB.pz+.05*cu*cu*cv*cv],[u,v]];};
   for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);for(const q of[a,b,c,a,c,d]){P.push(...q[0]);U.push(...q[1]);}}
@@ -583,7 +632,7 @@ function clipLayout(){const tall=VW/VH<1.05;
 function clipMatrix(){const L=clipLayout(),d=3,ppu=VH/(2*d*Math.tan(CFOV/2)),s=L.Hp/ppu/1.36,e=easeO(CLIP.t);
   const x=(L.cx-VW/2)/ppu,y=(VH/2-L.cy)/ppu-(1-e)*(VH/ppu*.5+L.Hp/ppu*.7);
   return MM(TR(x,y,-d),RZ(L.rz+(1-e)*.3*CLIP.side),RX(-.08-(1-e)*.7),SC(s,s,s));}
-function openClip(o,kind){const bx=cellsBox(o.cells,BH),side=(bx.x0+bx.x1)/2>VW/2?-1:1;
+function openClip(o,kind){const bq=o.cells?null:proj(wx(OBD.c[0]),2.3,wz(OBD.c[1])),bx=o.cells?cellsBox(o.cells,BH):{x0:bq[0],x1:bq[0]},side=(bx.x0+bx.x1)/2>VW/2?-1:1;
   if(CLIP.t>0&&side!==CLIP.side)CLIP.t=0;CLIP.o=o;CLIP.kind=kind;CLIP.side=side;CLIP.want=1;CLIP.drawn=0;}
 function closeClip(){CLIP.want=0;}
 const clipBusy=()=>CLIP.t!==CLIP.want;
@@ -602,7 +651,7 @@ function drawClip(now){const ms=performance.now(),dt=CLIP.last?Math.min(.1,(ms-C
   drawMesh(BOARD,M);
   // the sheet
   for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
-  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,cVP);gl.uniformMatrix4fv(PUNI.m,false,M);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,PTEX);gl.uniform1i(PUNI.tex,0);
+  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,cVP);gl.uniformMatrix4fv(PUNI.m,false,M);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,PTEX);gl.uniform1i(PUNI.tex,0);gl.uniform4fv(PUNI.uvr,[0,0,1,1]);
   gl.bindBuffer(gl.ARRAY_BUFFER,PAPER.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,PAPER.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
   gl.drawArrays(gl.TRIANGLES,0,PAPER.count);gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);
@@ -649,7 +698,7 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind,cr=CROPS[o.crop],onBenc
   label('TODAY',L,336);
   if(onBench){const v=zoneTemp(o.zone,wxNow()),e=tempEffect(cr,v),a=`${ZN[o.zone]} is ${TEMPS[v]}`;const w=hand(a,L,376,32,INK,400,330);
     hand(e.dmg?`— ${e.why}, hurting it`:e.rate>0?'— growing faster':e.rate<0?'— growing slower':'— growing normally',L+w+12,376,32,e.dmg?RED:e.rate>0?'#2f8a4e':INK,400,R-L-w-12);}
-  else hand('Waiting on Incoming — not growing yet',L,376,32,PENCIL,400,R-L);
+  else hand('On the order board — not potted up yet',L,376,32,PENCIL,400,R-L);
   // schedule: the next four weeks day by day, a bar from now to the day it's ready, the truck at pickup
   label('NEXT 4 WEEKS',L,422);
   const ND=28,d0=today(),cw=(R-L)/ND,X=d=>L+(d-d0)*cw,gy0=434,gy1=598;
@@ -674,7 +723,7 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind,cr=CROPS[o.crop],onBenc
     const pw=hand('pickup '+dateOf(o.due),0,-100,22,RED);hand('pickup '+dateOf(o.due),Math.max(L,Math.min(R-pw,lx-pw/2)),gy1+28,22,RED);}
   else hand(`pickup ${dateOf(o.due)} →`,R-200,gy1+28,22,RED);
   // the sentence that says it plainly
-  const lead=onBench?'':'Set down now: ',sp=Math.round(DD-RD);
+  const lead=onBench?'':'Pot up now: ',sp=Math.round(DD-RD);
   const msg=o.prog>=o.need?'ready now — goes out at pickup':`ready ${dateOf(RD)}`+(st.k==='late'?` — ${daysTxt(Math.ceil(RD-DD))} late`:st.k==='just'?' — just in time':` — ${daysTxt(Math.floor(DD-RD))} to spare`);
   hand(lead?lead+msg:msg.charAt(0).toUpperCase()+msg.slice(1),L,668,34,st.c,700,R-L);
   rule(690);
@@ -691,7 +740,7 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind,cr=CROPS[o.crop],onBenc
   // two printed buttons
   CLIP.btn=[{id:'pick',x:L,y:836,w:400,h:74},{id:'close',x:L+420,y:836,w:R-L-420,h:74}];
   for(const b of CLIP.btn){const pk=b.id==='pick',col=pk?'#2f7a48':'#7a7466';c.fillStyle=pk?'rgba(47,122,72,.1)':'rgba(0,0,0,.04)';c.fillRect(b.x,b.y,b.w,b.h);c.strokeStyle=col;c.lineWidth=4;c.strokeRect(b.x,b.y,b.w,b.h);
-    c.fillStyle=col;c.font='900 30px system-ui';c.textAlign='center';c.fillText(pk?(onBench?'PICK UP & MOVE':'PICK UP'):'CLOSE',b.x+b.w/2,b.y+48);c.textAlign='left';}
+    c.fillStyle=col;c.font='900 30px system-ui';c.textAlign='center';c.fillText(pk?(onBench?'PICK UP & MOVE':'POT UP'):'CLOSE',b.x+b.w/2,b.y+48);c.textAlign='left';}
 }
 
 try{for(const w of[400,700]){const f=new FontFace('Caveat',`url(https://cdn.jsdelivr.net/npm/@fontsource/caveat@5/files/caveat-latin-${w}-normal.woff2)`,{weight:String(w)});f.load().then(x=>{document.fonts.add(x);CLIP.drawn=0;}).catch(()=>{});}}catch(e){}
@@ -707,6 +756,7 @@ function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.cli
 ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy]=scr(e);
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   for(const k in G.thR||{}){const R0=G.thR[k];if(inR(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inR(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
+  {const so=slipAt(sx,sy);if(so){if(G.carry){toast('Your hands are full: set them down first');return;}so.seen=1;if(G.bub&&G.bub.o===so){hideBub();take(so);}else showBub(so,'inc');draw();return;}}
   const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
   if(G.carry){
     if(t==='B'){const gc=ghost();const onGhost=gc&&gc.some(([a,b])=>a===x&&b===y);
@@ -794,7 +844,7 @@ function finish(){if(G.phase==='done')return;G.phase='done';hideBub();for(const 
   $('again').onclick=()=>location.reload();render();}
 function intro(){modal(`<h2>Greenhouse in 3D: heat only</h2><p>One spring, March to May. Time runs on its own, about a minute a week; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
   <li>The strip at the top is the <b>next four weeks</b>, scrolling as time passes. The coloured band is the weather: ❄ Cold low, 🌡 Warm in the middle, 🔥 Hot high. A week out it’s certain; past that it’s faded and may change. Trucks mark pickups.</li>
-  <li><b>Requests</b> arrive on the <b>Incoming</b> bench by the door as the shape of their flats, and wait there a week. Tap one to bring up its work order; <b>Pick up</b> takes it.</li>
+  <li><b>Orders</b> come in as slips pinned to the <b>order board</b> in the headhouse (a red <b>!</b> means one you haven’t read). Each slip shows the shape its flats will take. Orders wait a week. Tap a slip for its work order; <b>Pot up</b> sends your grower to the potting bench to pot the plugs into flats, ready to carry.</li>
   <li>Tap a <b>bench</b> to line the shape up, <b>⟳</b> (or R) to turn it, and tap the green shape to set it down. Shapes lock together, so pack them well.</li>
   <li>Three houses, each with two benches and a <b>thermostat</b> on the right wall: ▲ warmer, ▼ cooler, one step either way of the weather. Heating and cooling cost money while they run.</li>
   <li>❄ crops are hurt by Hot, 🔥 crops are hurt by Cold, ✿ crops don’t mind. Temperature never changes how fast they grow: each crop takes its set number of weeks.</li>
