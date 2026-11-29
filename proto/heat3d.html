@@ -481,10 +481,19 @@ function drawMesh(me,m,o={}){
   const bind=(b,l,s)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,gl.FLOAT,false,0,0);};
   bind(me.bp,LOC.p,3);bind(me.bn,LOC.n,3);bind(me.bc,LOC.c,4);bind(me.bk,LOC.k,1);gl.drawArrays(gl.TRIANGLES,0,me.count);}
 
+// a bench: a slatted top on legs with a grid of cell lines, and a dark rail around the top so benches standing end to end read as separate ones
+// (cx, cz: the middle of its top; w×h cells); used by the greenhouse and by the potting view's copy of the benches
+const BENCHWOOD=hx('#b98d5c'),FLOORC=hx('#b7b9ad'),INCWOOD=hx('#8f6b45');
+function benchInto(s,cx0,cz0,w,h,col){
+  s.add(GEO.box,MM(TR(cx0,BH-.12,cz0),SC(w+.2,.1,h+.2)),col.map(v=>v*.8));
+  s.add(GEO.box,MM(TR(cx0,BH-.03,cz0),SC(w+.04,.08,h+.04)),col,.05);
+  for(const dx of[-w/2+.1,w/2-.1])for(const dz of[-h/2+.1,h/2-.1])s.add(GEO.box,MM(TR(cx0+dx,(BH-.15)/2,cz0+dz),SC(.14,BH-.15,.14)),col.map(v=>v*.6));
+  const gc=col.map(v=>v*.5);for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(cx0-w/2+i,BH+.017,cz0),SC(.05,.014,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,cz0-h/2+j),SC(w,.014,.05)),gc);
+  const rc=col.map(v=>v*.42);for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2-.03),BH+.03,cz0),SC(.1,.06,h+.04)),rc);s.add(GEO.box,MM(TR(cx0,BH+.03,cz0+e*(h/2-.03)),SC(w+.04,.06,.1)),rc);}}
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
 let STATIC,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
 function buildScene(){
-  const s=new Mesh(),wood=hx('#b98d5c'),post=hx('#e9ece6'),wall=hx('#c9cfc4'),floor=hx('#b7b9ad');
+  const s=new Mesh(),wood=BENCHWOOD,post=hx('#e9ece6'),wall=hx('#c9cfc4'),floor=FLOORC;
   s.add(GEO.box,MM(TR(0,-.05,0),SC(W,.1,H)),floor);
   // gravel aisles look: slightly darker stripes under benches
   for(const b of BENCHES)s.add(GEO.box,MM(TR(wx(b.x0)+1.5,.005,wz(b.y0)+1.5),SC(4.2,.01,4.2)),floor.map(v=>v*.9));
@@ -504,14 +513,9 @@ function buildScene(){
     const x=W/2-.15;s.add(GEO.box,MM(TR(x,4.4+rise/2,(z0+zm)/2),RX(-ang),SC(.12,.12,len)),post,.3);s.add(GEO.box,MM(TR(x,4.4+rise/2,(zm+z1)/2),RX(ang),SC(.12,.12,len)),post,.3);
     s.add(GEO.box,MM(TR(x,4.4+rise/2,zm),SC(.1,rise,.1)),post,.3);}
   // benches: a slatted top on legs; the Incoming table is darker
-  const bench=(x0,y0,w,h,col)=>{const cx0=wx(x0)+(w-1)/2,cz0=wz(y0)+(h-1)/2;
-    s.add(GEO.box,MM(TR(cx0,BH-.12,cz0),SC(w+.2,.1,h+.2)),col.map(v=>v*.8));
-    s.add(GEO.box,MM(TR(cx0,BH-.03,cz0),SC(w+.1,.08,h+.1)),col,.05);
-    for(const dx of[-w/2+.1,w/2-.1])for(const dz of[-h/2+.1,h/2-.1])s.add(GEO.box,MM(TR(cx0+dx,(BH-.15)/2,cz0+dz),SC(.14,BH-.15,.14)),col.map(v=>v*.6));
-    const gc=col.map(v=>v*.5);for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(wx(x0)-.5+i,BH+.017,cz0),SC(.05,.014,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,wz(y0)-.5+j),SC(w,.014,.05)),gc);
-    for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2+.02),BH+.02,cz0),SC(.07,.03,h+.14)),col.map(v=>v*.62));s.add(GEO.box,MM(TR(cx0,BH+.02,cz0+e*(h/2+.02)),SC(w+.14,.03,.07)),col.map(v=>v*.62));}};
+  const bench=(x0,y0,w,h,col)=>benchInto(s,wx(x0)+(w-1)/2,wz(y0)+(h-1)/2,w,h,col);
   for(const b of BENCHES)bench(b.x0,b.y0,b.w,b.h,wood);
-  bench(INC.x0,INC.y0,INC.w,INC.h,hx('#8f6b45'));
+  bench(INC.x0,INC.y0,INC.w,INC.h,INCWOOD);
   {const x0=wx(INC.x0),z0=wz(INC.y0);s.add(GEO.sph2,MM(TR(x0+.6,BH+.05,z0+.8),SC(.75,.32,.6)),hx('#4a3526'));s.add(GEO.sph2,MM(TR(x0+1.1,BH+.02,z0+1.5),SC(.5,.18,.45)),hx('#53402e'));
     for(const[dx,dz]of[[2.4,.3],[2.9,.6],[2.5,1.7]])for(let k=0;k<5;k++)s.add(cyl(.17,.22,.28,10,true),MM(TR(x0+dx,BH+.02+k*.07,z0+dz)),hx('#1c1f1d'),.3);
     s.add(GEO.box,MM(TR(x0+1.6,BH+.06,z0+.7),SC(.9,.12,.6)),hx('#2b2e2a'),.2);}
@@ -1131,8 +1135,8 @@ function potLayout(portrait){
     :{portrait,mat:{w:10.4,d:4},slots:[-3.4,0,3.4],slotW:3.2,ms:.95,ts:.42,bench:{x0:-5.7,x1:5.7,z0:-2.4,z1:4.6},tilt:.72,
       piles:POT_SHAPES.map((k,i)=>({k,x:-4.65+i*1.55,z:3.4}))};
   L.zoff=H/2+.6-L.bench.z0;
-  const cols=portrait?2:3,rows=Math.ceil(BENCHES.length/cols),gx=1.1,gz=1.1,bw=4,bd=4,wid=cols*bw+(cols-1)*gx,near=L.bench.z0-1.1;L.grid={};
-  BENCHES.forEach((b,i)=>{const r=Math.floor(i/cols),c=i%cols;L.grid[b.id]={ox:-wid/2-(portrait?.7:0)+c*(bw+gx),oz:near-(rows-1-r)*(bd+gz)-bd};});
+  const near=L.bench.z0-1.1,xs0=Math.min(...BENCHES.map(b=>b.x0)),xs1=Math.max(...BENCHES.map(b=>b.x0+b.w)),ymax=Math.max(...BENCHES.map(b=>b.y0+b.h));L.grid={};
+  for(const b of BENCHES)L.grid[b.id]={ox:b.x0-(xs0+xs1)/2-(portrait?.5:0),oz:near-(ymax-b.y0)};
   return L;}
 // a bench cell's spot in the potting view's copy of the benches (world x, z), and the middle of a group of cells
 function potXZ(x,y){const b=benchAt(x,y),g=PL.grid[b.id];return[g.ox+(x-b.x0)+.5,g.oz+(y-b.y0)+.5+PL.zoff];}
@@ -1151,9 +1155,9 @@ function cellMeshes(){
     GLOWM=new Mesh().add(GEO.box,I4(),[1,1,1]).up();}}
 function buildPotMeshes(){cellMeshes();
   // the bench itself: planks on a frame, the cutting mat with its grid and the corner marks of its three spots
-  const b=new Mesh(),B=PL.bench,M=PL.mat,wood=['#c08a52','#b8814a','#c9945c','#bb854d'];let i=0;sd=5;
-  for(let z=B.z0;z<B.z1-.01;z+=.9,i++)b.add(GEO.box,MM(TR(0,BH-.2,z+.45+PL.zoff),SC(B.x1-B.x0,.4,.86)),vary(hx(wood[i%4]),.04),.06);
-  for(const x of[B.x0+.4,B.x1-.4])for(const z of[B.z0+.4,B.z1-.4])b.add(GEO.box,MM(TR(x,(BH-.4)/2,z+PL.zoff),SC(.5,BH-.4,.5)),hx('#7d5228'));
+  const b=new Mesh(),B=PL.bench,M=PL.mat,wood=[0,1,2,3].map(k=>INCWOOD.map(v=>v*(1+[0,-.05,.05,-.02][k])));let i=0;sd=5;
+  for(let z=B.z0;z<B.z1-.01;z+=.9,i++)b.add(GEO.box,MM(TR(0,BH-.2,z+.45+PL.zoff),SC(B.x1-B.x0,.4,.86)),vary(wood[i%4],.03),.06);
+  for(const x of[B.x0+.4,B.x1-.4])for(const z of[B.z0+.4,B.z1-.4])b.add(GEO.box,MM(TR(x,(BH-.4)/2,z+PL.zoff),SC(.5,BH-.4,.5)),INCWOOD.map(v=>v*.6));
   b.add(GEO.box,MM(TR(0,BH+.04,PL.zoff),SC(M.w,.08,M.d)),hx('#2f6b4a'),.15);
   for(let x=-M.w/2+.5;x<M.w/2;x+=.5)b.add(GEO.box,MM(TR(x,BH+.085,PL.zoff),SC(.025,.01,M.d-.2)),hx('#3f805c'));
   for(let z=-M.d/2+.5;z<M.d/2;z+=.5)b.add(GEO.box,MM(TR(0,BH+.085,PL.zoff+z),SC(M.w-.2,.01,.025)),hx('#3f805c'));
@@ -1161,13 +1165,11 @@ function buildPotMeshes(){cellMeshes();
       b.add(GEO.box,MM(TR(sx0+cx*hw+sx*.3,BH+.095,PL.zoff+cz*hd+sz*.3),SC(sx?.6:.07,.01,sz?.6:.07)),hx('#cfe8d6'));}}
   // the floor under the potting view's benches
   {const ks=Object.values(PL.grid),x0=Math.min(B.x0,...ks.map(g=>g.ox))-2,x1=Math.max(B.x1,...ks.map(g=>g.ox+4))+2,z0=Math.min(...ks.map(g=>g.oz))-2,z1=B.z1+2;
-    b.add(GEO.box,MM(TR((x0+x1)/2,-.05,(z0+z1)/2+PL.zoff),SC(x1-x0,.1,z1-z0)),hx('#d3dccf'));}
+    b.add(GEO.box,MM(TR((x0+x1)/2,-.05,(z0+z1)/2+PL.zoff),SC(x1-x0,.1,z1-z0)),FLOORC);
+    for(const g of ks)b.add(GEO.box,MM(TR(g.ox+2,.005,g.oz+2+PL.zoff),SC(4.2,.01,4.2)),FLOORC.map(v=>v*.9));}
   PBENCHM=b.up();
-  // one bench, 4×4 cells, from its back-left corner
-  if(!BENCHM){const m=new Mesh();sd=9;m.add(GEO.box,MM(TR(2,BH-.07,2),SC(4.12,.14,4.12)),hx('#c8955a'),.05);
-    for(let i=1;i<4;i++){m.add(GEO.box,MM(TR(i,BH+.004,2),SC(.035,.01,3.96)),hx('#a8783f'));m.add(GEO.box,MM(TR(2,BH+.004,i),SC(3.96,.01,.035)),hx('#a8783f'));}
-    for(const[x,z]of[[.25,.25],[3.75,.25],[.25,3.75],[3.75,3.75]])m.add(GEO.box,MM(TR(x,(BH-.14)/2,z),SC(.16,BH-.14,.16)),hx('#7d5228'));
-    BENCHM=m.up();}}
+  // the benches, built the same way as in the greenhouse
+  {const m=new Mesh();for(const bb of BENCHES){const g=PL.grid[bb.id];benchInto(m,g.ox+bb.w/2,g.oz+bb.h/2+PL.zoff,bb.w,bb.h,BENCHWOOD);}BENCHM=m.up();}}
 // the camera: from the potting bench toward the benches; drag on empty space to pull back and see them all
 function potFits(){const tgt=[0,BH,PL.zoff],dir=[0,Math.sin(PL.tilt),Math.cos(PL.tilt)],Pm=persp(.42,VW/VH,.5,400),top=12/VH*2,bot=(PL.portrait?170:122)/VH*2;
   const B=PL.bench,bench=[[B.x0,0,B.z0],[B.x1,0,B.z0],[B.x0,0,B.z1],[B.x1,0,B.z1]].map(p=>P2W(...p));
@@ -1192,7 +1194,7 @@ function spotFor(sh,bt){const b=bt.b,[w,h]=dims(sh),ax=Math.max(b.x0,Math.min(b.
 // ---- the session ----
 function dip(fn){const f=$('pfade');f.style.transition='opacity .14s';f.style.opacity=1;setTimeout(()=>{fn();requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0;});},150);}
 function openPot(trId){if(TUNE.open){TUNE.open=false;$('tune').hidden=true;}$('tuneb').hidden=true;hideBub();G.carry&&syncCarry();PL=potLayout(VW/VH<.85);buildPotMeshes();
-  POT={mat:[null,null,null],sel:trId??potDefault(),view:0,viewTo:PL.portrait?0:.6,fly:[],drag:null,press:null,pan:null};POT.view=POT.viewTo;potFits();
+  POT={mat:[null,null,null],sel:trId??potDefault(),view:0,viewTo:1,fly:[],drag:null,press:null,pan:null};POT.view=POT.viewTo;potFits();
   $('potui').hidden=false;$('drawer').classList.remove('shut');potHud();potChips();potSlip();toast('Potting: fill a tray, then drag it onto a bench');}
 function potDefault(){const l=potList();const n=l.filter(needsYou).sort((a,b)=>urgency(a)-urgency(b))[0];return n?n.id:l[0]?l[0].id:null;}
 const potList=()=>G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t).sort((a,b)=>a.arr-b.arr);
@@ -1220,7 +1222,7 @@ function drawPotTray(t,x,y,z,s,opt={}){const sh=trayShape(t),[w,h]=dims(sh),now=
 function tileOutline(cells,col,y,inset=.07,map=(a,b)=>[wx(a),wz(b)]){const set=new Set(cells.map(c=>c+''));for(const[x,yy]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(!set.has([x+dx,yy+dy]+'')){const[X,Z]=map(x,yy);
   drawMesh(CUBE,MM(TR(X+dx*(.5-inset),y,Z+dy*(.5-inset)),SC(dx?.09:1-inset*2+.09,.06,dy?.09:1-inset*2+.09)),{over:[...col,1]});}}
 function drawPot(now,pot1){const ms=performance.now();drawMesh(PBENCHM,I4());
-  for(const b of BENCHES){const g=PL.grid[b.id];drawMesh(BENCHM,TR(g.ox,0,g.oz+PL.zoff));}
+  drawMesh(BENCHM,I4());
   for(const o of placed()){for(const[x,y]of o.cells){const[X,Z]=potXZ(x,y);pot1(TR(X,BH,Z),o);}
     if(o.fresh)tileOutline(o.cells,[.18,.45,.95],BH+.52,.07,potXZ);else tileOutline(o.cells,hx(CROPS[o.crop].col),BH+.33,.06,potXZ);}
   // tray piles: a real stack per shape, or a crate to buy more when you're out
