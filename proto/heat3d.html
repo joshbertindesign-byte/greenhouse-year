@@ -298,6 +298,9 @@ function pullCells(o,cells){if(G.carry){toast('Set down what you are carrying fi
       G.hand.push({crop:o.crop,need:o.need,prog:o.prog,health:o.health});}
     if(!o.cells.length)o.state='done';});}
 // tapping a group's bubble pulls what the waiting truck still needs from it (or as many as you can carry), from the ends first
+// the next truck due at the dock, and how many ready flats of a crop you have right now (benches, cart and arms)
+const nextTruck=()=>G.trucks.filter(t=>t.state==='future').sort((a,b)=>a.arr-b.arr)[0];
+const readyCount=k=>placed().reduce((a,o)=>a+(o.crop===k&&o.prog>=o.need?o.cells.length:0),0)+[...G.stage,...G.hand].filter(f=>f.crop===k&&f.prog>=f.need).length;
 // the truck you're working for: the one at the door, or the pickup whose sheet is open
 const focusTr=()=>G.truck||(G.bub&&G.bub.kind==='truck'&&G.bub.o.state!=='gone'?G.bub.o:null);
 function pullAuto(o){const inHand=G.hand.filter(f=>f.crop===o.crop).length,room=HAND_CAP-G.hand.length,ft=focusTr();
@@ -578,8 +581,8 @@ function camUpdate(){const ms=performance.now(),dt=ZM.last?Math.min(.1,(ms-ZM.la
 function boardM(){return MM(TR(wx(OBD.c[0]),0,wz(OBD.c[1])),RY(OBYAW),RX(-.28),SC(1.2,1.2,1.2));}
 const SLOTXY=[[-.94,2.82],[0,2.82],[.94,2.82],[-.94,1.86],[0,1.86],[.94,1.86]],SLIPW=.88,SLIPH=.9;
 const slipTilt=o=>((o.id*37)%9-4)*.018;
-// a pickup needs you while it still needs potting, while something meant for it is being hurt, or once its truck is 3 days out
-function needsYou(tr){if(tr.state==='here'||tr.arr-G.t<=3)return true;return cov(tr).some(v=>v.open>0||v.risk>0);}
+// a pickup is on the board while it still needs potting, or while something meant for it is being hurt (the next truck is announced at the dock)
+function needsYou(tr){if(tr.state==='here')return false;return cov(tr).some(v=>v.open>0||v.risk>0);}
 // most urgent first: the truck at the door, then the nearest pot-by date (or arrival)
 function urgency(tr){if(tr.state==='here')return -1;let u=tr.arr;for(const v of cov(tr))if(v.open>0)u=Math.min(u,v.lastPot);return u;}
 const FILED={id:0,slot:5,filed:1};
@@ -678,7 +681,10 @@ function draw(){
   // the truck drives in, waits at the door, and drives off
   {const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
     if(TV.tr){if(!TV.leaving)TV.x=Math.min(0,TV.x+dt*Math.max(1.5,Math.min(16,-TV.x*1.6)));else{TV.x+=dt*(3+TV.x*1.4);if(TV.x>28){TV.tr=null;TV.leaving=0;}}
-      if(TV.tr)drawMesh(TRUCKM,TR(wx(DOOR.x)+PARK.dx+TV.x,0,H/2+PARK.dz));}}
+      if(TV.tr)drawMesh(TRUCKM,TR(wx(DOOR.x)+PARK.dx+TV.x,0,H/2+PARK.dz));}
+    // the bay where the next truck will park, flashing amber, faster as it gets close
+    const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const d=nt.arr-G.t,sp=d<1?9:d<2.5?6:3.5,a=.45+.4*Math.max(0,Math.sin(now*sp)),bx=wx(DOOR.x)+PARK.dx,bz=H/2+PARK.dz,L2=5.6,W2=2.6,cl=[.95*a+.5*(1-a),.62*a+.5*(1-a),.12*a+.45*(1-a),1];
+      for(const[dx,dz,sx,sz]of[[0,-W2/2,L2,.12],[0,W2/2,L2,.12],[-L2/2,0,.12,W2],[L2/2,0,.12,W2]])drawMesh(CUBE,MM(TR(bx-.2+dx,.02,bz+dz),SC(sx,.02,sz)),{over:cl});}}
   drawBoardSlips();
   // see-through layers:
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);THM.forEach(t=>drawMesh(TUBEM,MM(thM(t),TR(0,TUBE0-.1,.06),SC(.11,TUBEH+.2,.11)),{over:[.92,.96,1,.28]}));
@@ -754,6 +760,15 @@ function overlay(base,now){
         drawIcon(ox,k,ix+h/2,y+h/2,h*.78);if(e.ready<e.n){ox.strokeStyle='#d39a12';ox.lineWidth=2.2;ox.beginPath();ox.arc(ix+h/2,y+h/2,h*.44,-1.57,-1.57+6.28*e.minf);ox.stroke();}
         ox.fillStyle=e.ready<e.n?'#a06e0c':'#2c3b31';ox.font=`900 ${Math.round(h*.46)}px system-ui`;ox.fillText('×'+e.n,ix+h*.98,y+h*.66);
         G.bubR.push({bench:b.id,crop:k,r:{x:ix,y,w:iw,h}});});}}
+  // the next truck's warning at the dock: when, who, and what it's picking up against what you have ready
+  G.nextR=null;{const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const q=proj(wx(DOOR.x)+PARK.dx-.2,.6,H/2+PARK.dz);if(q){const d=Math.floor(nt.arr)-today(),when=d<=0?'today':d===1?'tomorrow':`in ${d} days`,sp=nt.arr-G.t<1?9:nt.arr-G.t<2.5?6:3.5,flash=.5+.5*Math.sin(now*sp);
+    const r=Math.max(16,Math.min(24,T*.5)),iw=r*3.6,w=Math.max(nt.wants.length*iw+18,r*9),h=r*2.1+38,x=Math.max(4,Math.min(VW-w-4,q[0]-w/2)),y=Math.max(4,q[1]-h-6);
+    ox.fillStyle='#fffdf6';ox.strokeStyle=`rgba(230,140,20,${.5+.5*flash})`;ox.lineWidth=3+2*flash;rr2(x,y,w,h,12);ox.fill();ox.stroke();
+    ox.fillStyle=`rgba(230,140,20,${.85+.15*flash})`;rr2(x,y,w,22,10);ox.fill();ox.fillStyle='#fff';ox.font=`900 ${Math.round(fs*.78)}px system-ui`;ox.fillText(`🚚 NEXT TRUCK ${when.toUpperCase()}`,x+9,y+16);
+    ox.fillStyle='#2c3b31';ox.font=`700 ${Math.round(fs*.72)}px system-ui`;ox.fillText(`${nt.cust} · ${dateOf(nt.day)}`,x+9,y+38);
+    nt.wants.forEach((wt,i)=>{const ix=x+9+i*iw,rc=readyCount(wt.crop),ok=rc>=wt.n;drawIcon(ox,wt.crop,ix+r,y+44+r,r*1.8);ox.fillStyle='#2c3b31';ox.font=`900 ${Math.round(r*.78)}px system-ui`;ox.fillText('×'+wt.n,ix+r*2,y+44+r*1.05);
+      ox.fillStyle=ok?'#2f8a4e':'#c8402f';ox.font=`800 ${Math.round(r*.55)}px system-ui`;ox.fillText(ok?'✓ ready':`${rc} ready`,ix+r*2,y+44+r*1.75);});
+    G.nextR={x,y,w,h,tr:nt};}}}
   // the truck: what it still wants, and how much longer it'll wait
   G.truckR=G.truckR2=null;if(TV.tr){const tr=TV.tr,bx=wx(DOOR.x)+PARK.dx+TV.x,bz=H/2+PARK.dz;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
     for(const dx of[-2.5,2.7])for(const dy of[0,3])for(const dz of[-1.1,1.1]){const q=proj(bx+dx,dy,bz+dz);if(!q)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
@@ -1031,6 +1046,7 @@ ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy
   const inC=(b,x,y)=>b&&Math.hypot(x-b.cx,y-b.cy)<=b.r;
   for(const k in G.thR||{}){const R0=G.thR[k];if(inC(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inC(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
   if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){hideBub();loadTruck();draw();return;}
+  if(G.nextR&&inR(G.nextR,sx,sy)){G.nextR.tr.seen=1;showBub(G.nextR.tr,'truck');draw();return;}
   for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pullFromBench(b.bench,b.crop);draw();return;}
   if(boardHit(sx,sy)){if(G.carry){toast('Set down what you are carrying first');return;}zoomIn();draw();return;}
   const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
@@ -1126,7 +1142,7 @@ function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
   $('again').onclick=()=>location.reload();render();}
 function intro(){modal(`<h2>Greenhouse in 3D: trucks</h2><p>One spring, March to May. Time runs on its own, about a minute a week; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
-  <li><b>Trucks</b> come to the door to pick up flats. The <b>order board</b> in the headhouse shows the coming pickups (a red <b>!</b> means a new one). Tap the board to look closer: each slip shows what the truck wants and a bar for how well what you’re growing covers it, green ready in time, amber at risk, grey still time to pot, red too late.</li>
+  <li><b>Trucks</b> come to the door to pick up flats. A few days before each one, a flashing <b>next truck</b> sign at the dock shows what it’s coming for and how much of it you have ready (tap it to stage for it). The <b>order board</b> in the headhouse lists the pickups that still need potting (a red <b>!</b> means a new one). Tap the board to look closer: each slip shows what the truck wants and a bar for how well what you’re growing covers it, green ready in time, amber at risk, grey still time to pot, red too late.</li>
   <li>Tap the <b>potting bench</b> and choose an order (or <b>grow extra</b>). Its slip is taped to the corner of the potting sheet; pick a shape for each crop it needs, then <b>Pot up</b> pots the whole order. Set the groups down on the benches one after another; shapes lock together. Each crop takes its set number of weeks.</li>
   <li>Each bench has a small <b>bubble</b> listing every crop on it and how many (amber with a ring while some aren’t ready). When a truck arrives, the crops it wants are outlined in blue. Tap a crop in a bench’s bubble to pull what the truck needs from that bench, or tap single flats to choose which ones. You can carry ${HAND_CAP}. Then tap the truck to hand them over. Trucks won’t wait forever; while one waits the clock slows to a crawl.</li>
   <li>Not-ready flats can go on the truck too, but for a fraction of their worth. The <b>load-out cart</b> by the door holds ${STAGE_CAP} flats you can stage ahead of time.</li>
