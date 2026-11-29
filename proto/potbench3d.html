@@ -164,7 +164,7 @@ function draw(){
 }
 
 // ======== a few pickups to pot for, and the trays on hand ========
-const S={cash:1500,trays:{duo:1,tri:2,vee:1,sq:3,L:1,T:2,P:1},sel:0,arms:0,mat:[null,null,null],
+const S={view:0,viewTo:0,cash:1500,trays:{duo:1,tri:2,vee:1,sq:3,L:1,T:2,P:1},sel:0,arms:0,mat:[null,null,null],
   orders:[
     {cust:"St. Mark's Plant Sale",date:'Apr 8',lines:[{crop:'pansy',n:7,done:0},{crop:'marigold',n:3,done:0}]},
     {cust:"Rosa's Café",date:'Apr 10',lines:[{crop:'petunia',n:5,done:0}]},
@@ -256,16 +256,24 @@ function drawMesh(me,m,o={}){
 // ======== the bench and everything on it ========
 // world: one tray cell is one unit; the bench top is y=0; +z comes toward you
 // two layouts: a wide bench for landscape screens, a narrower deeper one for phones held upright
-let MAT,SLOTS,SLOT_W,MS,PLUGS,PS,PILES,TS,SLIP,BENCH,TILT,PORTRAIT=null;
+let MAT,SLOTS,SLOT_W,MS,PLUGS,PS,PILES,TS,SLIP,BENCH,TILT,PORTRAIT=null,GH=[];
+// flats already growing out in the houses (bench, crop, tray, where on the bench, how grown 0–1)
+const PRESET=[{b:0,k:'pansy',s:'sq',at:[0,0],g:.9},{b:0,k:'marigold',s:'tri',at:[0,3],g:.6},{b:1,k:'petunia',s:'L',at:[0,0],g:.4},{b:1,k:'geranium',s:'T',at:[1,2],g:1},
+  {b:2,k:'snap',s:'P',at:[2,1],g:.7},{b:2,k:'tomato',s:'duo',at:[0,0],g:.3},{b:3,k:'pansy',s:'vee',at:[2,2],g:.2},{b:4,k:'tomato',s:'sq',at:[0,0],g:1},{b:4,k:'tomato',s:'sq',at:[2,0],g:1},{b:4,k:'pansy',s:'tri',at:[0,3],g:.5}]
+  .map(f=>({...f,cells:SHAPES[f.s].map(([a,c])=>[f.at[0]+a,f.at[1]+c])}));
+const ghCell=(b,i,j)=>[b.cx+i-1.5,b.cz+j-1.5];
+const takenGH=(bid,i,j,extra)=>PRESET.some(f=>f.b===bid&&f.cells.some(c=>c[0]===i&&c[1]===j))||extra.some(g=>g.b===bid&&g.cells.some(c=>c[0]===i&&c[1]===j));
 function layout(portrait){PORTRAIT=portrait;
   if(!portrait){MAT={x:0,z:.35,w:10.4,d:4};SLOTS=[-3.4,0,3.4].map(x=>({x,z:MAT.z}));SLOT_W=3.2;MS=.95;
     PLUGS=CK.map((k,i)=>({k,x:-4.25+i*1.7,z:-2.85}));PS=.46;PILES=POT_SHAPES.map((k,i)=>({k,x:-4.65+i*1.55,z:3.95}));TS=.42;
-    SLIP={z:-5.25,y0:.15,w:8.6,h:3.5,lean:.55};BENCH={x0:-5.7,x1:5.7,z0:-6.3,z1:5.3};TILT=.9;}
+    SLIP={z:-7.85,y0:.12,w:8.6,h:3.6,lean:1.3};BENCH={x0:-5.7,x1:5.7,z0:-8.2,z1:5.3};TILT=.9;
+    GH=[[-5.2,-11.6],[-5.2,-16.4],[0,-11.6],[0,-16.4],[5.2,-11.6],[5.2,-16.4]].map(([cx,cz],id)=>({id,cx,cz,house:Math.floor(id/2)}));}
   else{MAT={x:0,z:.55,w:8.3,d:3.1};SLOTS=[-2.75,0,2.75].map(x=>({x,z:MAT.z}));SLOT_W=2.6;MS=.8;
     PLUGS=CK.map((k,i)=>({k,x:(i%3-1)*2.75,z:i<3?-3.65:-2.2}));PS=.5;
     PILES=POT_SHAPES.map((k,i)=>i<4?{k,x:-3.15+i*2.1,z:3.3}:{k,x:-2.1+(i-4)*2.1,z:4.95});TS=.5;
-    SLIP={z:-5.35,y0:.15,w:7.8,h:3.7,lean:.5};BENCH={x0:-4.35,x1:4.35,z0:-6.3,z1:6};TILT=1.0;}}
-let BENCHM,MATM,CELLM,SOILM,PLANTM,CRATEM,PINM,STAKEM,GLOWM,SLIPBUF,SLIPTEX,slipCv,slipX;
+    SLIP={z:-8.35,y0:.12,w:7.8,h:3.5,lean:1.3};BENCH={x0:-4.35,x1:4.35,z0:-8.7,z1:6};TILT=1.0;
+    GH=[[-2.5,-12],[2.5,-12],[-2.5,-17.2],[2.5,-17.2],[-2.5,-22.4],[2.5,-22.4]].map(([cx,cz],id)=>({id,cx,cz,house:Math.floor(id/2)}));}}
+let PLANTL,GHM,BENCHM,MATM,CELLM,SOILM,PLANTM,CRATEM,PINM,STAKEM,GLOWM,SLIPBUF,SLIPTEX,slipCv,slipX;
 function buildScene(){
   // the bench: planks on a frame, a lip at the back
   const b=new Mesh();const wood=['#c08a52','#b8814a','#c9945c','#bb854d'];let i=0;
@@ -289,6 +297,17 @@ function buildScene(){
   for(let k=0;k<7;k++){const a=k/7*6.28+rr(-.25,.25),rad=rr(.08,.2),sz=.3;p.add(GEO.leaf,MM(TR(Math.cos(a)*rad,.42,Math.sin(a)*rad),RY(-a),RZ(rr(-.6,-.2)),SC(sz,sz*.22,sz*.55)),vary(leafC[k%2],.1),.12,2);}
   for(let k=0;k<4;k++){const a=k/4*6.28+.4,rad=k?.13:0;p.add(GEO.bloom,MM(TR(Math.cos(a)*rad,.55+rr(0,.06),Math.sin(a)*rad),RX(rr(-.3,.3)),RZ(rr(-.3,.3)),SC(.15,.15,.15)),[rr(.9,1.1),0,0],.2,1);}
   PLANTM=p.up();
+  // a young plug: leaves only, no blooms yet
+  const pl=new Mesh();sd=78;for(let k=0;k<6;k++){const a=k/6*6.28+rr(-.25,.25),rad=rr(.06,.16),sz=.26;pl.add(GEO.leaf,MM(TR(Math.cos(a)*rad,.4,Math.sin(a)*rad),RY(-a),RZ(rr(-.6,-.2)),SC(sz,sz*.22,sz*.55)),vary(leafC[k%2],.1),.12,2);}PLANTL=pl.up();
+  // the greenhouse: a floor, the benches (wood tops with a light grid, on legs) and low dividers between the houses
+  const g=new Mesh();const xs=GH.map(b=>b.cx),zs=GH.map(b=>b.cz),fx0=Math.min(...xs)-3,fx1=Math.max(...xs)+3,fz0=Math.min(...zs)-3,fz1=BENCH.z0+1;
+  g.add(GEO.box,MM(TR((fx0+fx1)/2,-5.6,(fz0+fz1)/2),SC(fx1-fx0,.2,fz1-fz0)),hx('#c9cfc6'));
+  for(const b of GH){g.add(GEO.box,MM(TR(b.cx,-.13,b.cz),SC(4.1,.26,4.1)),hx('#d9b98a'),.05);
+    for(let i=1;i<4;i++){g.add(GEO.box,MM(TR(b.cx-2+i,.005,b.cz),SC(.03,.01,4)),hx('#c4a06c'));g.add(GEO.box,MM(TR(b.cx,.005,b.cz-2+i),SC(4,.01,.03)),hx('#c4a06c'));}
+    for(const dx of[-1.8,1.8])for(const dz of[-1.8,1.8])g.add(GEO.box,MM(TR(b.cx+dx,-2.9,b.cz+dz),SC(.25,5.4,.25)),hx('#8a8f8c'));}
+  const rows=[...new Set(GH.map(b=>PORTRAIT?b.cz:b.cx))].sort((a,b)=>a-b);
+  for(let i=1;i<rows.length;i++){const m=(rows[i-1]+rows[i])/2;if(PORTRAIT)g.add(GEO.box,MM(TR(0,-3.2,m),SC(fx1-fx0,4.8,.12)),hx('#bcd6dc'),.4);else g.add(GEO.box,MM(TR(m,-3.2,(fz0+BENCH.z0)/2),SC(.12,4.8,BENCH.z0-fz0)),hx('#bcd6dc'),.4);}
+  GHM=g.up();
   // a crate of trays to buy, the order spike and the glow plate under wanted plugs
   const c=new Mesh();c.add(GEO.box,MM(TR(0,.32,0),SC(1.32,.64,1.12)),hx('#c79d62'),.05);for(const y of[.18,.46])c.add(GEO.box,MM(TR(0,y,0),SC(1.34,.05,1.14)),hx('#a77c45'));
   for(const x of[-.66,.66])c.add(GEO.box,MM(TR(x,.33,0),SC(.06,.66,1.16)),hx('#8e6535'));CRATEM=c.up();
@@ -301,7 +320,7 @@ function buildScene(){
   const q=slipQuad(),d=[];const uv=[[0,1],[1,1],[1,0],[0,0]];for(const i of[0,1,2,0,2,3])d.push(...q[i],...uv[i]);
   gl.bindBuffer(gl.ARRAY_BUFFER,SLIPBUF);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);}
 // the slip's corners: bottom-left, bottom-right, top-right, top-left; it leans back so it faces you
-function slipQuad(){const up=[0,Math.cos(SLIP.lean),-Math.sin(SLIP.lean)],hw=SLIP.w/2,b=[0,SLIP.y0,SLIP.z];
+function slipQuad(){const up=[0,Math.cos(SLIP.lean),-Math.sin(SLIP.lean)],hw=SLIP.w/2,b=[0,SLIP.y0,SLIP.z+SLIP.h*Math.sin(SLIP.lean)];
   const at=(u,v)=>[b[0]+u,b[1]+up[1]*v,b[2]+up[2]*v];return[at(-hw,0),at(hw,0),at(hw,SLIP.h),at(-hw,SLIP.h)];}
 
 // ======== the slip: who it's for, and a pip per plant ========
@@ -330,14 +349,22 @@ function drawSlip(){const c=slipX,W=slipCv.width,H=slipCv.height,o=S.orders[S.se
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);slipDirty=0;}
 
 // ======== camera: fit the whole bench and the slip on screen, looking down at it ========
+// two framings: the potting bench filling the width with the houses beyond it, and everything at once;
+// drag on an empty part of the screen (or scroll) to slide between them
+let CAM=null,PM=null,CTGT=[0,0,-.4],CDIR=null;
+function fitOf(pts,anchorBottom){const top=60/VH*2,bot=84/VH*2;let d=8;
+  const vpAt=d=>{const e=CTGT.map((v,i)=>v+CDIR[i]*d);return mul(PM,look(e,CTGT,[0,1,0]));};
+  for(;d<200;d+=.25){const vp=vpAt(d);if(pts.every(p=>{const c=xf(vp,[...p,1]),x=c[0]/c[3],y=c[1]/c[3];return Math.abs(x)<.96&&y<1-top&&y>-1+bot;}))break;}
+  const vp=vpAt(d);let y0=1,y1=-1;for(const p of pts){const c=xf(vp,[...p,1]),y=c[1]/c[3];y0=Math.min(y0,y);y1=Math.max(y1,y);}
+  return{d,ty:anchorBottom?(-1+bot)-y0:((1-top)+(-1+bot))/2-(y0+y1)/2};}
 function fit(){DPR=Math.min(2,devicePixelRatio||1);VW=innerWidth;VH=innerHeight;for(const c of[glc,ov]){c.width=VW*DPR;c.height=VH*DPR;}ox.setTransform(DPR,0,0,DPR,0,0);gl.viewport(0,0,VW*DPR,VH*DPR);
   const pt=VW/VH<.85;if(pt!==PORTRAIT){layout(pt);buildScene();slipDirty=1;}
-  const tgt=[0,0,-.4],dir=[0,Math.sin(TILT),Math.cos(TILT)],asp=VW/VH,P=persp(.68,asp,.5,120);
-  const pts=[[BENCH.x0,0,BENCH.z0],[BENCH.x1,0,BENCH.z0],[BENCH.x0,0,BENCH.z1],[BENCH.x1,0,BENCH.z1],...slipQuad()];
-  const top=60/VH*2,bot=84/VH*2;let d=8;
-  for(;d<80;d+=.25){EYE=tgt.map((v,i)=>v+dir[i]*d);VP=mul(P,look(EYE,tgt,[0,1,0]));
-    if(pts.every(p=>{const c=xf(VP,[...p,1]),x=c[0]/c[3],y=c[1]/c[3];return Math.abs(x)<.96&&y<1-top&&y>-1+bot;}))break;}
-  IVP=inv(VP);}
+  CDIR=[0,Math.sin(TILT),Math.cos(TILT)];PM=persp(.42,VW/VH,.5,300);
+  const bench=[[BENCH.x0,0,BENCH.z0],[BENCH.x1,0,BENCH.z0],[BENCH.x0,0,BENCH.z1],[BENCH.x1,0,BENCH.z1],...slipQuad()];
+  const all=[...bench,...GH.flatMap(b=>[[b.cx-2,0,b.cz-2],[b.cx+2,0,b.cz-2]])];
+  CAM=[fitOf(bench,true),fitOf(all,false)];setCam();}
+function setCam(){const v=Math.max(0,Math.min(1,S.view)),e=v*v*(3-2*v),d=CAM[0].d+(CAM[1].d-CAM[0].d)*e,ty=CAM[0].ty+(CAM[1].ty-CAM[0].ty)*e;
+  EYE=CTGT.map((w,i)=>w+CDIR[i]*d);const Tm=I4();Tm[13]=ty;VP=mul(Tm,mul(PM,look(EYE,CTGT,[0,1,0])));IVP=inv(VP);}
 // the point on a level plane at height y under a screen point
 function onPlane(sx,sy,y){const nx=sx/VW*2-1,ny=1-sy/VH*2,a=xf(IVP,[nx,ny,-1,1]),b=xf(IVP,[nx,ny,1,1]);const p0=a.slice(0,3).map(v=>v/a[3]),p1=b.slice(0,3).map(v=>v/b[3]);
   const t=(y-p0[1])/(p1[1]-p0[1]);return[p0[0]+(p1[0]-p0[0])*t,y,p0[2]+(p1[2]-p0[2])*t];}
@@ -348,9 +375,16 @@ function newTray(k){return{shape:k,plants:SHAPES[k].map(()=>null),pt:SHAPES[k].m
 const now=()=>performance.now();
 function drawTray(t,x,y,z,s,opt={}){const ps=cellsOf(t,x,z,s);ps.forEach(([cx,cz],i)=>{drawMesh(CELLM,MM(TR(cx,y,cz),SC(s,s,s)),{tray:opt.tray});
   if(t.plants&&t.plants[i]){drawMesh(SOILM,MM(TR(cx,y,cz),SC(s,s,s)));const g=Math.max(.01,Math.min(1.35,(now()-t.pt[i])/180));const e=g<1?g*g*(3-2*g)*1.25:1+Math.max(0,.25-(g-1)*1.2);drawMesh(PLANTM,MM(TR(cx,y,cz),SC(s*e,s*e,s*e)),{bloom:hx(CROPS[t.plants[i]].col)});}});}
-let drag=null,flying=[];
-function frame(){if(slipDirty)drawSlip();
+let drag=null,flying=[],GHOSTS=[];
+// where each tray on the mat would go, in order: the first free spot on the benches, turned if it has to be
+function ghosts(){const out=[];S.mat.forEach((t,slot)=>{if(!t)return;let s0=SHAPES[t.shape].map(a=>a.slice()),got=null;
+  for(let r=0;r<4&&!got;r++){const[w,h]=dims(s0);for(const b of GH){for(let j=0;j<=4-h&&!got;j++)for(let i=0;i<=4-w&&!got;i++){const cs=s0.map(([a,c])=>[i+a,j+c]);if(cs.every(([a,c])=>!takenGH(b.id,a,c,out)))got={b:b.id,cells:cs};}if(got)break;}s0=s0.map(([a,c])=>[-c,a]);const mx=Math.min(...s0.map(c=>c[0])),my=Math.min(...s0.map(c=>c[1]));s0=s0.map(([a,c])=>[a-mx,c-my]);}
+  if(got)out.push({...got,slot,crop:trayCrop(t)});});return out;}
+function frame(){if(slipDirty)drawSlip();S.view+=(S.viewTo-S.view)*.2;setCam();
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VP);gl.uniform3fv(UNI.eye,EYE);
+  drawMesh(GHM,I4());
+  for(const f of PRESET){const b=GH[f.b],sc=.5+.5*f.g;for(const[i,j]of f.cells){const[x,z]=ghCell(b,i,j);drawMesh(CELLM,TR(x,0,z));drawMesh(SOILM,TR(x,0,z));drawMesh(f.g>=.6?PLANTM:PLANTL,MM(TR(x,0,z),SC(sc,sc,sc)),{bloom:hx(CROPS[f.k].col)});}}
+  GHOSTS=ghosts();const gp=.5+.5*Math.sin(now()/220);for(const g of GHOSTS)for(const[i,j]of g.cells){const[x,z]=ghCell(GH[g.b],i,j);drawMesh(GLOWM,MM(TR(x,.02,z),SC(.9,1.5,.9)),{over:[...(g.crop?hx(CROPS[g.crop].col):[1,1,1]),.55+.4*gp]});}
   drawMesh(BENCHM,I4());drawMesh(MATM,I4());
   const o=S.orders[S.sel],want=new Set(o.lines.filter(l=>l.done+onMat(l.crop)<l.n).map(l=>l.crop)),pulse=.55+.45*Math.sin(now()/260);
   // plug flats: a glowing plate under the ones this pickup still wants
@@ -364,7 +398,6 @@ function frame(){if(slipDirty)drawSlip();
   // potted trays flying off to your arms
   flying=flying.filter(f=>{const u=(now()-f.t0)/650;if(u>=1)return false;const e=u*u;drawTray(f.t,f.pos[0],f.pos[1]+e*9,f.pos[2]+e*7,MS*(1-.6*u));return true;});
   // the slip on its stake
-  drawMesh(STAKEM,TR(-SLIP.w/2+.4,0,SLIP.z-.1));drawMesh(STAKEM,TR(SLIP.w/2-.4,0,SLIP.z-.1));
   {const q=slipQuad();const tp=[(q[2][0]+q[3][0])/2,(q[2][1]+q[3][1])/2+.05,(q[2][2]+q[3][2])/2+.12];drawMesh(PINM,TR(...tp));}
   // whatever you're holding, lifted above the bench
   if(drag){const[x,,z]=drag.at;if(drag.type==='tray')drawTray(drag.tray,x,1.3+Math.sin(now()/180)*.05,z,MS);else{drawMesh(CELLM,MM(TR(x,1.1,z),SC(.9,.9,.9)));drawMesh(SOILM,MM(TR(x,1.1,z),SC(.9,.9,.9)));drawMesh(PLANTM,MM(TR(x,1.1,z),SC(.9,.9,.9)),{bloom:hx(CROPS[drag.crop].col)});}}
@@ -375,6 +408,9 @@ function frame(){if(slipDirty)drawSlip();
 // ======== labels in the flat layer: counts, prices, ticks ========
 function pill(t,x,y,fill,col,size=13){ox.font=`900 ${size}px system-ui`;const w=ox.measureText(t).width+12,h=size+8;ox.fillStyle=fill;ox.beginPath();ox.roundRect(x-w/2,y-h/2,w,h,h/2);ox.fill();ox.strokeStyle='#2c3b31';ox.lineWidth=2;ox.stroke();ox.fillStyle=col;ox.textAlign='center';ox.fillText(t,x,y+size*.36);ox.textAlign='left';}
 function labels(){ox.clearRect(0,0,VW,VH);
+  for(let hI=0;hI<3;hI++){const bs=GH.filter(b=>b.house===hI),q=PORTRAIT?proj(bs[0].cx-2.15,0,bs[0].cz-2.3):proj(bs[0].cx,0,bs[0].cz-2.5);if(q){ox.fillStyle='rgba(44,59,49,.75)';ox.font='800 11px system-ui';ox.textAlign=PORTRAIT?'left':'center';ox.fillText(`HOUSE ${hI+1}`,q[0],q[1]);ox.textAlign='left';}}
+  for(const g of GHOSTS){const cx=g.cells.reduce((a,c)=>a+c[0],0)/g.cells.length,cz=g.cells.reduce((a,c)=>a+c[1],0)/g.cells.length,[x,z]=ghCell(GH[g.b],cx,cz),q=proj(x,.6,z);if(q)pill(String(g.slot+1),q[0],q[1],'#1d5fd1','#fff',11);}
+  S.mat.forEach((t,i)=>{if(!t)return;const q=proj(SLOTS[i].x-SLOT_W/2+.35,.1,SLOTS[i].z-MAT.d/2+.35);if(q)pill(String(i+1),q[0],q[1],'#1d5fd1','#fff',11);});
   for(const p of PILES){const n=S.trays[p.k];const q=proj(p.x+TS*1.3,n?Math.min(n,6)*.13+.2:.7,p.z+TS*1.2);if(!q)continue;if(n)pill('×'+n,q[0],q[1],'#fff','#2c3b31');else{pill('BUY 3',q[0]-6,q[1]-10,'#1d5fd1','#fff',12);pill(fmt(packCost(p.k)),q[0]-6,q[1]+12,'#fff','#1d5fd1',11);}}
   for(const p of PLUGS){const q=proj(p.x+PS*1.2,.4,p.z+PS);if(q)pill(fmt(plugCost(p.k)),q[0],q[1],'#fff','#2c3b31',11);}
   S.mat.forEach((t,i)=>{const q=proj(SLOTS[i].x,.1,SLOTS[i].z);if(!q)return;if(!t){ox.fillStyle='rgba(255,255,255,.55)';ox.font='800 13px system-ui';ox.textAlign='center';ox.fillText(drag&&drag.type==='tray'?'drop here':'tray here',q[0],q[1]+4);ox.textAlign='left';return;}
@@ -402,9 +438,11 @@ ov.addEventListener('pointerdown',e=>{const sx=e.clientX,sy=e.clientY;if(slipTap
   for(const q of PILES)if(inRect(p,q.x,q.z,TS*1.75,TS*1.75)){if(!S.trays[q.k]){const c=packCost(q.k);if(S.cash<c){toast('Not enough cash');return;}S.cash-=c;S.trays[q.k]+=TRAY_PACK;toast(`Bought ${TRAY_PACK} more ${SHAPES[q.k].length}-plant trays`);hud();return;}
     drag={type:'tray',from:'pile',tray:newTray(q.k),lift:LIFT(e)};drag.at=onPlane(sx,sy-drag.lift,1.3);return;}
   for(const q of PLUGS)if(inRect(p,q.x,q.z,PS*1.65,PS*1.15)){drag={type:'plug',crop:q.k,lift:LIFT(e)};drag.at=onPlane(sx,sy-drag.lift,1.1);return;}
-  for(let i=0;i<3;i++){const t=S.mat[i];if(t&&inRect(p,SLOTS[i].x,SLOTS[i].z,SLOT_W/2,MAT.d/2)){S.mat[i]=null;drag={type:'tray',from:'mat',slot:i,tray:t,lift:LIFT(e)};drag.at=onPlane(sx,sy-drag.lift,1.3);hud();return;}}});
-addEventListener('pointermove',e=>{if(!drag)return;const sx=e.clientX,sy=e.clientY-drag.lift;drag.at=onPlane(sx,sy,drag.type==='tray'?1.3:1.1);if(drag.type==='plug')plantAt(onPlane(sx,sy,.3),false);});
-function endDrag(e,cancel){if(!drag)return;const d=drag,sx=e.clientX,sy=e.clientY-d.lift,p=onPlane(sx,sy,.3);
+  for(let i=0;i<3;i++){const t=S.mat[i];if(t&&inRect(p,SLOTS[i].x,SLOTS[i].z,SLOT_W/2,MAT.d/2)){S.mat[i]=null;drag={type:'tray',from:'mat',slot:i,tray:t,lift:LIFT(e)};drag.at=onPlane(sx,sy-drag.lift,1.3);hud();return;}}
+  pan={y0:sy,v0:S.viewTo};});
+let pan=null;addEventListener('wheel',e=>{S.viewTo=Math.max(0,Math.min(1,S.viewTo+e.deltaY*.0015));},{passive:true});
+addEventListener('pointermove',e=>{if(pan){S.viewTo=Math.max(0,Math.min(1,pan.v0+(e.clientY-pan.y0)/(VH*.45)));return;}if(!drag)return;const sx=e.clientX,sy=e.clientY-drag.lift;drag.at=onPlane(sx,sy,drag.type==='tray'?1.3:1.1);if(drag.type==='plug')plantAt(onPlane(sx,sy,.3),false);});
+function endDrag(e,cancel){if(pan){pan=null;return;}if(!drag)return;const d=drag,sx=e.clientX,sy=e.clientY-d.lift,p=onPlane(sx,sy,.3);
   if(d.type==='plug'){if(!cancel)plantAt(p,true);drag=null;return;}drag=null;
   const overMat=!cancel&&inRect(p,MAT.x,MAT.z,MAT.w/2+.3,MAT.d/2+.4);
   if(overMat){let i=SLOTS.findIndex(s=>inRect(p,s.x,s.z,SLOT_W/2+.1,MAT.d/2+.4));if(i<0||S.mat[i])i=S.mat.findIndex(t=>!t);
@@ -423,7 +461,7 @@ $('#done').addEventListener('click',()=>{if($('#done').dataset.ok!=='1'){toast('
   if(fin){const nx=S.orders.findIndex((q,i)=>i!==S.sel&&q.lines.some(l=>l.done<l.n));if(nx>=0){S.sel=nx;msg+=` · next: ${S.orders[nx].cust}`;}}
   toast(msg);hud();setTimeout(()=>{S.arms=0;hud();},2600);});
 addEventListener('resize',fit);
-initGL();fit();hud();requestAnimationFrame(frame);
+initGL();fit();hud();S.view=S.viewTo=new URLSearchParams(location.search).has('all')?1:PORTRAIT?0:.6;requestAnimationFrame(frame);
 </script>
 </body>
 </html>
