@@ -180,7 +180,14 @@ function layoutIncoming(){const occ=new Set();
 const incAt=(x,y)=>G.inc.find(o=>o.cells&&o.cells.some(([a,b])=>a===x&&b===y));
 
 // ============ weeks ============
-function startWeek(first){
+// advance plants by a slice of the week (frac of 1) at their zone's current temperature
+function grow(frac){if(frac<=0)return;const base=wxNow();G.wkFrac=Math.min(1,(G.wkFrac||0)+frac);
+  for(const o of placed()){const c=crop(o),v=zoneTemp(o.zone,base),e=tempEffect(c,v),r=Math.max(0,1+e.rate);
+    o.prog+=r*frac;o.wkGrow=(o.wkGrow||0)+r*frac;
+    if(e.dmg){const h0=o.health;o.health=Math.max(0,o.health-e.dmg*frac);o.wkDmg=(o.wkDmg||0)+e.dmg*frac;o.wkWhy=`${ZN[o.zone]} zone ${TEMPS[v]}, ${e.why}`;
+      if(Math.floor(h0/5)>Math.floor(o.health/5)&&!window.__fast){const cs=o.cells[0];FLOATS.push({x:(cs[0]+.5)*T,y:cs[1]*T,text:'−5',col:'#c8402f',t0:performance.now()});}}}}
+const FLOATS=[];
+function startWeek(first){G.wkFrac=0;for(const o of G.orders){o.wkGrow=0;o.wkDmg=0;o.wkWhy='';}
   G.phase='week';G.timer=TIMER;G.st.wkReal0=performance.now();G.st.wkSteps=0;G.wkActs={};
   for(const o of G.season.offers)if(o.arr===G.week)G.inc.push(Object.assign({},o,{shape:o.shape.map(a=>a.slice())}));
   layoutIncoming();hideBub();render();
@@ -191,12 +198,14 @@ function endWeek(){
   G.st.weeks.push({w:wk,real:+((performance.now()-G.st.wkReal0)/1000).toFixed(1),timerOut:G.timer<=0,steps:G.st.wkSteps,acts:G.wkActs});
   if(G.timer<=0)G.st.tOut++;
   G.pl.path=[];G.pl.job=null;G.pl.work=0;G.want=G.dial.slice();hideBub();
-  rep.push(`This week started <b style="color:${TCOL[base]}">${TEMPS[base]}</b>. Zones: ${[0,1,2].map(i=>{const v=zoneTemp(i,base);return`${ZN[i]} <b style="color:${TCOL[v]}">${TEMPS[v]}</b>`;}).join(' · ')}.`);
+  rep.push(`This week started <b style="color:${TCOL[base]}">${TEMPS[base]}</b>. Zones at the end: ${[0,1,2].map(i=>{const v=zoneTemp(i,base);return`${ZN[i]} <b style="color:${TCOL[v]}">${TEMPS[v]}</b>`;}).join(' · ')}.`);
   let run=0;G.dial.forEach(d=>run+=DIAL[d].cost);if(run){G.cash-=run;G.st.run+=run;rep.push(`Heating and cooling cost ${fmt(run)}.`);}
-  for(const o of placed()){const c=crop(o),v=zoneTemp(o.zone,base),e=tempEffect(c,v);
-    o.prog=Math.max(0,o.prog+Math.max(0,1+e.rate));
-    if(e.dmg){o.health=Math.max(0,o.health-e.dmg);G.st.hurt++;rep.push(`${c.n} for ${o.cust}: −${e.dmg} health (${ZN[o.zone]} zone ${TEMPS[v]}, ${e.why}).`);}
-    else if(e.rate>0)rep.push(`${c.n} for ${o.cust} grew faster (${TEMPS[v]}).`);}
+  // skipping ahead plays out the rest of the week with the current settings
+  window.__fast=1;grow(1-(G.wkFrac||0));window.__fast=0;
+  for(const o of placed()){const c=crop(o);
+    if(o.wkDmg>=1){G.st.hurt++;rep.push(`${c.n} for ${o.cust}: −${Math.round(o.wkDmg)} health (${o.wkWhy}).`);}
+    else if(o.wkGrow>1.05)rep.push(`${c.n} for ${o.cust} grew ${Math.round((o.wkGrow-1)*100)}% faster than usual.`);
+    else if(o.wkGrow<.95)rep.push(`${c.n} for ${o.cust} grew ${Math.round((1-o.wkGrow)*100)}% slower than usual.`);}
   for(const o of placed().slice())if(o.due<=wk){
     if(o.prog>=o.need)rep.push(ship(o));
     else{o.late=(o.late||0)+1;G.cust[o.cust]=Math.max(0,G.cust[o.cust]-.5);G.st.lateWeeks++;if(o.late===1)G.st.late++;const wl=Math.ceil((o.need-o.prog)*2)/2;
@@ -255,7 +264,7 @@ function sched(o){const left=o.due-G.week+1,need=o.need-o.prog;if(need<=0)return
 // the week an order will be ready, using what the forecast shows for its zone with today's thermostat (Warm past the forecast)
 function fcBase(w){const d=w-G.week;if(d<=1)return G.season.wx[w-1];if(d<=3)return G.season.alt[w-1]??G.season.wx[w-1];return 1;}
 function readyWeek(o,zone,dial){const c=crop(o),need=o.need??c.need;let p=o.prog||0;if(p>=need)return G.week-1;
-  for(let w=G.week;w<G.week+30;w++){const v=zone==null?1:Math.max(0,Math.min(2,(w-G.week>=4?1:fcBase(w))+DIAL[dial==null?G.dial[zone]:dial].d));p+=Math.max(0,1+tempEffect(c,v).rate);if(p>=need)return w;}return 99;}
+  for(let w=G.week;w<G.week+30;w++){const v=zone==null?1:Math.max(0,Math.min(2,(w-G.week>=4?1:fcBase(w))+DIAL[dial==null?G.dial[zone]:dial].d));p+=Math.max(0,1+tempEffect(c,v).rate)*(w===G.week&&zone!=null?1-(G.wkFrac||0):1);if(p>=need)return w;}return 99;}
 // green: ready before pickup · amber: ready just in time · red: late
 function status(o,R0){const R=R0??readyWeek(o,o.state==='placed'?o.zone:null),D=o.due;return R<D?{c:'#2f8a4e',k:'early',R}:R===D?{c:'#d39a12',k:'just',R}:{c:'#c8402f',k:'late',R};}
 const wkTxt=n=>n<=0?'this week':n===1?'next week':`in ${n} weeks`;
@@ -317,7 +326,17 @@ function draw(){
   // orders on the benches
   for(const o of placed()){const hurt=tempEffect(crop(o),zoneTemp(o.zone,base)).dmg>0;drawShape(o,o.cells,1,hurt?'#c8402f':G.bub&&G.bub.o===o?'#1d5fd1':null);
     const[tx,ty]=o.cells.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0],g=proj(o),sc=sched(o);
+    {const v=zoneTemp(o.zone,base),e=tempEffect(crop(o),v),now=performance.now()/1000;
+      // a pulsing wash over the whole order: blue when it's too cold, orange when too hot, green when it's growing faster
+      {const pulse=.22+.16*Math.sin(now*5);const col=e.dmg?(v===0?'74,143,214':'232,110,40'):e.rate>0?'63,170,90':e.rate<0?'74,143,214':null;
+        if(col){cx.fillStyle=`rgba(${col},${e.dmg?pulse:pulse*.6})`;for(const[x,y]of o.cells)cx.fillRect(x*T+1,y*T+1,T-2,T-2);}}
+      if(e.dmg)for(const[x,y]of o.cells){for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1;cx.globalAlpha=1-ph;
+        if(v===0){cx.fillStyle='#e6f3ff';cx.font=`900 ${Math.round(T*.32)}px system-ui`;cx.fillText('❄',x*T+T*(.2+.4*k),y*T+T*(.15+ph*.8));}
+        else{cx.strokeStyle='#ff8a3d';cx.lineWidth=2;cx.beginPath();const bx=x*T+T*(.25+.45*k),by=y*T+T*(.9-ph*.8);cx.moveTo(bx,by);cx.quadraticCurveTo(bx+T*.08,by-T*.1,bx,by-T*.2);cx.stroke();}}cx.globalAlpha=1;}
+      else if(e.rate>0)for(const[x,y]of o.cells){const ph=(now*.6+x*.31+y*.47)%1;cx.globalAlpha=1-ph;cx.fillStyle='#7be08f';cx.font=`900 ${Math.round(T*.3)}px system-ui`;cx.fillText('+',x*T+T*.62,y*T+T*(.85-ph*.6));cx.globalAlpha=1;}}
     badge(o,tx*T+T*.42,ty*T+T*.42);pill(g==='X'?'×':g,tx*T+T*.72,ty*T+T*.56,{A:'#2f8a4e',B:'#c98a12',C:'#c8402f',X:'#555'}[g],Math.round(T*.24));
+    {const r=1+tempEffect(crop(o),zoneTemp(o.zone,base)).rate;if(r!==1){const lc=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],bx=lc[0]*T+T*.5,by=lc[1]*T+T*.5;
+      cx.fillStyle=r>1?'#2f8a4e':'#4a8fd6';cx.beginPath();cx.arc(bx,by,T*.3,0,7);cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2;cx.stroke();cx.fillStyle='#fff';cx.font=`900 ${Math.round(T*.34)}px system-ui`;cx.textAlign='center';cx.fillText(r>1?'▲':'▼',bx,by+T*.12);cx.textAlign='left';}}
     const lc=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0];
     cx.font=`900 ${Math.round(T*.34)}px system-ui`;cx.fillStyle='#fff';cx.fillText(LIKE_ICON[crop(o).temp],lc[0]*T+T*.55,lc[1]*T+T*.9);
   }
@@ -328,6 +347,7 @@ function draw(){
   cx.fillStyle='#e9b98f';cx.beginPath();cx.arc(px,py,T*.3,0,7);cx.fill();cx.fillStyle='#d9a441';cx.beginPath();cx.ellipse(px,py-T*.12,T*.42,T*.15,0,0,7);cx.fill();cx.beginPath();cx.arc(px,py-T*.18,T*.2,Math.PI,0);cx.fill();
   if(G.carry){cx.fillStyle=crop(G.carry.o).col;rr(px-T*.25,py+T*.05,T*.5,T*.3,4);cx.fill();}
   if(p.work>0){cx.strokeStyle='#1d5fd1';cx.lineWidth=3;cx.beginPath();cx.arc(px,py,T*.48,-1.57,-1.57+6.28*(1-p.work/ACT_T[p.workAct]));cx.stroke();}
+  {const now=performance.now();for(let i=FLOATS.length-1;i>=0;i--){const f=FLOATS[i],a=(now-f.t0)/1200;if(a>=1){FLOATS.splice(i,1);continue;}cx.globalAlpha=1-a;cx.fillStyle=f.col;cx.font=`900 ${Math.round(T*.42)}px system-ui`;cx.fillText(f.text,f.x-T*.2,f.y-a*T*.9);cx.globalAlpha=1;}}
   placeRot();
 }
 // the rotate button floats next to whatever you're carrying
@@ -367,7 +387,7 @@ $('rotb').addEventListener('click',e=>{e.stopPropagation();rotateCarry();});
 addEventListener('keydown',e=>{if(!G)return;if((e.key==='r'||e.key==='R')&&G.carry)rotateCarry();});
 
 // ============ HUD and forecast ============
-function hud(){$('hud').innerHTML=`<span class="wk">Week ${Math.min(G.week,WEEKS)}/${WEEKS}</span><span id="live"></span><span class="cash">${fmt(G.cash)}</span><button id="pause">${G.paused?'▶':'⏸'}</button><span class="sp"></span><button id="endw">${G.week>=WEEKS?'Finish season':'End week'}</button>`;
+function hud(){$('hud').innerHTML=`<span class="wk">Week ${Math.min(G.week,WEEKS)}/${WEEKS}</span><span id="live"></span><span class="cash">${fmt(G.cash)}</span><button id="pause">${G.paused?'▶':'⏸'}</button><span class="sp"></span><button id="endw">${G.week>=WEEKS?'Finish season':'Skip to week’s end ⏭'}</button>`;
   $('endw').onclick=()=>endWeek();$('pause').onclick=()=>{G.paused=!G.paused;hud();};hudLive();}
 function hudLive(){const f=Math.max(0,G.timer/TIMER);if($('live'))$('live').innerHTML=`<span class="res">⏱ <span class="tbar${f<.25?' low':''}"><b style="width:${f*100}%"></b></span>${Math.ceil(Math.max(0,G.timer))}s</span>`;}
 function fc(){let h='';for(let w=1;w<=WEEKS;w++){const d=w-G.week;let t=G.season.wx[w-1],fuzzy=false,vis=true;if(d>=2&&d<=3){t=G.season.alt[w-1]??t;fuzzy=true;}if(d>=4)vis=false;
@@ -383,7 +403,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
     if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
     else if(p.path.length){const[tx,ty]=p.path[0],dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx;p.y=ty;p.path.shift();G.st.steps++;G.st.wkSteps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
-    G.timer-=dt;if(Math.floor(G.timer*4)!==Math.floor((G.timer+dt)*4))hudLive();if(G.timer<=0){G.timer=0;endWeek();}
+    G.timer-=dt;grow(dt/TIMER);if(Math.floor(G.timer*4)!==Math.floor((G.timer+dt)*4))hudLive();if(G.timer<=0){G.timer=0;endWeek();}
     draw();}
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
@@ -409,11 +429,11 @@ function finish(rep){G.phase='done';for(const o of placed()){o.state='failed';G.
     <div class="row"><button class="btn go" id="copy">Copy results</button><button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
   $('again').onclick=()=>location.reload();render();}
-function intro(){modal(`<h2>Greenhouse: heat only</h2><p>One spring, ${WEEKS} weeks, ${TIMER} seconds each. No menus: everything is a tap on the greenhouse.</p><ul>
+function intro(){modal(`<h2>Greenhouse: heat only</h2><p>One spring, ${WEEKS} weeks, ${TIMER} seconds each. No menus: everything is a tap on the greenhouse. Plants grow <b>while the clock runs</b>: a thermostat change counts from the moment your grower sets it. <b>Skip to week’s end</b> plays out the rest of the week with your current settings.</p><ul>
   <li><b>Requests</b> arrive on the <b>Incoming</b> bench by the door as the shape of their flats. Tap one to read it, tap again to pick it up.</li>
   <li>Tap a <b>bench</b> to line the shape up, the <b>⟳</b> button (or R) to turn it, and tap the green shape to set it down. Shapes can lock together, so pack them well. Each 4×4 bench is in one zone.</li>
   <li>Each zone is <b>Cold</b>, <b>Warm</b> or <b>Hot</b> (top right of the zone, with next week beside it). The weather sets it; the zone’s <b>thermostat</b> on the right wall moves it one step: tap ▲ for warmer, ▼ for cooler (cooling, off or heating). The forecast strip shows the coming weeks: ❄ Cold, 🌡 Warm, 🔥 Hot.</li>
-  <li>❄ crops like Cold or Warm and grow faster Cold; 🔥 crops like Warm or Hot and grow faster Hot; ✿ crops don’t mind. The wrong temperature hurts them (red outline).</li>
+  <li>❄ crops like Cold or Warm and grow faster Cold; 🔥 crops like Warm or Hot and grow faster Hot; ✿ crops don’t mind. The wrong temperature hurts them while it lasts: a red outline, frost or heat shimmer, and −5 floating up as they lose health. A ▲ or ▼ beside the circle means they’re growing faster or slower right now.</li>
   <li>Each order’s <b>circle</b> counts the growing weeks left before pickup, this one included (1 = picked up at the end of this week). Its ring fills as the plants grow. The color says whether they’ll be ready in time, using the forecast and the zone’s thermostat: <b style="color:#2f8a4e">green</b> early, <b style="color:#d39a12">amber</b> just in time, <b style="color:#c8402f">red</b> late. The small letter is the grade it’s heading for. The forecast strip shows how many pickups (🚚) are coming each week.</li>
   <li>A late order still ships when it’s ready, a bit lower in grade for each week late. Heat speeds up 🔥 crops and cold speeds up ❄ crops, so you can catch up.</li>
   <li>Tap an order on a bench to read it, tap again to pick it up and move it.</li></ul>
