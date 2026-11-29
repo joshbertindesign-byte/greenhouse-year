@@ -149,7 +149,8 @@ function makeSeason(seed){
   for(let arr=1;arr<=9;arr++){const n=arr===1?3:arr<=7?3:2;
     for(let i=0;i<n;i++){
       const pool=arr<=3?['pansy','pansy','snap','petunia','geranium','tomato']:arr<=6?['petunia','marigold','geranium','tomato','snap','pansy']:['petunia','marigold','geranium','tomato','marigold'];
-      let crop=pickR(r,pool),need=CROPS[crop].need,slack=1+Math.floor(r()*2);
+      // pickup lands right where the plants finish: set down during the week it arrives and it's ready just in time (sometimes a week to spare); wait a week and it's late
+      let crop=pickR(r,pool),need=CROPS[crop].need,slack=r()<.7?0:1;
       if(arr+need+slack>WEEKS){crop=pickR(r,['pansy','tomato']);need=CROPS[crop].need;slack=Math.max(0,Math.min(slack,WEEKS-arr-need));}
       if(arr+need>WEEKS)continue;
       let x=r()*tot,k=keys[0];for(const kk of keys){x-=SHAPE_W[kk];if(x<=0){k=kk;break;}}
