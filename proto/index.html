@@ -107,7 +107,7 @@ canvas{touch-action:none;border-radius:12px;box-shadow:0 2px 10px #0002;backgrou
 const Q=new URLSearchParams(location.search);
 const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
 const MODES={
-  A:{key:'A',name:'Countdown',short:'Each week is a timer. Walking and every job take real time.',timer:num('timer',30),speed:4,actT:1},
+  A:{key:'A',name:'Countdown',short:'Each week is a timer. Walking and every job take real time.',timer:num('timer',60),speed:4,actT:1},
   B:{key:'B',name:'Hours, free walking',short:'Each week you have hours to spend on jobs. Walking costs nothing.',hours:num('hours',6),speed:7,actT:.45,walk:0},
   C:{key:'C',name:'Hours, walking counts',short:'Each week you have hours to spend. Jobs cost hours, and so does walking (1 hour per 10 steps).',hours:num('hours',8),speed:7,actT:.45,walk:num('walk',.1)}
 };
@@ -262,10 +262,10 @@ function endWeek(){
   const spread=[];for(const o of placed())if(o.pests){const nb=placed().filter(p=>p!==o&&!p.pests&&p.cells.some(([a,b])=>o.cells.some(([x,y])=>Math.abs(a-x)+Math.abs(b-y)===1)));if(nb.length&&G.rnd()<.6)spread.push(nb[0]);}
   spread.forEach(o=>{o.pests=true;rep.push(`🐛 Pests spread to ${crop(o).n} for ${o.cust}.`);});
   // pickups
-  for(const o of placed().slice())if(o.due===wk){
+  for(const o of placed().slice())if(o.due<=wk){
     if(o.prog>=o.need)rep.push(deliver(o,0));
-    else if(!o.late){o.late=1;o.due=wk+1;G.cust[o.cust]-=.5;G.st.late++;rep.push(`⏳ ${crop(o).n} for ${o.cust} weren't ready. They'll wait one more week.`);}
-    else{fail(o);rep.push(`❌ ${crop(o).n} for ${o.cust} still weren't ready. They went elsewhere.`);}
+    else{o.late=(o.late||0)+1;G.cust[o.cust]-=LATE_REP;if(o.late===1)G.st.late++;const wl=Math.ceil((o.need-o.prog)*2)/2;
+      rep.push(`⏳ ${crop(o).n} for ${o.cust} ${o.late===1?"weren't ready":`are ${o.late} weeks late`}. They'll still take them when they're ready${wl?` (about ${wl} more week${wl>1?'s':''})`:''}, a little less happy each week.`);}
   }
   // offers left waiting too long
   for(const o of G.offers.slice())if(o.exp<=wk){G.offers.splice(G.offers.indexOf(o),1);G.st.expired++;rep.push(`✉️ ${o.cust}'s ${CROPS[o.crop].n} request went to another grower.`);}
@@ -275,7 +275,8 @@ function endWeek(){
   G.phase='report';G.log.push(...rep.map(x=>`W${wk}: ${x}`));
   showReport(wk,rep);
 }
-function score(o,pen){return o.health+(o.pinched?8:0)-(o.late?12:0)-(pen||0);}
+const LATE_PEN=10,LATE_REP=.5;
+function score(o,pen){return o.health+(o.pinched?8:0)-LATE_PEN*(o.late||0)-(pen||0);}
 function gradeOf(s){return s>=85?'A':s>=68?'B':s>=45?'C':'X';}
 const GN={A:'A',B:'B',C:'C',X:'Cull'};
 function deliver(o,early){
@@ -356,8 +357,8 @@ function atRisk(t){
 function fcType(w){const d=w-G.week,t=G.season.wx[w-1],alt=G.season.fcAlt[w-1];if(d<=1)return{t,fuzzy:false,vis:true};if(d<=3)return{t:alt||t,fuzzy:true,vis:true};return{t:null,fuzzy:true,vis:false};}
 
 // ============ schedule and projection ============
-function sched(o){const left=o.due-G.week+1;const need=o.need-o.prog;if(need<=0)return{s:'Ready',c:'go'};const behind=need-left;return behind>.01?{s:`${Math.ceil(behind*2)/2} wk behind`,c:'bad'}:{s:'On track',c:'go'};}
-function proj(o){const sc=sched(o);let s=score(o,0)-(sc.c==='bad'?12:0);return gradeOf(s);}
+function sched(o){const left=o.due-G.week+1;const need=o.need-o.prog;if(need<=0)return{s:o.late?`Ready, ${o.late} wk late: ships this week`:'Ready',c:'go'};const behind=need-Math.max(0,left);return behind>.01?{s:o.late?`${o.late} wk late, about ${Math.ceil(need*2)/2} wk to go`:`${Math.ceil(behind*2)/2} wk behind`,c:'bad',behind}:{s:'On track',c:'go',behind:0};}
+function proj(o){const sc=sched(o);let s=score(o,0)-LATE_PEN*Math.ceil(sc.behind||0);return gradeOf(s);}
 
 // ============ rendering ============
 const cv=document.getElementById('cv'),cx=cv.getContext('2d');let T=26,DPR=1;
@@ -455,7 +456,7 @@ function panel(){
     if(G.carry){const o=G.carry.o,c=crop(o);h=`<b>${c.e} Carrying ${c.n} for ${o.cust}</b><p class="note">Tap a bench spot to line it up, rotate to fit, then set it down. Its zone decides its conditions.</p><div class="row"><button class="btn" id="rot">⟳ Rotate</button><button class="btn go" id="plc"${ghostOK()?'':' disabled'}>Set down here</button>${o.fresh?'<button class="btn" id="pback">Put back</button>':''}</div>${G.carry.anchor&&!ghostOK()?'<p class="note risk">It doesn’t fit there.</p>':''}`;}
     else if(s&&s.o&&s.o.state==='placed'){const o=s.o,c=crop(o),sc=sched(o),g=proj(o),left=o.due-G.week+1;
       h=`<b style="font-size:16px">${c.e} ${c.n}</b> · ${o.shape.length} flats for <b>${o.cust}</b>
-      <div class="kv"><span>Due</span><b>week ${o.due}${o.late?' (late)':''} · ${left} wk left</b><span>Schedule</span><b class="${sc.c==='bad'?'risk':''}">${sc.s}</b><span>Grade now</span><b><span class="gr g${g}">${GN[g]}</span> wants ${o.minG}+</b>
+      <div class="kv"><span>Due</span><b>week ${o.due}${o.late?` · ${o.late} wk late`:` · ${left} wk left`}</b><span>Schedule</span><b class="${sc.c==='bad'?'risk':''}">${sc.s}</b><span>Grade now</span><b><span class="gr g${g}">${GN[g]}</span> wants ${o.minG}+</b>
       <span>Health</span><b>${Math.round(o.health)}%${o.pinched?' · pinched':''}</b><span>Water</span><b>${needsWater(o)?'<span class="risk">needs water this week</span>':'fine this week'}</b><span>Pests</span><b>${o.pests?'<span class="risk">yes, spray them</span>':'none'}</b>
       <span>Zone</span><b>${ZN[o.zone]}, <span style="color:${TCOL[zoneTemp(o.zone,wxNow())]}">${TEMPS[zoneTemp(o.zone,wxNow())]}</span> this week</b><span>Likes</span><b>${TEMP_N[c.temp]}</b><span>Pays</span><b>${fmt(o.price)} at B</b></div>
       <div class="bar"><b style="width:${Math.min(100,o.prog/o.need*100)}%"></b><u style="left:${Math.min(100,Math.max(0,(o.need-left)/o.need*100))}%"></u></div><p class="note" style="margin-top:2px">Growth so far; the line is where it should be by now.</p>
@@ -554,7 +555,7 @@ function intro(mode){
     <li>Each <b>zone</b> shows its temperature: <b>Cold</b>, <b>Warm</b> or <b>Hot</b>. Tap it to see next week’s. The weather sets it (cold snap Cold, heat wave Hot, otherwise Warm); the heater makes a zone one step warmer and open vents one step cooler. Each crop says which temperatures it likes.</li>
     <li>Each zone’s control box on the right wall has the heater, vents, shade cloth and grow lights. Walk there to change them.</li>
     <li>The <b>forecast</b> shows the next two weeks for sure and the two after that as a guess. Tap a week to see which orders it threatens.</li>
-    <li>Plants need <b>water</b> (blue drop), <b>spraying</b> when bugs show up, and to be ready by their <b>due week</b>. Their letter is the grade they’re heading for.</li>
+    <li>Plants need <b>water</b> (blue drop), <b>spraying</b> when bugs show up, and to be ready by their <b>due week</b>. Their letter is the grade they’re heading for. A late order isn’t lost: it ships the week it’s ready, a bit lower in grade and goodwill for each week late, so it’s often worth catching up (heat speeds warmth-lovers, grow lights help everything).</li>
     <li>Spring lasts ${WEEKS} weeks. Press <b>End week</b> when you’re done${M.timer?' (or wait for the timer)':''}. Make money and keep customers happy.</li></ul>
     <div class="row"><button class="btn go" id="go">Start the season</button></div>`);
   $('go').onclick=()=>{closeModal();newGame(mode,num('seed',1));size();render();};
