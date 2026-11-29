@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Greenhouse prototype: potting bench</title>
+<style>
+:root{--ink:#2c3b31;--cream:#fffaf0;--blue:#1d5fd1;--red:#c8402f;--green:#2f8a4e;--gold:#e0a21b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+img{pointer-events:none;-webkit-user-drag:none}
+html,body{margin:0;height:100%;background:#e9e2d0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);overflow:hidden;touch-action:none}
+#app{max-width:560px;margin:0 auto;height:100%;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 6px}
+header h1{font-size:18px;margin:0;font-weight:900;letter-spacing:.2px}
+#cash{font-weight:900;font-size:18px;color:#7a5b00;background:#fff3c4;border:2.5px solid var(--ink);border-radius:999px;padding:3px 12px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+/* the order rail: a slip per pickup, the chosen one pinned big */
+#rail{display:flex;gap:8px;padding:2px 14px 8px;overflow-x:auto;scrollbar-width:none}
+#rail::-webkit-scrollbar{display:none}
+.tab{flex:none;background:var(--cream);border:2.5px solid var(--ink);border-radius:12px;padding:5px 9px 4px;box-shadow:0 3px 0 rgba(0,0,0,.15);display:flex;align-items:center;gap:5px;font-weight:800;font-size:13px;cursor:pointer;opacity:.8}
+.tab.on{background:#fff;opacity:1;transform:translateY(-2px);box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.tab img{width:20px;height:20px}
+.tab .ok{color:var(--green)}
+#slip{margin:0 14px;background:#fffdf6;border:3px solid var(--ink);border-radius:16px;padding:10px 12px 8px;position:relative;box-shadow:0 5px 0 rgba(0,0,0,.15)}
+#slip:before{content:"";position:absolute;top:-11px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#d64538;border:2.5px solid var(--ink);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.who b{font-size:17px}.who span{font-weight:800;font-size:14px;color:#6b7a70}
+.face{font-size:24px;line-height:1;transition:transform .2s}
+.line{display:flex;align-items:center;gap:8px;margin-top:7px}
+.line img{width:30px;height:30px;flex:none}
+.pips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pip{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--ink);background:#fff;transition:transform .15s}
+.pip.done{background:#6b7a70;border-color:#6b7a70}
+.pip.mat{animation:pop .25s}
+.pip.short{border-color:var(--red);border-style:dashed}
+.pip.over{border-radius:5px;background:var(--gold);transform:rotate(45deg) scale(.85)}
+.gap{width:2px;height:22px;background:var(--ink);border-radius:2px;margin:0 2px}
+/* the bench: wood, with the mat on it */
+#bench{flex:1;margin-top:12px;background:repeating-linear-gradient(90deg,#c08a52 0 46px,#b57f48 46px 48px,#c8945b 48px 96px,#b98349 96px 98px);border-top:4px solid #8f5f2f;position:relative;display:flex;flex-direction:column;padding:12px 12px 10px;gap:10px;min-height:0}
+#mat{position:relative;background:#2f6b4a;border:3px solid var(--ink);border-radius:14px;height:160px;flex:none;box-shadow:inset 0 0 0 4px #3b7d58,0 5px 0 rgba(0,0,0,.2);
+  background-image:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px);background-size:18px 18px;display:flex;justify-content:space-around;align-items:center}
+.slot{width:31%;height:140px;border:2px dashed rgba(255,255,255,.28);border-radius:10px;display:flex;align-items:center;justify-content:center;position:relative}
+.slot.hot{border-color:#fff;background:rgba(255,255,255,.1)}
+.slot .hint{color:rgba(255,255,255,.45);font-weight:800;font-size:12px;text-align:center}
+/* trays: black plastic cells; planted ones are soil with a plant */
+.tray{position:relative;filter:drop-shadow(0 4px 0 rgba(0,0,0,.3))}
+.cell{position:absolute;background:#2b2b2b;border:2px solid #111;border-radius:5px;box-shadow:inset 0 0 0 3px #3d3d3d}
+.cell.soil{background:#6b4a32;box-shadow:inset 0 0 0 3px #573a26}
+.cell img{position:absolute;inset:-6%;width:112%;height:112%;animation:pop .28s cubic-bezier(.3,1.6,.5,1)}
+.mini .cell{border-radius:2px;border-width:1.5px;box-shadow:none;background:#333}
+.tray.full:after{content:"✓";position:absolute;right:-12px;top:-12px;width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;border:2.5px solid var(--ink)}
+.tray.shake{animation:shake .35s}
+@keyframes pop{0%{transform:scale(.2)}100%{transform:scale(1)}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+/* the supplies: tray piles on the left, plug flats on the right */
+#supplies{display:flex;gap:10px;flex:1;min-height:0}
+.box{background:rgba(255,250,240,.92);border:3px solid var(--ink);border-radius:14px;padding:7px 8px;box-shadow:0 4px 0 rgba(0,0,0,.18);display:flex;flex-direction:column;min-height:0}
+.box h2{margin:0 0 4px;font-size:12px;font-weight:900;letter-spacing:.8px;color:#6b7a70}
+#pile{flex:1.35}#plugs{flex:1}
+.grid{display:grid;gap:6px;flex:1;align-content:start}
+#pile .grid{grid-template-columns:repeat(4,1fr)}#plugs .grid{grid-template-columns:repeat(2,1fr)}
+.stack{position:relative;height:72px;background:rgba(0,0,0,.04);border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:grab}
+.stack .n{position:absolute;right:0;bottom:0;font-weight:900;font-size:13px;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:0 5px}
+.stack .buy{position:absolute;left:0;top:0;width:17px;height:17px;border-radius:50%;background:#fff;color:var(--blue);border:2px solid var(--blue);font-weight:900;font-size:13px;line-height:13px;text-align:center}
+.crate{white-space:nowrap;width:100%;height:62px;border-radius:9px;background:repeating-linear-gradient(0deg,#d9b27a 0 9px,#c79d62 9px 11px);border:2.5px solid var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;color:var(--ink);font-size:12px;line-height:1.15;cursor:pointer}
+.crate i{font-style:normal;color:var(--blue);font-size:12px}
+.crate .ghostshape{opacity:.35;margin-bottom:2px}
+.plug{position:relative;height:62px;border-radius:10px;background:#3a3a3a;border:2.5px solid var(--ink);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);padding:4px;gap:2px;cursor:grab}
+.plug.want{box-shadow:0 0 0 3px #ffd54a,0 0 14px 3px rgba(255,200,40,.8)}
+.plug span{background:#6b4a32;border-radius:4px;display:flex;align-items:center;justify-content:center}
+.plug span img{width:100%;height:100%}
+.plug em{position:absolute;right:-4px;bottom:-6px;font-style:normal;font-weight:900;font-size:11px;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:0 4px}
+/* done */
+#foot{display:flex;gap:10px;align-items:center}
+#done{flex:1;font:inherit;font-weight:900;font-size:19px;padding:12px;border-radius:14px;border:3px solid var(--ink);background:#5cc27c;color:#123b20;box-shadow:0 5px 0 #2a7a45;cursor:pointer}
+#done:disabled{background:#cfd6cf;color:#7d877f;box-shadow:0 5px 0 #a8b0a9}
+#done:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #2a7a45}
+#arms{font-weight:900;font-size:12px;text-align:center;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.4);width:74px}
+#arms .row{display:flex;gap:3px;justify-content:center;margin-top:3px}
+#arms .row i{width:16px;height:16px;border-radius:4px;border:2px solid var(--ink);background:rgba(255,255,255,.25)}
+#arms .row i.f{background:#5cc27c}
+/* dragging */
+#ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:9;transform-origin:center;display:none}
+#ghost.plugG img{width:46px;height:46px;filter:drop-shadow(0 6px 4px rgba(0,0,0,.35))}
+#ghost.plugG{width:46px;height:46px}
+#toast{position:fixed;left:50%;top:10px;pointer-events:none;transform:translateX(-50%) translateY(-90px);background:var(--ink);color:#fff;font-weight:800;font-size:14px;padding:9px 14px;border-radius:12px;transition:transform .25s;z-index:10;max-width:92%;text-align:center}
+#toast.on{transform:translateX(-50%) translateY(0)}
+.fly{position:fixed;z-index:8;pointer-events:none;transition:transform .55s cubic-bezier(.5,-.3,.6,1),opacity .55s}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>🪴 Potting bench</h1><div id="cash"></div></header>
+  <div id="rail"></div>
+  <div id="slip"></div>
+  <div id="bench">
+    <div id="mat"></div>
+    <div id="supplies">
+      <div class="box" id="pile"><h2>TRAYS · DRAG ONE TO THE MAT</h2><div class="grid"></div></div>
+      <div class="box" id="plugs"><h2>PLUGS · DRAG ONTO A TRAY</h2><div class="grid"></div></div>
+    </div>
+    <div id="foot"><button id="done" disabled>Pot up</button><div id="arms"></div></div>
+  </div>
+</div>
+<div id="ghost"></div><div id="toast"></div>
+<script>
+// ---- the game's crops, shapes and drawn icons
+const CROPS={
+  pansy:{n:'Pansies',col:'#8a68d6',need:4,ppc:18},
+  snap:{n:'Snapdragons',col:'#e2709a',need:6,ppc:26},
+  petunia:{n:'Petunias',col:'#d8435f',need:5,ppc:22},
+  geranium:{n:'Geraniums',col:'#b8322a',need:6,ppc:30},
+  marigold:{n:'Marigolds',col:'#eba21b',need:5,ppc:18},
+  tomato:{n:'Tomato starts',col:'#4f9b3d',need:4,ppc:20}
+};
+const SHAPES={duo:[[0,0],[1,0]],tri:[[0,0],[1,0],[2,0]],vee:[[0,0],[1,0],[0,1]],sq:[[0,0],[1,0],[0,1],[1,1]],L:[[0,0],[0,1],[0,2],[1,2]],T:[[0,0],[1,0],[2,0],[1,1]],P:[[0,0],[1,0],[0,1],[1,1],[0,2]]};
+const POT_SHAPES=['duo','tri','vee','sq','L','T','P'];
+const value=k=>Math.round(CROPS[k].ppc*(1+CROPS[k].need/10)),plugCost=k=>Math.max(3,Math.round(value(k)*.3));
+const TRAY_PACK=3,TRAY_CELL=4,packCost=k=>TRAY_PACK*SHAPES[k].length*TRAY_CELL,CAP=3;
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const fmt=n=>'$'+Math.round(n).toLocaleString();
+const dims=sh=>[Math.max(...sh.map(c=>c[0]))+1,Math.max(...sh.map(c=>c[1]))+1];
+</script>
+<script>
+const shade=(h,a)=>{const c=hx(h).map(v=>Math.max(0,Math.min(1,a>0?v+(1-v)*a:v*(1+a))));return'#'+c.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');};
+function drawIcon(c,k,x,y,s){const col=CROPS[k].col,r=s/2;c.save();c.translate(x,y);c.lineCap='round';c.lineJoin='round';
+  const disc=(px,py,rr,cl)=>{c.fillStyle=cl;c.beginPath();c.arc(px,py,rr,0,7);c.fill();};
+  if(k==='pansy'){disc(-r*.33,-r*.36,r*.4,shade(col,-.35));disc(r*.33,-r*.36,r*.4,shade(col,-.35));disc(-r*.46,r*.08,r*.36,col);disc(r*.46,r*.08,r*.36,col);disc(0,r*.36,r*.42,shade(col,.12));
+    c.strokeStyle='#2a1f3d';c.lineWidth=r*.07;for(const a of[1.15,1.57,1.99]){c.beginPath();c.moveTo(Math.cos(a)*r*.12,r*.02+Math.sin(a)*r*.12);c.lineTo(Math.cos(a)*r*.5,r*.02+Math.sin(a)*r*.5);c.stroke();}disc(0,r*.02,r*.15,'#f5d33c');}
+  else if(k==='snap'){c.strokeStyle='#3f7a35';c.lineWidth=r*.14;c.beginPath();c.moveTo(0,r*.98);c.lineTo(0,-r*.9);c.stroke();c.fillStyle='#4c8a3a';c.beginPath();c.ellipse(-r*.32,r*.72,r*.3,r*.12,-.5,0,7);c.fill();
+    for(let i=0;i<5;i++){const yy=r*.45-i*r*.3,rr=r*(.3-.04*i);disc(-rr*.62,yy,rr,i%2?col:shade(col,-.15));disc(rr*.62,yy,rr,i%2?shade(col,-.15):col);}disc(0,-r*.86,r*.1,shade(col,.3));}
+  else if(k==='petunia'){c.fillStyle=col;c.beginPath();for(let i=0;i<5;i++){const a=-1.57+i*1.2566;c.arc(Math.cos(a)*r*.5,Math.sin(a)*r*.5,r*.48,a-1.3,a+1.3);}c.closePath();c.fill();
+    c.strokeStyle=shade(col,-.35);c.lineWidth=r*.06;for(let i=0;i<5;i++){const a=-1.57+i*1.2566;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*r*.75,Math.sin(a)*r*.75);c.stroke();}disc(0,0,r*.2,shade(col,.55));disc(0,0,r*.08,'#f1e27a');}
+  else if(k==='geranium'){c.fillStyle='#4c8a3a';c.beginPath();c.arc(0,r*.55,r*.5,Math.PI,0);c.fill();c.strokeStyle='#2f5f26';c.lineWidth=r*.07;c.beginPath();c.arc(0,r*.55,r*.3,Math.PI,0);c.stroke();
+    c.strokeStyle='#3f7a35';c.lineWidth=r*.1;c.beginPath();c.moveTo(0,r*.5);c.lineTo(0,-r*.1);c.stroke();for(const[a,d]of[[0,0],[0,1],[1.2,1],[2.4,1],[3.6,1],[4.8,1]]){disc(Math.cos(a)*r*.32*d,-r*.35+Math.sin(a)*r*.32*d,r*.26,d?col:shade(col,.15));}
+    for(const[a,d]of[[0,0],[.6,1],[2.2,1],[3.8,1],[5.2,1]])disc(Math.cos(a)*r*.33*d,-r*.35+Math.sin(a)*r*.33*d,r*.07,shade(col,.45));}
+  else if(k==='marigold'){for(const[rr,cl]of[[r*.92,shade(col,-.15)],[r*.68,col],[r*.42,shade(col,.2)]]){c.fillStyle=cl;c.beginPath();const n=Math.round(rr/r*16)+4;for(let i=0;i<n;i++){const a=i/n*6.2832;c.arc(Math.cos(a)*rr*.8,Math.sin(a)*rr*.8,rr*.24,0,7);}c.fill();}disc(0,0,r*.16,shade(col,-.3));}
+  else if(k==='tomato'){c.fillStyle=col==='#4f9b3d'?'#d4372c':col;c.beginPath();c.ellipse(0,r*.12,r*.82,r*.72,0,0,7);c.fill();c.fillStyle='#ffffff55';c.beginPath();c.ellipse(-r*.3,-r*.08,r*.18,r*.12,-.5,0,7);c.fill();
+    c.fillStyle='#3f8a33';c.beginPath();for(let i=0;i<5;i++){const a=-1.57+i*1.2566,b=a+.63;c.lineTo(Math.cos(a)*r*.45,-r*.5+Math.sin(a)*r*.22);c.lineTo(Math.cos(b)*r*.14,-r*.5+Math.sin(b)*r*.08);}c.closePath();c.fill();
+    c.strokeStyle='#3f7a35';c.lineWidth=r*.1;c.beginPath();c.moveTo(0,-r*.55);c.lineTo(r*.08,-r*.9);c.stroke();}
+  c.restore();}
+// the slips are drawn into one sheet (3 × 2) and each slip quad shows its part of it
+const SW=256,SH=272,scv=document.createElement('canvas');scv.width=SW*3;scv.height=SH*2;const scx=scv.getContext('2d');let STEX=null,SLIPQ=null,slipSig='';
+function covBar(c,x,y,w,h,cv,radius){const tot=cv.reduce((a,v)=>a+v.n,0)||1,segs=[['got','#1f6e3a'],['ok','#2f8a4e'],['risk','#d39a12'],['open','#d9d2bf'],['short','#c8402f']];let xx=x;
+  c.fillStyle='#efe9da';c.fillRect(x,y,w,h);for(const[k,cl]of segs){const n=cv.reduce((a,v)=>a+(v[k]||0),0);if(!n)continue;const ww=w*n/tot;c.fillStyle=cl;c.fillRect(xx,y,ww,h);xx+=ww;}c.strokeStyle='#b9b09a';c.lineWidth=2;c.strokeRect(x,y,w,h);}
+function drawSlips(){const c=scx;c.setTransform(1,0,0,1,0,0);
+  for(const o of G.boardList){if(o.slot<0)continue;const x0=(o.slot%3)*SW,y0=Math.floor(o.slot/3)*SH,here=o.state==='here',cv=cov(o);
+    c.fillStyle=here?'#fff4e8':'#fffdf4';c.fillRect(x0,y0,SW,SH);
+    c.textAlign='center';c.fillStyle=here?'#c0392b':'#2c2a26';c.font='800 34px system-ui';c.fillText(here?'HERE NOW':dateOf(o.day),x0+SW/2,y0+72);
+    {let g=22;const t=o.cust;c.font=`600 ${g}px system-ui`;while(c.measureText(t).width>SW-20&&g>13){g--;c.font=`600 ${g}px system-ui`;}c.fillStyle='#6b675e';c.fillText(t,x0+SW/2,y0+100);}
+    o.wants.forEach((w,i)=>{const yy=y0+150+i*62,ix=x0+(o.wants.length>1?60:96);drawIcon(c,w.crop,ix,yy,54);c.fillStyle='#2c2a26';c.font='900 34px system-ui';c.textAlign='left';c.fillText('×'+w.n,ix+34,yy+12);c.textAlign='center';});
+    covBar(c,x0+16,y0+SH-36,SW-32,18,cv);
+    c.textAlign='left';if(!o.seen){c.fillStyle='#e8b923';c.beginPath();c.arc(x0+SW-22,y0+24,13,0,7);c.fill();}
+    c.strokeStyle='#d8d0bb';c.lineWidth=3;c.strokeRect(x0+1.5,y0+1.5,SW-3,SH-3);}
+  if(G.filedList.length){const x0=2*SW,y0=SH,fl=G.filedList,short=fl.filter(t=>cov(t).some(v=>v.short>0)).length;c.fillStyle='#f3efe2';c.fillRect(x0,y0,SW,SH);
+    c.textAlign='center';c.fillStyle='#2f7a48';c.font='900 30px system-ui';c.fillText('✓ FILED',x0+SW/2,y0+76);c.fillStyle='#2c2a26';c.font='900 54px system-ui';c.fillText(String(fl.length),x0+SW/2,y0+140);
+    c.font='700 20px system-ui';c.fillStyle='#6b675e';c.fillText(fl.length===1?'pickup covered':'pickups covered',x0+SW/2,y0+168);
+    if(short){c.fillStyle='#c0392b';c.font='800 20px system-ui';c.fillText(`${short} can't be filled`,x0+SW/2,y0+198);}
+    c.fillStyle='#6b675e';c.font='600 18px system-ui';c.fillText('next: '+fl.slice(0,2).map(t=>dateOf(t.day)).join(', '),x0+SW/2,y0+SH-22);c.textAlign='left';
+    c.strokeStyle='#d8d0bb';c.lineWidth=3;c.strokeRect(x0+1.5,y0+1.5,SW-3,SH-3);}
+  gl.bindTexture(gl.TEXTURE_2D,STEX);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scv);}
+function drawBoardSlips(){drawMesh(OBMESH,boardM());const list=G.boardList.filter(o=>o.slot>=0);if(G.filedList.length)list.push(FILED);if(!list.length)return;
+  if(!STEX){STEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,STEX);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    const mk=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return b;};
+    SLIPQ={bp:mk([-.5,.5,0,.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,-.5,-.5,0]),bu:mk([0,0,1,0,1,1,0,0,1,1,0,1])};}
+  const sig=G.filedList.map(t=>t.id+(cov(t).some(v=>v.short)?'s':'')).join('.')+'|'+list.filter(o=>!o.filed).map(o=>[o.id,o.slot,o.seen?1:0,o.state,...cov(o).map(v=>[v.got,v.ok,v.risk,v.open,v.short].join('.'))].join(':')).join(',');if(sig!==slipSig){slipSig=sig;drawSlips();}
+  for(const o of list){const[x,y]=SLOTXY[o.slot];if(o.filed){const n=Math.min(5,G.filedList.length);for(let i=1;i<n;i++)drawMesh(CUBE,MM(boardM(),TR(x+i*.025,y-i*.02,.04-i*.004),RZ((i%2?1:-1)*.03*i),SC(SLIPW,SLIPH,.008)),{over:[.95,.93,.86,1]});
+      drawMesh(CUBE,MM(boardM(),TR(x,y+.43,.1),SC(.42,.12,.08)),{over:[.55,.58,.6,1]});drawMesh(CUBE,MM(boardM(),TR(x,y+.52,.1),SC(.3,.06,.05)),{over:[.4,.42,.45,1]});continue;}
+    drawMesh(PIN,MM(boardM(),TR(x+Math.sin(slipTilt(o))*-.4,y+.4,(G.bub&&G.bub.o===o)?.2:.09),SC(.07,.07,.05)));}
+  for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
+  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,VPm);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,STEX);gl.uniform1i(PUNI.tex,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,SLIPQ.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,SLIPQ.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
+  for(const o of list){gl.uniformMatrix4fv(PUNI.m,false,slipM(o));gl.uniform4fv(PUNI.uvr,[(o.slot%3)/3,Math.floor(o.slot/3)/2,1/3,1/2]);gl.drawArrays(gl.TRIANGLES,0,6);}
+  gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);}
+const inQuad=(q,sx,sy)=>{if(q.some(v=>!v))return false;let pos=0,neg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],cr=(b[0]-a[0])*(sy-a[1])-(b[1]-a[1])*(sx-a[0]);if(cr>0)pos++;else neg++;}return!pos||!neg;};
+function boardHit(sx,sy){const M=boardM();return inQuad([[-1.6,3.45],[1.6,3.45],[1.6,1.25],[-1.6,1.25]].map(([x,y])=>{const w=xf(M,[x,y,.05,1]);return proj(w[0],w[1],w[2]);}),sx,sy);}
+// which slip is under a screen point
+function slipAt(sx,sy){let hit=null;for(const o of[...G.boardList,...(G.filedList.length?[FILED]:[])]){if(o.slot<0)continue;const M=slipM(o),q=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>{const w=xf(M,[x,y,0,1]);return proj(w[0],w[1],w[2]);});if(inQuad(q,sx,sy))hit=o;}return hit;}
+// ---- one frame ----
+let lastPos=null;
+function draw(){
+  if(!G||!VPm)return;camUpdate();const base=wxNow(),now=performance.now()/1000;
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);
+  gl.disable(gl.BLEND);gl.depthMask(true);
+  drawMesh(STATIC,I4());
+  const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
+  const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
+  const trayOf=o=>hx(CROPS[o.crop].col).map(v=>v*.32+.04);
+  if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}boardLayout();
+  for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)drawMesh(FLAT[st],TR(wx(x),BH,wz(y)),{bloom:bc,leaf:lt,tray:trayOf(o)});}
+  // each order reads as one group: a line in the crop's colour around its outline on the bench, and one plant tag in a corner
+  for(const o of placed()){const col=hx(crop(o).col),set=new Set(o.cells.map(c=>c+'')),ov={over:[...col,1]};
+    for(const[x,y]of o.cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(!set.has([x+dx,y+dy]+''))
+      drawMesh(CUBE,MM(TR(wx(x)+dx*.455,BH+.185,wz(y)+dy*.455),SC(dx?.07:.98,.04,dy?.07:.98)),ov);
+    const[tx,ty]=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],sx=wx(tx)+.34,sz=wz(ty)+.34;
+    drawMesh(CUBE,MM(TR(sx,BH+.32,sz),SC(.045,.64,.025)),{over:[.95,.95,.92,1]});
+    drawMesh(CUBE,MM(TR(sx,BH+.6,sz),RY(.7),SC(.2,.22,.03)),ov);}
+  // the grower faces the way they walk, bobbing a little; carried flats ride in front of them in the order's shape
+  const p=G.pl,px=wx(p.x),pz=wz(p.y);if(lastPos){const dx=px-lastPos[0],dz=pz-lastPos[1];if(Math.hypot(dx,dz)>.001)p.face=Math.atan2(dx,dz);}lastPos=[px,pz];
+  const face=p.face||Math.PI,bob=p.path.length?Math.abs(Math.sin(now*12))*.06:0;
+  drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));
+  THM.forEach((t,i)=>{const v=zoneTemp(i,base),want=TLEV[v];t.L=t.L==null?want:t.L+(want-t.L)*.08;const M=thM(t),col=hx(TCOL[v]);
+    drawMesh(THBACK,M);drawMesh(TUBEM,MM(M,TR(0,TUBE0-.1,.06),SC(.075,.1+t.L*TUBEH,.075)),{over:[...col,1]});drawMesh(GEO_BULB,MM(M,TR(0,TUBE0-.18,.06),SC(.2,.2,.2)),{over:[...col,1]});});
+  // the stack in the grower's arms, each flat in its own shape, the top one as it would be set down
+  G.stack.forEach((o,i)=>{const sh=i===G.stack.length-1&&G.carry?G.carry.shape:o.shape,[w,h]=dims(sh),st=stageOf(o),sc=.38;
+    for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;drawMesh(FLAT[st],MM(TR(px,2.15+bob+i*.34,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),{bloom:hx(crop(o).col),leaf:leafT(o),tray:trayOf(o)});}});
+  // flats waiting on the load-out cart
+  const stOf=stageOf;
+  {const ts=LOAD.tiles;G.stage.forEach((f,i)=>{const[x,y]=ts[i%ts.length],lay=Math.floor(i/ts.length);drawMesh(FLAT[stOf(f)],MM(TR(wx(x),1.05+lay*.19,wz(y)),SC(.85,.85,.85)),{bloom:hx(CROPS[f.crop].col),leaf:leafT(f),tray:trayOf(f)});});}
+  // the truck drives in, waits at the door, and drives off
+  {const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
+    if(TV.tr){if(!TV.leaving)TV.x=Math.min(0,TV.x+dt*Math.max(1.5,Math.min(16,-TV.x*1.6)));else{TV.x+=dt*(3+TV.x*1.4);if(TV.x>28){TV.tr=null;TV.leaving=0;}}
+      if(TV.tr)drawMesh(TRUCKM,TR(wx(DOOR.x)+PARK.dx+TV.x,0,H/2+PARK.dz));}
+    // the bay where the next truck will park, flashing amber, faster as it gets close
+    const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const d=nt.arr-G.t,sp=d<1?9:d<2.5?6:3.5,a=.45+.4*Math.max(0,Math.sin(now*sp)),bx=wx(DOOR.x)+PARK.dx,bz=H/2+PARK.dz,L2=5.6,W2=2.6,cl=[.95*a+.5*(1-a),.62*a+.5*(1-a),.12*a+.45*(1-a),1];
+      for(const[dx,dz,sx,sz]of[[0,-W2/2,L2,.12],[0,W2/2,L2,.12],[-L2/2,0,.12,W2],[L2/2,0,.12,W2]])drawMesh(CUBE,MM(TR(bx-.2+dx,.02,bz+dz),SC(sx,.02,sz)),{over:cl});}}
+  drawBoardSlips();
+  // see-through layers:
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);THM.forEach(t=>drawMesh(TUBEM,MM(thM(t),TR(0,TUBE0-.1,.06),SC(.11,TUBEH+.2,.11)),{over:[.92,.96,1,.28]}));
+  // each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);if(v===1)return;const c=v===0?[.29,.56,.84]:[.9,.45,.17];
+    const zc=(wz(Z.y0)+wz(Z.y1))/2,dep=Z.y1-Z.y0+1;drawMesh(CUBE,MM(TR(0,.03,zc),SC(W-.4,.02,dep)),{over:[...c,.28]});
+    drawMesh(CUBE,MM(TR(0,BH+.9,zc),SC(W-.6,1.6,dep-.2)),{over:[...c,.07+.03*Math.sin(now*2)]});});
+  for(const o of placed()){const e=tempEffect(crop(o),zoneTemp(o.zone,base));const c=e.dmg?(zoneTemp(o.zone,base)===0?[.29,.56,.84]:[.95,.42,.12]):e.rate>0?[.3,.75,.4]:null;
+    if(c)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(.96,.9,.96)),{over:[...c,(e.dmg?.22:.12)+.1*Math.sin(now*5)]});
+    if(G.bub&&G.bub.kind==='bench'&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});}
+  if(G.bub&&G.bub.kind==='pot'&&!G.carry){const p=G.potSel;
+    if(p.tr==='spec'){const sh=SHAPES[p.shape],col=hx(CROPS[p.crop].col);for(const b of BENCHES){const fit=fitOn(b,sh);if(fit)for(const[x,y]of fit)drawMesh(CUBE,MM(TR(wx(x),BH+.3,wz(y)),SC(.9,.5,.9)),{over:[...col,.35+.15*Math.sin(now*4)]});}}
+    else if(typeof p.tr==='number'){const sim=new Set();for(const l of picksOf(p)){let got=null;for(const b of BENCHES){let s0=SHAPES[l.shape].map(a=>a.slice());for(let t=0;t<4&&!got;t++){const[w,h]=dims(s0);for(let y=b.y0;y<=b.y0+b.h-h&&!got;y++)for(let x=b.x0;x<=b.x0+b.w-w&&!got;x++){const cs2=s0.map(([a,c2])=>[x+a,y+c2]);if(cs2.every(([a,c2])=>!orderAt(a,c2)&&!sim.has(a+','+c2)))got=cs2;}s0=rot(s0);}if(got)break;}
+      if(got){got.forEach(([a,c2])=>sim.add(a+','+c2));const col=hx(CROPS[l.crop].col);for(const[x,y]of got)drawMesh(CUBE,MM(TR(wx(x),BH+.3,wz(y)),SC(.9,.5,.9)),{over:[...col,.35+.15*Math.sin(now*4)]});}}}}
+  const gc=ghost();if(gc){const ok=ghostOK(),c=ok?[.18,.6,.3]:[.8,.25,.18];for(const[x,y]of gc)if(x>=0&&y>=0&&x<W&&y<H)drawMesh(CUBE,MM(TR(wx(x),BH+.35,wz(y)),SC(.92,.7,.92)),{over:[...c,.45]});}
+  gl.depthMask(true);gl.disable(gl.BLEND);
+  // zoomed in, nothing in the room may stand between you and the board
+  if(ZM.t>0){gl.clear(gl.DEPTH_BUFFER_BIT);drawBoardSlips();}
+  drawClip(now);ox.clearRect(0,0,VW,VH);ox.save();
+  if(CLIP.poly){ox.beginPath();ox.rect(0,0,VW,VH);CLIP.poly.forEach((p,i)=>i?ox.lineTo(p[0],p[1]):ox.moveTo(p[0],p[1]));ox.closePath();ox.clip('evenodd');}
+  overlay(base,now);ox.restore();
+}
+</script>
+<script>
+// ---- a few pickups to pot for, and the stock on the shelf
+const S={cash:1500,trays:{duo:1,tri:2,vee:1,sq:3,L:1,T:2,P:1},sel:0,mat:[null,null,null],arms:0,
+  orders:[
+    {cust:"St. Mark's Plant Sale",date:'Apr 8',lines:[{crop:'pansy',n:7,done:0},{crop:'marigold',n:3,done:0}]},
+    {cust:"Rosa's Café",date:'Apr 10',lines:[{crop:'petunia',n:5,done:0}]},
+    {cust:'Mrs. Albright',date:'Apr 16',lines:[{crop:'geranium',n:6,done:0},{crop:'snap',n:4,done:0}]},
+    {cust:'Hendricks Landscaping',date:'Apr 22',lines:[{crop:'tomato',n:9,done:0}]}]};
+const ICON={};for(const k in CROPS){const c=document.createElement('canvas');c.width=c.height=96;drawIcon(c.getContext('2d'),k,48,48,84);ICON[k]=c.toDataURL();}
+const $=q=>document.querySelector(q),img=k=>`<img src="${ICON[k]}" alt="" draggable="false">`;
+addEventListener('dragstart',e=>e.preventDefault());
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200);}
+// a tray as cells; planted cells are soil with the crop on them
+function trayHTML(t,cell,slot){const[w,h]=dims(SHAPES[t.shape]);return`<div class="tray${t.plants&&t.plants.every(Boolean)?' full':''}" data-slot="${slot??''}" style="width:${w*cell}px;height:${h*cell}px">`+
+  SHAPES[t.shape].map(([x,y],i)=>{const p=t.plants&&t.plants[i];return`<div class="cell${p?' soil':''}" data-slot="${slot??''}" data-i="${i}" style="left:${x*cell}px;top:${y*cell}px;width:${cell-2}px;height:${cell-2}px">${p?img(p):''}</div>`;}).join('')+'</div>';}
+const trayCrop=t=>t.plants.find(Boolean)||null;
+// what's on the mat for each crop
+function onMat(k){return S.mat.reduce((a,t)=>a+(t&&t.plants.every(Boolean)&&trayCrop(t)===k?t.plants.length:0),0);}
+function render(){
+  $('#cash').textContent=fmt(S.cash);
+  const o=S.orders[S.sel];
+  $('#rail').innerHTML=S.orders.map((q,i)=>`<div class="tab${i===S.sel?' on':''}" data-o="${i}">${q.date} ${q.lines.map(l=>img(l.crop)).join('')}${q.lines.every(l=>l.done>=l.n)?'<span class="ok">✓</span>':''}</div>`).join('');
+  // the slip: a pip per plant ordered; grey = potted already, coloured = on the mat now, hollow = still to pot, gold = extra
+  let mood=1;
+  $('#slip').innerHTML=`<div class="who"><b>${o.cust}</b><span>pickup ${o.date}</span><div class="face" id="face"></div></div>`+o.lines.map(l=>{
+    const m=onMat(l.crop),have=l.done+m,pips=[];
+    for(let i=0;i<Math.max(l.n,have);i++){if(i===l.n)pips.push('<div class="gap"></div>');
+      if(i<l.done)pips.push('<div class="pip done"></div>');else if(i<have&&i<l.n)pips.push(`<div class="pip mat" style="background:${CROPS[l.crop].col}"></div>`);else if(i<l.n)pips.push('<div class="pip"></div>');else pips.push('<div class="pip over"></div>');}
+    if(have<l.n&&m)mood=Math.min(mood,0);if(have>l.n)mood=Math.max(mood,2);
+    return`<div class="line">${img(l.crop)}<div class="pips">${pips.join('')}</div></div>`;}).join('');
+  const any=S.mat.some(Boolean);$('#face').textContent=!any?'🙂':mood===2?'😍':mood===0?'😕':'😊';
+  // the mat: three spots, as many flats as you can carry
+  const mc=Math.min(38,Math.floor(($('#mat').clientWidth*.31-12)/3));
+  $('#mat').innerHTML=S.mat.map((t,i)=>`<div class="slot" data-slot="${i}">${t?trayHTML(t,mc,i):`<div class="hint">drop a<br>tray here</div>`}</div>`).join('');
+  // the tray piles: a stack per shape (its height is how many), a crate to buy more when one runs out
+  $('#pile .grid').innerHTML=POT_SHAPES.map(k=>{const n=S.trays[k];if(!n)return`<div class="crate" data-buy="${k}"><div class="ghostshape mini">${trayHTML({shape:k},9)}</div>BUY 3<i>${fmt(packCost(k))}</i></div>`;
+    let layers='';for(let j=Math.min(n,4)-1;j>=0;j--)layers+=`<div class="mini" style="position:absolute;transform:translate(${-j*3}px,${j*4}px);opacity:${j?.35:1}">${trayHTML({shape:k},13)}</div>`;
+    const[w,h]=dims(SHAPES[k]);return`<div class="stack" data-shape="${k}"><div style="position:relative;width:${w*13}px;height:${h*13}px">${layers}</div><span class="n">×${n}</span><span class="buy" data-buy="${k}">+</span></div>`;}).join('');
+  // plug flats: one per crop; the ones this pickup wants glow
+  const want=new Set(o.lines.filter(l=>l.done<l.n).map(l=>l.crop));
+  $('#plugs .grid').innerHTML=Object.keys(CROPS).map(k=>`<div class="plug${want.has(k)?' want':''}" data-crop="${k}">${('<span>'+img(k)+'</span>').repeat(6)}<em>${fmt(plugCost(k))}</em></div>`).join('');
+  // done: every tray on the mat has to be full
+  const trays=S.mat.filter(Boolean),full=trays.every(t=>t.plants.every(Boolean)),cost=trays.reduce((a,t)=>a+(t.plants.every(Boolean)?t.plants.length*plugCost(trayCrop(t)):0),0);
+  const d=$('#done');d.disabled=!trays.length;d.textContent=!trays.length?'Pot up':!full?'Fill every tray':`Pot up · ${fmt(cost)}`;d.dataset.ok=full?1:0;
+  $('#arms').innerHTML=`IN YOUR ARMS<div class="row">${[0,1,2].map(i=>`<i class="${i<S.arms?'f':''}"></i>`).join('')}</div>`;
+}
+// ---- dragging: trays from the pile to the mat (and back), plugs onto trays
+const G=$('#ghost');let drag=null;
+const LIFT=e=>e.pointerType==='mouse'?0:42; // lift the dragged thing above your finger so you can see where it goes
+function at(e){const x=e.clientX,y=e.clientY-LIFT(e);return[x,y];}
+function startDrag(e,d){drag=d;drag.lift=LIFT(e);G.style.display='block';G.className=d.type==='plug'?'plugG':'';
+  G.innerHTML=d.type==='plug'?img(d.crop):trayHTML(d.tray,Math.min(38,Math.floor(($('#mat').clientWidth*.31-12)/3)));moveGhost(e);try{e.target.releasePointerCapture&&e.target.releasePointerCapture(e.pointerId);}catch(_){}}
+function moveGhost(e){const[x,y]=at(e),r=G.getBoundingClientRect();G.style.transform=`translate(${x-r.width/2}px,${y-r.height/2}px) rotate(${drag.type==='tray'?-4:0}deg) scale(1.05)`;}
+function under(x,y){return document.elementFromPoint(x,y);}
+function plantAt(x,y,fill){const el=under(x,y);if(!el)return;const cell=el.closest('.cell'),slot=el.closest('[data-slot]');
+  const si=cell?+cell.dataset.slot:slot&&slot.dataset.slot!==''?+slot.dataset.slot:-1;const t=S.mat[si];if(!t)return;
+  const c=trayCrop(t);if(c&&c!==drag.crop){if(!drag.warned){drag.warned=1;const tr=$(`.tray[data-slot="${si}"]`);tr&&tr.classList.add('shake');toast('One crop to a flat');}return;}
+  let ch=0;if(cell&&!t.plants[+cell.dataset.i]){t.plants[+cell.dataset.i]=drag.crop;ch=1;}
+  if(fill)t.plants.forEach((p,i)=>{if(!p){t.plants[i]=drag.crop;ch=1;}});
+  if(ch){render();if(navigator.vibrate)navigator.vibrate(8);}}
+addEventListener('pointerdown',e=>{
+  const buy=e.target.closest('[data-buy]');if(buy){const k=buy.dataset.buy,c=packCost(k);if(S.cash<c){toast('Not enough cash');return;}S.cash-=c;S.trays[k]+=TRAY_PACK;toast(`Bought ${TRAY_PACK} more ${SHAPES[k].length}-plant trays`);render();return;}
+  const tab=e.target.closest('.tab');if(tab){S.sel=+tab.dataset.o;render();return;}
+  const st=e.target.closest('.stack');if(st){const k=st.dataset.shape;startDrag(e,{type:'tray',from:'pile',tray:{shape:k,plants:SHAPES[k].map(()=>null)}});return;}
+  const pl=e.target.closest('.plug');if(pl){startDrag(e,{type:'plug',crop:pl.dataset.crop});return;}
+  const tr=e.target.closest('#mat .tray');if(tr){const i=+tr.dataset.slot;const t=S.mat[i];S.mat[i]=null;render();startDrag(e,{type:'tray',from:'mat',slot:i,tray:t});return;}
+  if(e.target.closest('#done'))potUp();
+});
+addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();moveGhost(e);const[x,y]=at(e);
+  if(drag.type==='plug')plantAt(x,y,false);
+  else{document.querySelectorAll('.slot').forEach(s=>s.classList.remove('hot'));const s=under(x,y);const sl=s&&s.closest('.slot');if(sl&&!S.mat[+sl.dataset.slot])sl.classList.add('hot');}});
+addEventListener('pointercancel',()=>{if(drag){if(drag.type==='tray'&&drag.from==='mat')S.mat[drag.slot]=drag.tray;drag=null;G.style.display='none';render();}});
+addEventListener('pointerup',e=>{if(!drag)return;const[x,y]=at(e),d=drag;drag=null;G.style.display='none';
+  if(d.type==='plug'){drag=d;plantAt(x,y,true);drag=null;render();return;}
+  const el=under(x,y),sl=el&&el.closest('.slot'),onMat=el&&el.closest('#mat'),onPile=el&&el.closest('#pile');
+  if(onMat){let i=sl?+sl.dataset.slot:-1;if(i<0||S.mat[i])i=S.mat.findIndex(t=>!t);
+    if(i<0||S.arms+S.mat.filter(Boolean).length>=CAP&&d.from==='pile'){toast(`You can carry ${CAP} flats`);if(d.from==='mat')S.mat[d.slot]=d.tray;render();return;}
+    if(d.from==='pile')S.trays[d.tray.shape]--;S.mat[i]=d.tray;render();return;}
+  // back to the pile (its plants go back too), or back where it came from
+  if(d.from==='mat'){if(onPile||!onMat){S.trays[d.tray.shape]++;if(d.tray.plants.some(Boolean))toast('Tray back on the pile');}}
+  render();});
+// ---- pot up: the full trays leave the mat for your arms, and the slip fills in
+function potUp(){const d=$('#done');if(d.disabled)return;if(d.dataset.ok!=='1'){document.querySelectorAll('#mat .tray:not(.full)').forEach(t=>t.classList.add('shake'));toast('Fill every tray first');return;}
+  const trays=S.mat.filter(Boolean),cost=trays.reduce((a,t)=>a+t.plants.length*plugCost(trayCrop(t)),0);if(S.cash<cost){toast('Not enough cash for the plugs');return;}
+  const o=S.orders[S.sel];let extra=0,short=0;
+  for(const t of trays){const l=o.lines.find(l=>l.crop===trayCrop(t));if(l)l.done+=t.plants.length;}
+  for(const l of o.lines){if(l.done>l.n)extra+=l.done-l.n;}
+  // the trays fly up to your arms
+  const armR=$('#arms').getBoundingClientRect();document.querySelectorAll('#mat .tray').forEach(el=>{const r=el.getBoundingClientRect(),f=el.cloneNode(true);f.classList.add('fly');f.style.left=r.left+'px';f.style.top=r.top+'px';document.body.appendChild(f);
+    requestAnimationFrame(()=>{f.style.transform=`translate(${armR.left+armR.width/2-r.left-r.width/2}px,${armR.top-r.top-r.height/2}px) scale(.25)`;f.style.opacity='.2';});setTimeout(()=>f.remove(),600);});
+  S.cash-=cost;S.arms=Math.min(CAP,S.arms+trays.length);S.mat=[null,null,null];
+  toast(extra?`Potted with ${extra} extra: free for them, and they'll like you more`:o.lines.every(l=>l.done>=l.n)?'Order potted exactly ✓':'Potted. Set them down on a bench');
+  setTimeout(()=>{S.arms=0;render();},2600);render();}
+render();
+</script>
+</body>
+</html>
