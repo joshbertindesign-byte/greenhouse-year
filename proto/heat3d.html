@@ -112,6 +112,9 @@ const W=ISO?12:13,H=ISO?19:25;
 const ZONES=[0,1,2].map(z=>ISO?{y0:1+4*z,y1:4+4*z}:{y0:1+6*z,y1:6+6*z});
 const BENCHES=[];ZONES.forEach((z,zi)=>{for(const x0 of ISO?[1,6]:[2,7])BENCHES.push({id:BENCHES.length,zone:zi,x0,y0:ISO?z.y0:z.y0+1,w:4,h:4});});
 const THERMO=ZONES.map((z,zi)=>({zone:zi,x:W-1,y:ISO?z.y0+1:z.y0+2}));
+// a big thermometer per house: liquid low for Cold, middle for Warm, high for Hot
+let THM=[];const TLEV=[.2,.52,.86],TUBE0=1.05,TUBEH=2.5,THS=1.5;
+const thM=t=>MM(TR(t.x,0,t.z),RY(t.yaw),SC(THS,THS,THS));
 const INC=ISO?{x0:1,y0:14,w:4,h:3}:{x0:2,y0:20,w:4,h:3},DOOR={x:ISO?5:6,y:H-1};
 // the order board: a freestanding corkboard in the headhouse that turns to face whichever camera is in use
 const OBD=ISO?{x0:6,y0:14,c:[7,15]}:{x0:8,y0:20,c:[9,21]};OBD.tiles=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)OBD.tiles.push([OBD.x0+a,OBD.y0+b]);
@@ -365,7 +368,7 @@ function drawMesh(me,m,o={}){
   bind(me.bp,LOC.p,3);bind(me.bn,LOC.n,3);bind(me.bc,LOC.c,4);bind(me.bk,LOC.k,1);gl.drawArrays(gl.TRIANGLES,0,me.count);}
 
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,FLAT=[],PERSON,CUBE,PIN,OBMESH;
+let STATIC,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB;
 function buildScene(){
   const s=new Mesh(),wood=hx('#b98d5c'),post=hx('#e9ece6'),wall=hx('#c9cfc4'),floor=hx('#b7b9ad');
   s.add(GEO.box,MM(TR(0,-.05,0),SC(W,.1,H)),floor);
@@ -408,7 +411,6 @@ function buildScene(){
   {const b=new Mesh();const M=I4(),wood=hx('#6e4f33');for(const lx of[-1.42,1.42]){b.add(GEO.box,MM(M,TR(lx,1.7,0),SC(.12,3.4,.12)),wood);b.add(GEO.box,MM(M,TR(lx,.03,0),SC(.14,.06,.9)),wood);}
     b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
     for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
-  for(const t of THERMO)s.add(GEO.box,MM(TR(W/2-.35,2.2,wz(t.y)+.5),SC(.25,1.3,.9)),hx('#3d4f44'),.3);
   STATIC=s.up();
   // one flat per bench square, in six growth stages: a black tray of four pots, leaves filling in, blooms from stage 3
   const leafC=[hx('#4c8a3a'),hx('#3a7330')];
@@ -430,7 +432,13 @@ function buildScene(){
   p.add(cyl(.5,.5,.04,16,true),MM(TR(0,2.14,0)),hat,.1);p.add(cyl(.22,.18,.2,12,true),MM(TR(0,2.16,0)),hat,.1);
   PERSON=p.up();
   CUBE=new Mesh().add(GEO.box,I4(),[1,1,1]).up();
-  PIN=new Mesh().add(GEO.sph2,I4(),hx('#d23b2e'),.7).up();
+  THM=THERMO.map(t=>({x:W/2-.55,z:wz(t.y)+.5,yaw:0,L:null}));
+  PIN=new Mesh().add(GEO.sph2,I4(),hx('#d23b2e'),.7).up();GEO_BULB=new Mesh().add(GEO.sph2,I4(),[1,1,1],.6).up();
+  {const b=new Mesh();b.add(GEO.box,MM(TR(0,2.2,-.05),SC(.86,3.5,.08)),hx('#f4f2ea'),.15);b.add(GEO.box,MM(TR(0,2.2,-.1),SC(.96,3.6,.05)),hx('#8d9399'),.4);
+    b.add(GEO.box,MM(TR(0,.25,-.05),SC(.14,.5,.14)),hx('#8d9399'),.3);b.add(GEO.box,MM(TR(0,.02,-.05),SC(.6,.04,.4)),hx('#8d9399'),.3);
+    TLEV.forEach((l,v)=>{const y=TUBE0+l*TUBEH;b.add(GEO.box,MM(TR(.27,y,0),SC(.24,.07,.03)),hx(TCOL[v]),.1);b.add(GEO.box,MM(TR(-.27,y,0),SC(.24,.07,.03)),hx(TCOL[v]),.1);});
+    for(let k=0;k<=10;k++){const y=TUBE0+k/10*TUBEH;b.add(GEO.box,MM(TR(.2,y,0),SC(.08,.025,.02)),hx('#9aa0a6'));}
+    THBACK=b.up();TUBEM=new Mesh().add(cyl(1,1,1,16,true),I4(),[1,1,1],.6).up();}
 }
 
 // ---- camera: fixed, framed so the whole house fits; from the side on wide screens, from the door end on tall ones ----
@@ -438,14 +446,14 @@ let CAM=null;
 function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=st.clientHeight;DPR=Math.min(2,devicePixelRatio||1);
   for(const c of[glc,ov]){c.width=Math.round(VW*DPR);c.height=Math.round(VH*DPR);c.style.width=VW+'px';c.style.height=VH+'px';}
   ox.setTransform(DPR,0,0,DPR,0,0);
-  if(ISO){isoCam();OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));gl.viewport(0,0,glc.width,glc.height);T=Math.max(14,Math.hypot(proj(1,BH,0)[0]-proj(0,BH,0)[0],proj(1,BH,0)[1]-proj(0,BH,0)[1]));return;}
+  if(ISO){isoCam();OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));THM.forEach(t=>t.yaw=Math.atan2(EYE[0]-t.x,EYE[2]-t.z));gl.viewport(0,0,glc.width,glc.height);T=Math.max(14,Math.hypot(proj(1,BH,0)[0]-proj(0,BH,0)[0],proj(1,BH,0)[1]-proj(0,BH,0)[1]));return;}
   const portrait=VW/VH<1.05,pitch=portrait?1.02:.9,fov=.55,tgt=[0,1.2,portrait?.6:0];
   const dir=portrait?[0,Math.sin(pitch),Math.cos(pitch)]:[-Math.cos(pitch),Math.sin(pitch),0];
   const corners=[];for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2])corners.push([x,y,z]);
   const fit=d=>{const e=[tgt[0]+dir[0]*d,tgt[1]+dir[1]*d,tgt[2]+dir[2]*d],vp=mul(persp(fov,VW/VH,1,400),look(e,tgt,[0,1,0]));
     return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&Math.abs(q[0]/q[3])<.95&&q[1]/q[3]>-.95&&q[1]/q[3]<.82;});};
   let lo=5,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
-  EYE=[tgt[0]+dir[0]*hi,tgt[1]+dir[1]*hi,tgt[2]+dir[2]*hi];OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};
+  EYE=[tgt[0]+dir[0]*hi,tgt[1]+dir[1]*hi,tgt[2]+dir[2]*hi];OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));THM.forEach(t=>t.yaw=Math.atan2(EYE[0]-t.x,EYE[2]-t.z));VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};
   gl.viewport(0,0,glc.width,glc.height);
   T=Math.max(14,Math.abs(proj(1,BH,0)[0]-proj(0,BH,0)[0])); // pixels per tile at the house centre
 }
@@ -551,10 +559,14 @@ function draw(){
   const p=G.pl,px=wx(p.x),pz=wz(p.y);if(lastPos){const dx=px-lastPos[0],dz=pz-lastPos[1];if(Math.hypot(dx,dz)>.001)p.face=Math.atan2(dx,dz);}lastPos=[px,pz];
   const face=p.face||Math.PI,bob=p.path.length?Math.abs(Math.sin(now*12))*.06:0;
   drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));
+  THM.forEach((t,i)=>{const v=zoneTemp(i,base),want=TLEV[v];t.L=t.L==null?want:t.L+(want-t.L)*.08;const M=thM(t),col=hx(TCOL[v]);
+    drawMesh(THBACK,M);drawMesh(TUBEM,MM(M,TR(0,TUBE0-.1,.06),SC(.075,.1+t.L*TUBEH,.075)),{over:[...col,1]});drawMesh(GEO_BULB,MM(M,TR(0,TUBE0-.18,.06),SC(.2,.2,.2)),{over:[...col,1]});});
   if(G.carry){const sh=G.carry.shape,[w,h]=dims(sh),o=G.carry.o,st=stageOf(o),sc=.42;
     for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;drawMesh(FLAT[st],MM(TR(px,2.5+bob,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),{bloom:hx(crop(o).col),leaf:leafT(o),tray:trayOf(o)});}}
   drawBoardSlips();
-  // see-through layers: each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
+  // see-through layers:
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);THM.forEach(t=>drawMesh(TUBEM,MM(thM(t),TR(0,TUBE0-.1,.06),SC(.11,TUBEH+.2,.11)),{over:[.92,.96,1,.28]}));
+  // each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);if(v===1)return;const c=v===0?[.29,.56,.84]:[.9,.45,.17];
     const zc=(wz(Z.y0)+wz(Z.y1))/2,dep=Z.y1-Z.y0+1;drawMesh(CUBE,MM(TR(0,.03,zc),SC(W-.4,.02,dep)),{over:[...c,.28]});
@@ -578,23 +590,21 @@ function overlay(base,now){
   if(ZM.t>0){G.zbR=null;if(ZM.want&&ZM.t>.6){ox.globalAlpha=Math.min(1,(ZM.t-.6)/.3);const a=pill('✕  Back to the greenhouse',10,10,'#2c3b31',15);G.zbR={x:a.x,y:a.y,w:a.w,h:a.h};
       if(!G.bub){const m=G.inc.length?'Tap an order slip to read it':'No orders waiting';ox.font='700 14px system-ui';const tw=ox.measureText(m).width;pill(m,VW/2-(tw+13)/2,VH-38,'#2c3b31cc',14);}ox.globalAlpha=1;}
     placeRot();return;}
-  // zone names and temperatures, now and next week
+  // each thermometer: its house's name beneath, and a small marker when the temperature is about to change
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);let nv=null,nd=0;for(let k=1;k<=3;k++){const b=fcDay(today()+k);if(b==null)break;const z=zoneTemp(i,b);if(z!==v){nv=z;nd=k;break;}}
-    const tall=VH>VW&&!ISO,q=tall?proj(-W/2+.6,4.4,wz(Z.y0)-.5):proj(-W/2-.3,ISO&&VH>VW?BH:0,(wz(Z.y0)+wz(Z.y1))/2);if(!q)return;const a=pill(`${ZN[i]} · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]+4:ISO&&VH>VW?q[1]-fs*1.6:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
-    if(nv!=null)pill(`${TICON[nv]} ${TEMPS[nv]} ${nd===1?'tomorrow':'in '+nd+' days'}`,tall?a.x+a.w+4:a.x+a.w/2,tall?a.y+fs*.12:a.y+a.h+3,TCOL[nv]+'b0',Math.round(fs*.82),tall?null:'c');});
-  // thermostats: ▲ warmer, ▼ cooler, the setting between
-  if(ISO&&VH>VW){THERMO.forEach((t,i)=>{const q=proj(W/2,2.6,wz(t.y)+.5);if(!q)return;const d=G.dial[i],wd=G.want[i],bw=Math.max(34,fs*2.4),bh=Math.max(30,fs*2.1),w=bw*3,x=Math.min(VW-w-4,q[0]-w*.35),y=q[1]-bh/2;
-    ox.fillStyle='#2f3e35ee';rr2(x,y,w,bh,10);ox.fill();ox.textAlign='center';ox.font=`900 ${Math.round(bh*.55)}px system-ui`;
-    ox.fillStyle=wd>0?'#8fd0ff':'#56685c';ox.fillText('▼',x+bw/2,y+bh*.7);ox.fillStyle=wd<2?'#ffb36b':'#56685c';ox.fillText('▲',x+bw*2.5,y+bh*.7);
-    ox.font=`800 ${Math.round(fs*.8)}px system-ui`;ox.fillStyle=wd!==d?'#8fd0ff':['#7cc6ff','#e6ece8','#ff9a3c'][d];ox.fillText(wd!==d?'→'+['Cool','Off','Heat'][wd]:['Cool','Off','Heat'][d],x+bw*1.5,y+bh*.64);ox.textAlign='left';
-    G.thR[i]={dn:{x,y,w:bw,h:bh},up:{x:x+bw*2,y,w:bw,h:bh}};});}
-  else THERMO.forEach((t,i)=>{const q=proj(W/2-.2,4.5,wz(t.y)+.5);if(!q)return;const d=G.dial[i],wd=G.want[i],bw=Math.max(44,fs*3.2),bh=Math.max(30,fs*2.1),x=Math.min(VW-bw-4,q[0]-bw/2),y=Math.max(2,q[1]-bh*3.1);
-    ox.fillStyle='#2f3e35ee';rr2(x,y,bw,bh*3,10);ox.fill();
-    ox.fillStyle=wd<2?'#ffb36b':'#56685c';ox.font=`900 ${Math.round(bh*.62)}px system-ui`;ox.textAlign='center';ox.fillText('▲',x+bw/2,y+bh*.75);
-    ox.fillStyle=wd>0?'#8fd0ff':'#56685c';ox.fillText('▼',x+bw/2,y+bh*2.8);
-    ox.fillStyle=['#7cc6ff','#e6ece8','#ff9a3c'][d];ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText(['Cool','Off','Heat'][d],x+bw/2,y+bh*1.62);
-    if(wd!==d){ox.fillStyle='#1d5fd1';rr2(x-4,y+bh*1.1,bw+8,bh*.8,6);ox.fill();ox.fillStyle='#fff';ox.fillText('→'+['Cool','Off','Heat'][wd],x+bw/2,y+bh*1.62);}
-    ox.textAlign='left';G.thR[i]={up:{x,y,w:bw,h:bh*1.2},dn:{x,y:y+bh*1.8,w:bw,h:bh*1.2}};});
+    const t=THM[i],M=thM(t),bw=xf(M,[0,-.15,0,1]),tw=xf(M,[.5,TUBE0+TLEV[nv??v]*TUBEH,0,1]),qb=proj(bw[0],bw[1],bw[2]),qt=proj(tw[0],tw[1],tw[2]);if(!qb)return;
+    
+    if(nv!=null&&qt){const a=.6+.4*Math.sin(now*4);ox.globalAlpha=a;ox.fillStyle=TCOL[nv];ox.beginPath();ox.moveTo(qt[0]+2,qt[1]);ox.lineTo(qt[0]+12,qt[1]-7);ox.lineTo(qt[0]+12,qt[1]+7);ox.closePath();ox.fill();ox.globalAlpha=1;
+      pill(nd===1?'tomorrow':`in ${nd} days`,qt[0]+14,qt[1]-fs*.6,TCOL[nv],Math.round(fs*.7));}});
+  // thermostats live on the thermometers: ▼ cooler and ▲ warmer side by side on top; the house name and its setting beside them
+  THERMO.forEach((t0,i)=>{const t=THM[i],M=thM(t),a=xf(M,[0,TUBE0+TUBEH+.45,0,1]),b=xf(M,[0,-.3,0,1]),qu=proj(a[0],a[1],a[2]),qd=proj(b[0],b[1],b[2]);if(!qu||!qd)return;
+    const d=G.dial[i],wd=G.want[i],r=Math.max(15,Math.min(22,fs*1.25));
+    const btn=(q,up,on)=>{const y=q[1]-r;ox.fillStyle=on?(up?'#e0772f':'#4a8fd6'):'#9aa39d';ox.beginPath();ox.arc(q[0],y,r,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.stroke();
+      ox.fillStyle='#fff';ox.font=`900 ${Math.round(r*.95)}px system-ui`;ox.textAlign='center';ox.fillText(up?'▲':'▼',q[0],y+r*.34);ox.textAlign='left';return{x:q[0]-r-3,y:y-r-3,w:r*2+6,h:r*2+6};};
+    const up=btn([qu[0]+r+2,qu[1]],1,wd<2),dn=btn([qu[0]-r-2,qu[1]],0,wd>0);G.thR[i]={up,dn};
+    const nm=ZN[i],st=wd!==d?'→ '+['Cooling','Off','Heating'][wd]:['Cooling','Off','Heating'][d];ox.font=`800 ${Math.round(fs*.78)}px system-ui`;
+    const w=Math.max(ox.measureText(nm).width,ox.measureText(st).width)+12,left=qu[0]+r*2+8+w>VW,x=left?qu[0]-r*2-8-w:qu[0]+r*2+8,y=qu[1]-r*1.6;
+    ox.fillStyle='#ffffffdd';rr2(x,y,w,fs*2.3,7);ox.fill();ox.fillStyle='#2c3b31';ox.fillText(nm,x+6,y+fs*.95);ox.fillStyle=wd!==d?'#1d5fd1':d===0?'#4a8fd6':d===2?'#e0772f':'#6b7a70';ox.fillText(st,x+6,y+fs*2);});
   // Incoming label and anything waiting that has no room yet
   {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);}}
   {const bw=xf(boardM(),[0,3.55,0,1]),q=proj(bw[0],bw[1],bw[2]);if(q){const more=G.inc.filter(o=>o.slot<0).length,r0=Math.max(11,Math.min(18,T*.42)),bob=Math.sin(now*4)*3;
@@ -876,7 +886,7 @@ function intro(){modal(`<h2>Greenhouse in 3D: heat only</h2><p>One spring, March
   <li>The strip at the top is the <b>next four weeks</b>, scrolling as time passes. The coloured band is the weather: ❄ Cold low, 🌡 Warm in the middle, 🔥 Hot high. A week out it’s certain; past that it’s faded and may change. Trucks mark pickups.</li>
   <li><b>Orders</b> come in as slips pinned to the <b>order board</b> in the headhouse (a red <b>!</b> means one you haven’t read). Each slip shows the shape its flats will take. Orders wait a week. Tap a slip for its work order; <b>Pot up</b> sends your grower to the potting bench to pot the plugs into flats, ready to carry.</li>
   <li>Tap a <b>bench</b> to line the shape up, <b>⟳</b> (or R) to turn it, and tap the green shape to set it down. Shapes lock together, so pack them well.</li>
-  <li>Three houses, each with two benches and a <b>thermostat</b> on the right wall: ▲ warmer, ▼ cooler, one step either way of the weather. Heating and cooling cost money while they run.</li>
+  <li>Three houses, each with two benches and a big <b>thermometer</b>: low and blue is Cold, middle and green is Warm, high and orange is Hot. The ▼ and ▲ on top of it set the house’s cooling and heating, one step either way of the weather; your grower walks over to set it. Heating and cooling cost money while they run.</li>
   <li>❄ crops are hurt by Hot, 🔥 crops are hurt by Cold, ✿ crops don’t mind. Temperature never changes how fast they grow: each crop takes its set number of weeks.</li>
   <li>Each order’s pickup is a day or three after it would finish if you set it down the day it arrived. Wait too long and it’ll be late: it still goes out when it’s ready, a little lower in grade for each day.</li>
   <li>The circle on an order fills as it grows: <b style="color:#2f8a4e">green</b> a day or more to spare, <b style="color:#d39a12">amber</b> just in time, <b style="color:#c8402f">red</b> late.</li></ul>
