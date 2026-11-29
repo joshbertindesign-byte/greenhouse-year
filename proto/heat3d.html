@@ -133,7 +133,7 @@ const dims=s=>[Math.max(...s.map(a=>a[0]))+1,Math.max(...s.map(a=>a[1]))+1];
 
 // ============ map: 3 zones, each with two 4×4 benches and a thermostat on the wall; an Incoming bench by the door ============
 // ?view=iso: an isometric camera over a squeezed range (no side aisles, no aisles between rows, a smaller headhouse)
-const VIEW=Q.get('view')||'',ISO=VIEW==='iso';
+const VIEW=Q.get('view')||'',SIDE=VIEW==='side',ISO=VIEW==='iso'||SIDE; // ?view=side: the squeezed layout, seen across from one long wall
 const W=ISO?12:13,H=ISO?19:25;
 const ZONES=[0,1,2].map(z=>ISO?{y0:1+4*z,y1:4+4*z}:{y0:1+6*z,y1:6+6*z});
 const BENCHES=[];ZONES.forEach((z,zi)=>{for(const x0 of ISO?[1,6]:[2,7])BENCHES.push({id:BENCHES.length,zone:zi,x0,y0:ISO?z.y0:z.y0+1,w:4,h:4});});
@@ -483,8 +483,8 @@ function buildScene(){
   // in the isometric view the two walls nearest the camera (and the partitions) stay knee-high, cut away so you see in
   for(let z=-H/2;z<=H/2+.01;z+=2.5)for(const x of[-W/2+.15,W/2-.15])if(!ISO||x>0)s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
   for(const x of[-W/2+.15,W/2-.15])if(!ISO||x>0)s.add(GEO.box,MM(TR(x,4.4,0),SC(.18,.18,H)),post,.3);
-  for(let x=-W/2;x<=W/2+.01;x+=2.6)for(const z of[-H/2+.15,H/2-.15])if((z<0||Math.abs(x-wx(DOOR.x))>.9)&&(!ISO||z<0))s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
-  for(const z of[-H/2+.15,H/2-.15])if(!ISO||z<0)s.add(GEO.box,MM(TR(0,4.4,z),SC(W,.18,.18)),post,.3);
+  for(let x=-W/2;x<=W/2+.01;x+=2.6)for(const z of[-H/2+.15,H/2-.15])if((z<0||Math.abs(x-wx(DOOR.x))>.9)&&(!ISO||SIDE||z<0))s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
+  for(const z of[-H/2+.15,H/2-.15])if(!ISO||SIDE||z<0)s.add(GEO.box,MM(TR(0,4.4,z),SC(W,.18,.18)),post,.3);
   const dx0=wx(DOOR.x)-.5,dx1=wx(DOOR.x)+.5,bounds=[-H/2+.15];
   bounds.push(H/2-.15);
   // each bay's roof line: a gable on the far wall only, so nothing crosses the benches
@@ -572,6 +572,8 @@ function pick(sx,sy){const iv=inv(VPm),nx=sx/VW*2-1,ny=1-sy/VH*2;const a=xf(iv,[
 
 // ---- 2D layer helpers ----
 function rr2(x,y,w,h,r){ox.beginPath();ox.moveTo(x+r,y);ox.arcTo(x+w,y,x+w,y+h,r);ox.arcTo(x+w,y+h,x,y+h,r);ox.arcTo(x,y+h,x,y,r);ox.arcTo(x,y,x+w,y,r);ox.closePath();}
+// a screen point only while it's on (or just off) the screen: labels that would otherwise be pushed in from the edge
+const onScr=q=>q&&q[0]>-40&&q[0]<VW+40?q:null;
 function pill(txt,x,y,bg,fs,anchor){ox.font=`800 ${fs}px system-ui`;const w=ox.measureText(txt).width+fs*.9,h=fs*1.55,bx=Math.max(4,Math.min(VW-w-4,anchor==='r'?x-w:anchor==='c'?x-w/2:x));ox.fillStyle=bg;rr2(bx,y,w,h,h/2);ox.fill();ox.fillStyle='#fff';ox.fillText(txt,bx+fs*.45,y+h*.72);return{x:bx,y,w,h};}
 function badge(o,x,y,r){const st=status(o),f=Math.min(1,(o.prog||0)/(o.need??CROPS[o.crop].need));
   ox.fillStyle='#fff';ox.beginPath();ox.arc(x,y,r+2,0,7);ox.fill();ox.strokeStyle='#00000022';ox.lineWidth=r*.3;ox.beginPath();ox.arc(x,y,r-r*.1,0,7);ox.stroke();
@@ -583,7 +585,14 @@ function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of ce
 // isometric: parallel projection, turned 45° and tipped about 35° down, looking in from the door corner; framed to fit with room above for the thermostats
 const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1];
 // ?iyaw= ?ipitch= (degrees) and ?ifov= (degrees; 0 or absent = flat parallel view) try other angles on the iso layout
-function isoCam(){const tall=VW/VH<1.05,D2R=Math.PI/180,yaw=Q.has(tall?'iyawt':'iyaw')?num(tall?'iyawt':'iyaw',0)*D2R:tall?.32:Math.PI/4,pitch=Q.has(tall?'ipitcht':'ipitch')?num(tall?'ipitcht':'ipitch',0)*D2R:tall?.98:Math.atan(1/Math.SQRT2),dir=[-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)],tgt=[0,1.2,0];
+// side view: standing back from the near long wall, looking across and down; ?spitch= ?sfov= ?syaw= (degrees) to try variations
+let SIDEZ=num('sz',H/2-5),SPAN=null;const SIDECLOSE=!Q.has('sfull');
+function sideCam(){const D2R=Math.PI/180,pitch=num('spitch',50)*D2R,fov=num('sfov',45)*D2R,yaw=num('syaw',0)*D2R,dir=[-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)],tgt=[0,BH*.6,SIDECLOSE?SIDEZ:0];
+  const corners=[];for(const x of[-W/2,W/2])for(const y of[0,4.6])for(const z of SIDECLOSE?[tgt[2]-2,tgt[2]+2]:[-H/2,H/2+PARK.dz+1.2])corners.push([x,y,z]);
+  const fit=d=>{const e=tgt.map((v,i)=>v+dir[i]*d),vp=mul(persp(fov,VW/VH,1,400),look(e,tgt,[0,1,0]));return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&(SIDECLOSE||Math.abs(q[0]/q[3])<num('sfit',.97))&&q[1]/q[3]>-.9&&q[1]/q[3]<.86;});};
+  let lo=3,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
+  EYE=tgt.map((v,i)=>v+dir[i]*hi);VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};}
+function isoCam(){if(SIDE){sideCam();return;}const tall=VW/VH<1.05,D2R=Math.PI/180,yaw=Q.has(tall?'iyawt':'iyaw')?num(tall?'iyawt':'iyaw',0)*D2R:tall?.32:Math.PI/4,pitch=Q.has(tall?'ipitcht':'ipitch')?num(tall?'ipitcht':'ipitch',0)*D2R:tall?.98:Math.atan(1/Math.SQRT2),dir=[-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)],tgt=[0,1.2,0];
   EYE=tgt.map((v,i)=>v+dir[i]*80);const V=look(EYE,tgt,[0,1,0]);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2+PARK.dz+1.2]){const v=xf(V,[x,y,z,1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
   y1+=(y1-y0)*.14;y0-=(y1-y0)*.05;let w=(x1-x0)*1.04,h=(y1-y0)*1.04;const a=VW/VH;if(w/h>a)h=w/a;else w=h*a;const cx=(x0+x1)/2,cy=(y0+y1)/2;
@@ -735,7 +744,7 @@ function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // the potting bench, the load-out cart, and the board's ! while there's a pickup you haven't looked at
   {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);}}
-  {const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=proj((wx(a[0])+wx(b[0]))/2,1.5+Math.ceil(G.stage.length/lt.length)*.19,(wz(a[1])+wz(b[1]))/2);
+  {const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=onScr(proj((wx(a[0])+wx(b[0]))/2,1.5+Math.ceil(G.stage.length/lt.length)*.19,(wz(a[1])+wz(b[1]))/2));
     if(q&&!G.stage.length)pill('Load-out',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');
     else if(q){// a bubble over the cart: each crop on it, how many, and how many of those are ready
       const by={};for(const f of G.stage){const e=by[f.crop]=by[f.crop]||{n:0,ready:0};e.n++;if(f.prog>=f.need)e.ready++;}const ks=Object.keys(by),h=Math.max(26,Math.min(38,T*.8)),iw=h*1.9,w=ks.length*iw+12,x=q[0]-w/2,y=q[1]-h-fs*1.6;
@@ -1302,7 +1311,7 @@ function hideBub(){if(G)G.bub=null;$('bub').hidden=true;closeClip();}
 // ============ input ============
 const inR=(r,x,y)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
 function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
-ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}const[sx,sy]=scr(e);
+function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}const[sx,sy]=scr(e);
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   // the bench pill sits on top of everything, so it answers first
   for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();G.openBench=null;pullFromBench(b.bench,b.crop,b.all);draw();return;}
@@ -1323,7 +1332,12 @@ ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;if(POT){pot
   if(t==='L'){if(!(G.bub&&G.bub.kind==='truck'))hideBub();if(G.stack.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The load-out cart is empty: stage flats here before a truck comes');draw();return;}
   if(t==='I'){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   hideBub();if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){G.pl.path=path;G.pl.job=null;}}draw();
-});
+}
+ov.addEventListener('pointerdown',e=>{if(SIDE&&SIDECLOSE&&!POT&&G&&G.phase==='week'){SPAN={x0:e.clientX,y0:e.clientY,z0:SIDEZ,e,moved:0};return;}boardDown(e);});
+addEventListener('pointermove',e=>{if(!SPAN)return;const dx=e.clientX-SPAN.x0;if(!SPAN.moved&&Math.hypot(dx,e.clientY-SPAN.y0)>8)SPAN.moved=1;
+  if(SPAN.moved){SIDEZ=Math.max(-H/2+3.5,Math.min(H/2+1.5,SPAN.z0-dx/T));sideCam();draw();}});
+addEventListener('pointerup',e=>{const sp=SPAN;SPAN=null;if(sp&&!sp.moved)boardDown(sp.e);});
+addEventListener('pointercancel',()=>{SPAN=null;});
 $('rotb').addEventListener('click',e=>{e.stopPropagation();rotateCarry();});
 
 // ============ HUD and the timeline ============
