@@ -184,10 +184,10 @@ const ghCell=(b,i,j)=>[b.cx+i-1.5,b.cz+j-1.5];
 const takenGH=(bid,i,j,extra)=>PRESET.some(f=>f.b===bid&&f.cells.some(c=>c[0]===i&&c[1]===j))||extra.some(g=>g.b===bid&&g.cells.some(c=>c[0]===i&&c[1]===j));
 function layout(portrait){PORTRAIT=portrait;
   if(!portrait){MAT={x:0,z:0,w:10.4,d:4};SLOTS=[-3.4,0,3.4].map(x=>({x,z:MAT.z}));SLOT_W=3.2;MS=.95;
-    PILES=POT_SHAPES.map((k,i)=>({k,x:-4.65+i*1.55,z:3.4}));TS=.42;BENCH={x0:-5.7,x1:5.7,z0:-2.4,z1:4.6};TILT=.9;
+    PILES=POT_SHAPES.map((k,i)=>({k,x:-4.65+i*1.55,z:3.4}));TS=.42;BENCH={x0:-5.7,x1:5.7,z0:-2.4,z1:4.6};TILT=.72;
     GH=[[-5.2,-5.6],[-5.2,-10.4],[0,-5.6],[0,-10.4],[5.2,-5.6],[5.2,-10.4]].map(([cx,cz],id)=>({id,cx,cz,house:Math.floor(id/2)}));}
   else{MAT={x:0,z:0,w:8.3,d:3.1};SLOTS=[-2.75,0,2.75].map(x=>({x,z:MAT.z}));SLOT_W=2.6;MS=.8;
-    PILES=POT_SHAPES.map((k,i)=>i<4?{k,x:-3.15+i*2.1,z:2.7}:{k,x:-2.1+(i-4)*2.1,z:4.3});TS=.5;BENCH={x0:-4.35,x1:4.35,z0:-1.95,z1:5.25};TILT=1.0;
+    PILES=POT_SHAPES.map((k,i)=>i<4?{k,x:-3.15+i*2.1,z:2.7}:{k,x:-2.1+(i-4)*2.1,z:4.3});TS=.5;BENCH={x0:-4.35,x1:4.35,z0:-1.95,z1:5.25};TILT=.78;
     GH=[[-2.5,-5.3],[2.5,-5.3],[-2.5,-10.5],[2.5,-10.5],[-2.5,-15.7],[2.5,-15.7]].map(([cx,cz],id)=>({id,cx,cz,house:Math.floor(id/2)}));}}
 let PLANTL,GHM,BENCHM,MATM,CELLM,SOILM,PLANTM,CRATEM,GLOWM;
 function buildScene(){
