@@ -378,9 +378,14 @@ function handOver(){const tr=G.truck;if(!tr)return;let pay=0,n=0,given=0;const m
     for(const f of set){const sz=f.shape.length,paid=Math.max(0,Math.min(sz,w.n-w.got));w.got+=sz;given+=sz-paid;n++;pay+=paid*flatPay(f)*mul;
       G.st.shipped+=paid;if(f.prog<f.need)G.st.shippedUnready+=paid;else G.st.grades[gradeOf(f.health)]+=paid;f.state='shipped';G.stack.splice(G.stack.indexOf(f),1);}}
   syncCarry();if(!n){toast('The truck doesn’t want any of these');return;}
-  pay=Math.round(pay);G.st.given+=given;tr.paid+=pay;G.cash+=pay;G.st.rev+=pay;TRUCKFLOAT.push({text:`+${fmt(pay)}${given?` · ${given} extra`:''}`,t0:performance.now()});
+  pay=Math.round(pay);G.st.given+=given;tr.paid+=pay;G.cash+=pay;G.st.rev+=pay;incomeBurst(pay);
   if(tr.wants.every(w=>w.got>=w.n))leaveTruck(tr,'full');}
 const TRUCKFLOAT=[];
+// income rises at the door as green +$ signs: more of them, more $ in each and bigger for bigger amounts (+$ small, +$$ medium, +$$$ big),
+// so money coming in reads at least as loudly as the −$ of running costs
+const INCF=[];
+function incomeBurst(pay){if(pay<=0)return;const sym=pay<20?'+$':pay<60?'+$$':'+$$$',n=Math.max(1,Math.min(6,Math.round(pay/50))),sz=pay<20?1:pay<60?1.15:1.35,nw=performance.now();
+  const at=[wx(G.pl.x),wz(G.pl.y)];for(let i=0;i<n;i++)INCF.push({t0:nw+i*240,text:sym,sz,at,k:i,n,j:Math.random()});}
 function loadTruck(){const tr=G.truck;if(!tr)return;const door=[[DOOR.x,H-2]];
   const has=G.stack.some(f=>remaining(tr,f.crop)>0),staged=G.stage.some(f=>remaining(tr,f.crop)>0);
   if(has)cmd(door,'load',handOver);
@@ -820,6 +825,12 @@ function overlay(base,now){
         if(i===0&&list.length>1){ox.fillStyle='#1d5fd1';ox.font=`800 ${Math.round(h*.28)}px system-ui`;ox.fillText('top',ix+h*.2,y-3);}
         G.carryR.push({o,r:{x:ix,y,w:iw,h}});});
       ox.fillStyle='#1d5fd1';ox.font=`800 ${Math.round(h*.38)}px system-ui`;ox.fillText(cap,x+w-cw,y+h*.62);}}
+  {const nw=performance.now();for(let i=INCF.length-1;i>=0;i--){const f=INCF[i],a=(nw-f.t0)/2900;if(a>=1){INCF.splice(i,1);continue;}if(a<0)continue;
+    const e=1-(1-a)*(1-a),c0=proj(f.at[0],3.2+e*3.2,f.at[1]);if(!c0)continue;const sz=Math.round(Math.max(22,Math.min(34,T*.9))*f.sz*(a<.12?.6+a/.12*.4:1));
+    // a burst fans out sideways, away from the screen edge it's nearest, and stays on screen
+    ox.font=`900 ${sz}px system-ui`;const tw=ox.measureText(f.text).width,o=f.k?(f.k%2?1:-1)*Math.ceil(f.k/2):0,n=f.n||1,half=Math.floor(n/2)*tw*.9,base=Math.max(half+tw/2+8,Math.min(VW-half-tw/2-8,c0[0])),
+      c=[base+o*tw*.9*(.35+e*.65)+(f.j-.5)*8,c0[1]-(f.k%3)*6];
+    ox.globalAlpha=Math.min(1,a*8)*(1-a*a);ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=5;ox.strokeStyle='#fff';ox.strokeText(f.text,c[0],c[1]);ox.fillStyle='#24924a';ox.fillText(f.text,c[0],c[1]);ox.textAlign='left';ox.globalAlpha=1;}}
   // −$ rising off the heater-fan while it runs: up and away, fading, a little sideways drift
   {const nw=performance.now();for(let i=HVF.length-1;i>=0;i--){const f=HVF[i],a=(nw-f.t0)/2600;if(a>=1){HVF.splice(i,1);continue;}
     const e=1-(1-a)*(1-a),c=proj(HVX-HVD-.15,HVY+HVH/2+.15+e*1.9,HVZ+f.dz+e*f.dz*.6);if(!c)continue;const sz=Math.round(Math.max(15,Math.min(24,T*.55)));
@@ -1396,7 +1407,7 @@ function buildHeater(){const hous=hx('#e4e7e1'),trim=hx('#8d958f');
   const pl=new Mesh();pl.add(GEO.box,MM(TR(HVBTN[0]+.02,HVBTN[1],HVBTN[2]),SC(.06,.86,.86)),hx('#2c3b31'),.2);pl.add(GEO.box,MM(TR(HVBTN[0]-.02,HVBTN[1],HVBTN[2]),SC(.04,.72,.72)),hx('#cfd4cd'),.2);HVPLATE=pl.up();
   HVCAP=new Mesh().add(cyl(.28,.26,.24,20,true),MM(RZ(Math.PI/2)),[1,1,1],.4).add(cyl(.31,.31,.05,20,false),MM(RZ(Math.PI/2)),hx('#2c3b31')).up();}
 function hvPress(){if(HV.mode)HV.lastMode=HV.mode;HV.mode=(HV.mode+1)%3;HV.pressT=performance.now();if(HV.mode)HV.col=HVCOL[HV.mode];if(navigator.vibrate)navigator.vibrate(15);draw();}
-const hvBusy=()=>HV.spin>.002||HV.mode||HVF.length||performance.now()-HV.pressT<400;
+const INCBUSY=()=>INCF.length>0;const hvBusy=()=>HV.spin>.002||HV.mode||HVF.length||INCF.length||performance.now()-HV.pressT<400;
 function drawHeater(){const ms=performance.now(),dt=HV.last?Math.min(.1,(ms-HV.last)/1000):0;HV.last=ms;
   HV.spin+=((HV.mode?1:0)-HV.spin)*Math.min(1,dt*(HV.mode?1.4:.9));HV.ang+=HV.spin*dt*16;HV.glow+=((HV.mode?1:0)-HV.glow)*Math.min(1,dt*3);
   drawMesh(HVBOX,I4());
