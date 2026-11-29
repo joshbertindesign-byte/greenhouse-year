@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#e9e4d6;color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button{font:inherit;cursor:pointer}
-#app{display:grid;grid-template-rows:auto auto auto 1fr;height:100%;max-width:1200px;margin:0 auto}
+#app{display:grid;grid-template-rows:auto auto 1fr;height:100vh;height:100dvh;max-width:1200px;margin:0 auto;overflow:hidden}
 #hud{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#2c3b31;color:#fff;flex-wrap:wrap}
 #hud .wk{font-weight:800;font-size:17px}
 #hud .mode{font-size:12px;background:#ffffff22;border-radius:20px;padding:2px 9px}
@@ -35,15 +35,15 @@ button{font:inherit;cursor:pointer}
 #fc .f.fuzzy::after{content:'?';position:absolute;top:1px;right:4px;font-size:10px;font-weight:800;color:var(--mute)}
 #fc .f.hidden .i{opacity:.25}
 #fc .f.sel{border-color:var(--bad)}
-#main{display:grid;grid-template-columns:1fr;min-height:0}
-#stage{display:flex;justify-content:center;align-items:flex-start;padding:6px;min-height:0;overflow:auto}
+#main{display:grid;grid-template-columns:1fr;grid-template-rows:auto 1fr;min-height:0}
+#stage{display:flex;justify-content:center;align-items:flex-start;padding:6px;min-height:0;overflow:hidden}
 canvas{touch-action:none;border-radius:12px;box-shadow:0 2px 10px #0002;background:#cfd8c5}
 #panel{background:var(--paper);border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 #tabs{display:flex;gap:4px;padding:6px 8px 0}
 #tabs button{border:0;background:transparent;padding:7px 10px;border-radius:9px 9px 0 0;font-weight:700;color:var(--mute)}
 #tabs button.on{background:#fff;color:var(--ink)}
 #tabs button i{font-style:normal;background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:3px}
-#pbody{background:#fff;padding:10px;overflow:auto;flex:1;min-height:150px}
+#pbody{background:#fff;padding:10px;overflow:auto;flex:1;min-height:0}
 .offer{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}
 .offer .sh{flex:none}
 .offer .tx{flex:1;min-width:0;font-size:13px}
@@ -82,7 +82,7 @@ canvas{touch-action:none;border-radius:12px;box-shadow:0 2px 10px #0002;backgrou
 #mbox .modes button b{display:block;font-size:16px}
 #mbox textarea{width:100%;height:190px;font:12px/1.35 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);padding:8px}
 @media (min-width:900px){
-  #main{grid-template-columns:1fr 380px}
+  #main{grid-template-columns:1fr 380px;grid-template-rows:1fr}
   #panel{border-top:0;border-left:1px solid var(--line)}
 }
 </style>
@@ -354,8 +354,9 @@ function proj(o){const sc=sched(o);let s=score(o,0)-(sc.c==='bad'?12:0);return g
 // ============ rendering ============
 const cv=document.getElementById('cv'),cx=cv.getContext('2d');let T=26,DPR=1;
 function size(){const wide=innerWidth>=900;const st=document.getElementById('stage');
-  const aw=(wide?st.clientWidth:innerWidth)-12;const ah=wide?innerHeight-document.getElementById('hud').offsetHeight-document.getElementById('fc').offsetHeight-16:1e9;
-  T=Math.max(18,Math.min(44,Math.floor(Math.min(aw/W,ah/H))));DPR=window.devicePixelRatio||1;cv.width=W*T*DPR;cv.height=H*T*DPR;cv.style.width=W*T+'px';cv.style.height=H*T+'px';cx.setTransform(DPR,0,0,DPR,0,0);}
+  const top=document.getElementById('hud').offsetHeight+document.getElementById('fc').offsetHeight;
+  const aw=(wide?st.clientWidth:innerWidth)-12;const ah=wide?innerHeight-top-16:innerHeight-top-Math.max(190,Math.round(innerHeight*.28))-12;
+  T=Math.max(12,Math.min(44,Math.floor(Math.min(aw/W,ah/H))));DPR=window.devicePixelRatio||1;cv.width=W*T*DPR;cv.height=H*T*DPR;cv.style.width=W*T+'px';cv.style.height=H*T+'px';cx.setTransform(DPR,0,0,DPR,0,0);}
 function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();}
 function draw(){
   cx.clearRect(0,0,W*T,H*T);
