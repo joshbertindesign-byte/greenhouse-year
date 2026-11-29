@@ -125,7 +125,9 @@ function tile(x,y){
 const walk=(x,y)=>{const t=tile(x,y);return t==='.'||t==='D';};
 // each house is walled off from the next (and the last from the headhouse), with one doorway on the middle aisle
 const PARTS=ZONES.map(z=>z.y1);
-const wallBetween=(x,y,nx,ny)=>ny!==y&&PARTS.includes(Math.min(y,ny))&&x!==DOOR.x;
+// doorways through each partition: the middle aisle, and in the squeezed layout the thermostat aisle too
+const DOORX=ISO?[DOOR.x,W-2]:[DOOR.x];
+const wallBetween=(x,y,nx,ny)=>ny!==y&&PARTS.includes(Math.min(y,ny))&&!DOORX.includes(x);
 const benchAt=(x,y)=>BENCHES.find(b=>x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h);
 const zoneOfY=y=>ZONES.findIndex(z=>y>=z.y0&&y<=z.y1);
 function bfs(sx,sy){const D=new Map(),P=new Map(),q=[[sx,sy]];D.set(sx+','+sy,0);
@@ -135,7 +137,10 @@ function pathTo(goals){const p=G.pl,sx=Math.round(p.x),sy=Math.round(p.y),{D,P}=
   for(const[gx,gy]of goals){const d=D.get(gx+','+gy);if(d!=null&&d<bd){bd=d;best=[gx,gy];}}
   if(!best)return null;const path=[];let k=best[0]+','+best[1];while(k!==sx+','+sy){const[a,b]=k.split(',').map(Number);path.unshift([a,b]);k=P.get(k);}return path;}
 // a spot to stand beside some cells; for cells in the middle of a bench, anywhere along that bench (you reach across)
-const reachOf=cells=>{const a=adjOf(cells);if(a.length||!cells.length)return a;const b=benchAt(cells[0][0],cells[0][1]);if(!b)return a;const bc=[];for(let x=b.x0;x<b.x0+b.w;x++)for(let y=b.y0;y<b.y0+b.h;y++)bc.push([x,y]);return adjOf(bc);};
+// to work at a bench (or the Incoming table) the grower only has to stand somewhere beside it: they reach across
+const reachOf=cells=>{if(!cells.length)return[];const b=benchAt(cells[0][0],cells[0][1]);if(b){const bc=[];for(let x=b.x0;x<b.x0+b.w;x++)for(let y=b.y0;y<b.y0+b.h;y++)bc.push([x,y]);return adjOf(bc);}
+  if(tile(cells[0][0],cells[0][1])==='I')return adjOf(INC_CELLS);return adjOf(cells);};
+const nearOf=cells=>{const s=new Set(),out=[];for(const[x,y]of cells)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(!s.has(k)&&walk(nx,ny)){s.add(k);out.push([nx,ny]);}}return out;};
 const adjOf=cells=>{const s=new Set(),out=[];for(const[x,y]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(!s.has(k)&&walk(nx,ny)){s.add(k);out.push([nx,ny]);}}return out;};
 
 // ============ season ============
@@ -232,7 +237,7 @@ function cmd(goals,act,fn){
 function doJob(){const j=G.pl.job;G.pl.job=null;G.st.acts[j.act]=(G.st.acts[j.act]||0)+1;j.fn();render();}
 function take(o){
   if(G.carry){toast('Your hands are full: set them down first');return;}
-  cmd(adjOf(o.cells),'take',()=>{const i=G.inc.indexOf(o);if(i<0)return;G.inc.splice(i,1);layoutIncoming();
+  cmd(reachOf(o.cells),'take',()=>{const i=G.inc.indexOf(o);if(i<0)return;G.inc.splice(i,1);layoutIncoming();
     const n={id:o.id,crop:o.crop,shape:o.shape,cust:o.cust,due:o.due,price:o.price,cost:o.cost,need:CROPS[o.crop].need,prog:0,health:100,late:0,state:'carried',cells:[],fresh:true,exp:o.exp,arr:o.arr};
     G.orders.push(n);G.carry={o:n,shape:o.shape.map(a=>a.slice()),anchor:null};});
 }
@@ -257,7 +262,7 @@ function putBack(){const c=G.carry;if(!c||!c.o.fresh)return;
 const INC_CELLS=[];for(let x=INC.x0;x<INC.x0+INC.w;x++)for(let y=INC.y0;y<INC.y0+INC.h;y++)INC_CELLS.push([x,y]);
 // thermostat: tap ▲ for one step warmer, ▼ for one step cooler (cooling, off, heating); the grower walks over and sets it
 function dialTap(zi,dir){const w=Math.max(0,Math.min(2,G.want[zi]+dir));if(w===G.want[zi]){toast(dir>0?'Already heating':'Already cooling');return;}
-  G.want[zi]=w;const t=THERMO[zi];G.st.dialChanges++;cmd(adjOf([[t.x,t.y],[t.x,t.y+1]]),'dial',()=>{G.dial[zi]=G.want[zi];fc();});render();}
+  G.want[zi]=w;const t=THERMO[zi];G.st.dialChanges++;cmd(nearOf([[t.x,t.y],[t.x,t.y+1]]),'dial',()=>{G.dial[zi]=G.want[zi];fc();});render();}
 
 // ============ status ============
 // when an order will be ready (in days): growing now, or as if set down this moment
@@ -373,7 +378,7 @@ function buildScene(){
   const dx0=wx(DOOR.x)-.5,dx1=wx(DOOR.x)+.5,bounds=[-H/2+.15];
   for(const Z of ZONES){const zb=wz(Z.y1)+.5;bounds.push(zb);
     kw(-W/2,zb,dx0,zb);kw(dx1,zb,W/2,zb);
-    if(ISO){kw(-W/2,zb,dx0,zb);kw(dx1,zb,W/2,zb);for(const[a,b]of[[-W/2,dx0],[dx1,W/2]])s.add(GEO.box,MM(TR((a+b)/2,(BH+.9)/2+.2,zb),SC(b-a,BH+.5,.14)),hx('#dfe4dc'),.15);
+    if(ISO){const ex0=wx(W-2)-.5,ex1=wx(W-2)+.5,segs=[[-W/2,dx0],[dx1,ex0],[ex1,W/2]];for(const[a,b]of segs)kw(a,zb,b,zb);for(const[a,b]of segs)if(b-a>.3)s.add(GEO.box,MM(TR((a+b)/2,(BH+.9)/2+.2,zb),SC(b-a,BH+.5,.14)),hx('#dfe4dc'),.15);
       for(const x of[dx0-.05,dx1+.05])s.add(GEO.box,MM(TR(x,1.7,zb),SC(.16,3.4,.3)),hx('#cfd5cc'),.3);s.add(GEO.box,MM(TR(W/2-.15,2.2,zb),SC(.16,4.4,.16)),post,.3);continue;}
     for(let x=-W/2+.15;x<=W/2;x+=2.6)if(x<dx0-.3||x>dx1+.3)s.add(GEO.box,MM(TR(x,2.2,zb),SC(.14,4.4,.14)),post,.3);
     for(const x of[dx0-.05,dx1+.05])s.add(GEO.box,MM(TR(x,1.6,zb),SC(.14,3.2,.16)),hx('#d2d6cf'),.3);
