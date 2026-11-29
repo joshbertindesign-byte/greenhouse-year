@@ -17,6 +17,10 @@ header h1{font-size:18px;margin:0;font-weight:900;letter-spacing:.2px}
 #rail{display:flex;gap:8px;padding:2px 14px 8px;overflow-x:auto;scrollbar-width:none}
 #rail::-webkit-scrollbar{display:none}
 .tab{flex:none;background:var(--cream);border:2.5px solid var(--ink);border-radius:12px;padding:5px 9px 4px;box-shadow:0 3px 0 rgba(0,0,0,.15);display:flex;align-items:center;gap:5px;font-weight:800;font-size:13px;cursor:pointer;opacity:.8}
+.tab.fin{opacity:.5}.tab.fin.on{opacity:1}
+#slip.flash{animation:slipin .4s cubic-bezier(.3,1.4,.5,1)}
+@keyframes slipin{0%{transform:translateX(60px) rotate(3deg);opacity:0}100%{transform:none;opacity:1}}
+.stamp{position:absolute;right:16px;bottom:12px;transform:rotate(-12deg);border:3px solid var(--green);color:var(--green);font-weight:900;font-size:18px;padding:1px 8px;border-radius:8px;background:rgba(255,255,255,.7)}
 .tab.on{background:#fff;opacity:1;transform:translateY(-2px);box-shadow:0 5px 0 rgba(0,0,0,.18)}
 .tab img{width:20px;height:20px}
 .tab .ok{color:var(--green)}
@@ -259,10 +263,11 @@ function onMat(k){return S.mat.reduce((a,t)=>a+(t&&t.plants.every(Boolean)&&tray
 function render(){
   $('#cash').textContent=fmt(S.cash);
   const o=S.orders[S.sel];
-  $('#rail').innerHTML=S.orders.map((q,i)=>`<div class="tab${i===S.sel?' on':''}" data-o="${i}">${q.date} ${q.lines.map(l=>img(l.crop)).join('')}${q.lines.every(l=>l.done>=l.n)?'<span class="ok">✓</span>':''}</div>`).join('');
+  $('#rail').innerHTML=S.orders.map((q,i)=>`<div class="tab${i===S.sel?' on':''}${q.lines.every(l=>l.done>=l.n)?' fin':''}" data-o="${i}">${q.date} ${q.lines.map(l=>img(l.crop)).join('')}${q.lines.every(l=>l.done>=l.n)?'<span class="ok">✓</span>':''}</div>`).join('');
   // the slip: a pip per plant ordered; grey = potted already, coloured = on the mat now, hollow = still to pot, gold = extra
   let mood=1;
-  $('#slip').innerHTML=`<div class="who"><b>${o.cust}</b><span>pickup ${o.date}</span><div class="face" id="face"></div></div>`+o.lines.map(l=>{
+  const sl=$('#slip');sl.classList.toggle('flash',!!S.flash);S.flash=0;
+  sl.innerHTML=(o.lines.every(l=>l.done>=l.n)?'<div class="stamp">POTTED</div>':'')+`<div class="who"><b>${o.cust}</b><span>pickup ${o.date}</span><div class="face" id="face"></div></div>`+o.lines.map(l=>{
     const m=onMat(l.crop),have=l.done+m,pips=[];
     for(let i=0;i<Math.max(l.n,have);i++){if(i===l.n)pips.push('<div class="gap"></div>');
       if(i<l.done)pips.push('<div class="pip done"></div>');else if(i<have&&i<l.n)pips.push(`<div class="pip mat" style="background:${CROPS[l.crop].col}"></div>`);else if(i<l.n)pips.push('<div class="pip"></div>');else pips.push('<div class="pip over"></div>');}
@@ -329,7 +334,8 @@ function potUp(){const d=$('#done');if(d.disabled)return;if(d.dataset.ok!=='1'){
   const armR=$('#arms').getBoundingClientRect();document.querySelectorAll('#mat .tray').forEach(el=>{const r=el.getBoundingClientRect(),f=el.cloneNode(true);f.classList.add('fly');f.style.left=r.left+'px';f.style.top=r.top+'px';document.body.appendChild(f);
     requestAnimationFrame(()=>{f.style.transform=`translate(${armR.left+armR.width/2-r.left-r.width/2}px,${armR.top-r.top-r.height/2}px) scale(.25)`;f.style.opacity='.2';});setTimeout(()=>f.remove(),600);});
   S.cash-=cost;S.arms=Math.min(CAP,S.arms+trays.length);S.mat=[null,null,null];
-  toast(extra?`Potted with ${extra} extra: free for them, and they'll like you more`:o.lines.every(l=>l.done>=l.n)?'Order potted exactly ✓':'Potted. Set them down on a bench');
+  const finished=o.lines.every(l=>l.done>=l.n);if(finished){const nx=S.orders.findIndex((q,i)=>i!==S.sel&&q.lines.some(l=>l.done<l.n));if(nx>=0){S.sel=nx;S.flash=1;}}
+  const done1=`${o.cust}: all potted${extra?`, ${extra} extra`:''}`;toast(finished?(S.flash?`${done1} · next: ${S.orders[S.sel].cust}`:done1):'Potted. Set them down on a bench');
   setTimeout(()=>{S.arms=0;render();},2600);render();}
 render();
 </script>
