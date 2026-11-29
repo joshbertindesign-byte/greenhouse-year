@@ -314,7 +314,23 @@ function pullFromBench(bid,k){if(G.carry){toast('Set down what you are carrying 
   if(n<=0){toast(`You're already carrying enough ${CROPS[k].n.toLowerCase()} for this truck`);return;}
   const picks=[];for(const o of gs){const set=new Set(o.cells.map(c=>c+'')),nb=c=>[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>set.has([c[0]+dx,c[1]+dy]+'')).length;
     for(const c of o.cells.slice().sort((a,b)=>nb(a)-nb(b))){if(picks.length>=n)break;picks.push([o,c]);}if(picks.length>=n)break;}
-  cmd(reachOf(picks.map(p=>p[1])),'pull',()=>{for(const[o,[x,y]]of picks){const i=o.cells.findIndex(c=>c[0]===x&&c[1]===y);if(i<0||G.hand.length>=HAND_CAP)continue;o.cells.splice(i,1);G.hand.push({crop:o.crop,need:o.need,prog:o.prog,health:o.health});if(!o.cells.length)o.state='done';}});}
+  cmd(reachOf(picks.map(p=>p[1])),'pull',()=>{if(!G.truck&&!G.hint_setdown){G.hint_setdown=1;toast('Tap an empty spot on a bench to set them back down');}for(const[o,[x,y]]of picks){const i=o.cells.findIndex(c=>c[0]===x&&c[1]===y);if(i<0||G.hand.length>=HAND_CAP)continue;o.cells.splice(i,1);G.hand.push({crop:o.crop,need:o.need,prog:o.prog,health:o.health});if(!o.cells.length)o.state='done';}});}
+// set flats from your arms back down on a bench: the ones that came off the same group stay together, spreading out
+// from the tapped spot (or tucked back against the group they came from) into the free cells around it
+const sameFlat=(f,o)=>f.crop===o.crop&&Math.abs(f.prog-o.prog)<1e-6&&f.health===o.health;
+function setDown(x,y,into){if(G.carry)return;const b=benchAt(x,y);if(!b||!G.hand.length)return;
+  const f=into?G.hand.find(h=>sameFlat(h,into)):G.hand[G.hand.length-1];if(!f)return;
+  const n=G.hand.filter(h=>sameFlat(h,f)).length,free=(cx,cy)=>benchAt(cx,cy)===b&&!orderAt(cx,cy);
+  // nearest free cells first, spreading from the spot through the group's own cells
+  const seen=new Set(),q=into?into.cells.map(c=>c.slice()):[[x,y]],cells=[];for(const c of q)seen.add(c+'');
+  while(q.length&&cells.length<n){const[cx,cy]=q.shift();if(free(cx,cy))cells.push([cx,cy]);else if(!(into&&into.cells.some(c=>c[0]===cx&&c[1]===cy)))continue;
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const k=[cx+dx,cy+dy];if(!seen.has(k+'')&&benchAt(k[0],k[1])===b){seen.add(k+'');q.push(k);}}}
+  if(!cells.length){toast("There's no room there");return;}
+  cmd(reachOf(cells),'place',()=>{const ok=cells.filter(([cx,cy])=>free(cx,cy));if(!ok.length){toast("There's no room there any more");return;}
+    let put=0;for(let i=G.hand.length-1;i>=0&&put<ok.length;i--)if(sameFlat(G.hand[i],f)){G.hand.splice(i,1);put++;}const cs=ok.slice(0,put);
+    if(into&&into.state==='placed'){into.cells.push(...cs);into.shape=norm(into.cells);}
+    else G.orders.push({id:BID++,crop:f.crop,need:f.need,prog:f.prog,health:f.health,cells:cs,state:'placed',zone:b.zone,bench:b.id,potted:G.t,shape:norm(cs)});
+    G.st.moves++;});}
 // the load-out cart: drop what you're carrying, or take flats back (the waiting truck's first)
 const LOAD_NEAR=()=>nearOf(LOAD.tiles);
 function stageDrop(){if(!G.hand.length)return;cmd(LOAD_NEAR(),'stage',()=>{while(G.hand.length&&G.stage.length<STAGE_CAP)G.stage.push(G.hand.shift());if(G.hand.length)toast('The cart is full');});}
@@ -1091,7 +1107,7 @@ ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy
   for(const k in G.thR||{}){const R0=G.thR[k];if(inC(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inC(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
   if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){hideBub();loadTruck();draw();return;}
   if(G.nextR&&inR(G.nextR,sx,sy)){G.nextR.tr.seen=1;showBub(G.nextR.tr,'truck');draw();return;}
-  for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pullFromBench(b.bench,b.crop);draw();return;}
+  for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();G.openBench=null;pullFromBench(b.bench,b.crop);draw();return;}
   if(G.pillR&&inR(G.pillR,sx,sy))return;
   for(const g of G.signR||[])if(inR(g.r,sx,sy)){G.openBench=G.openBench===g.bench?null:g.bench;draw();return;}
   if(G.openBench!=null){G.openBench=null;draw();}
@@ -1104,10 +1120,11 @@ ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy
   }
   if(t==='L'){if(!(G.bub&&G.bub.kind==='truck'))hideBub();if(G.hand.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The load-out cart is empty: stage flats here before a truck comes');draw();return;}
   if(t==='I'&&!G.carry){if(G.hand.length){toast('Set down the flats in your arms first');return;}if(G.bub&&G.bub.kind==='pot')hideBub();else{const p=G.potSel;if(typeof p.tr==='number'){const tr=G.trucks.find(t=>t.id===p.tr);if(!tr||tr.state==='gone'||!cov(tr).some(v=>v.open>0))p.tr=null;else potFor(tr);}showBub(p,'pot');}draw();return;}
-  if(t==='B'&&!G.carry){const o=orderAt(x,y);if(o){
+  if(t==='B'&&!G.carry){const o=orderAt(x,y);if(o&&G.hand.length&&!focusTr()&&G.hand.some(h=>sameFlat(h,o))){hideBub();setDown(x,y,o);draw();return;}
+    if(o){
       // with flats in your arms or a truck waiting, tapping a flat pulls that one; otherwise it brings up the group's sheet
       if(G.hand.length||G.truck||(G.bub&&G.bub.kind==='truck')){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pullCells(o,[[x,y]]);draw();return;}
-      if(G.bub&&G.bub.o===o){hideBub();pickupPlaced(o);}else showBub(o,'bench');draw();}else{hideBub();draw();}return;}
+      if(G.bub&&G.bub.o===o){hideBub();pickupPlaced(o);}else showBub(o,'bench');draw();}else{hideBub();if(G.hand.length)setDown(x,y,null);draw();}return;}
   hideBub();if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){G.pl.path=path;G.pl.job=null;}}draw();
 });
 ov.addEventListener('pointermove',e=>{if(!G||!G.carry||e.pointerType!=='mouse')return;const[sx,sy]=scr(e),pk=pick(sx,sy);if(pk&&tile(pk[0],pk[1])==='B'){aim(pk[0],pk[1]);draw();}});
