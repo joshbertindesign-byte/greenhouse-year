@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Greenhouse prototype: weekly turns</title>
+<style>
+:root{--ink:#24302a;--mute:#6b7a70;--line:#d9dccf;--paper:#fbf8f0;--go:#2f8a4e;--sun:#f2b632;--bad:#c8402f;--card:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#e9e4d6;color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;cursor:pointer}
+#app{display:grid;grid-template-rows:auto auto auto 1fr;height:100%;max-width:1200px;margin:0 auto}
+#hud{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#2c3b31;color:#fff;flex-wrap:wrap}
+#hud .wk{font-weight:800;font-size:17px}
+#hud .mode{font-size:12px;background:#ffffff22;border-radius:20px;padding:2px 9px}
+#hud .cash{font-weight:800;color:#ffe08a}
+#hud .res{display:flex;align-items:center;gap:6px;font-weight:700}
+#hud .pips{display:flex;gap:3px}
+#hud .pips i{width:11px;height:11px;border-radius:3px;background:#ffffff30;display:block}
+#hud .pips i.on{background:#8fe0a6}
+#hud .pips i.half{background:linear-gradient(90deg,#8fe0a6 50%,#ffffff30 50%)}
+#hud .tbar{width:110px;height:10px;border-radius:6px;background:#ffffff30;overflow:hidden}
+#hud .tbar b{display:block;height:100%;background:#8fe0a6}
+#hud .tbar.low b{background:#f2b632}
+#hud .sp{flex:1}
+#endw{background:var(--sun);border:0;border-radius:10px;padding:7px 12px;font-weight:800;color:#3a2a00}
+#pause{background:#ffffff22;border:0;border-radius:8px;padding:6px 9px;color:#fff}
+#fc{display:flex;gap:3px;padding:6px 8px;background:#f4efe2;border-bottom:1px solid var(--line);overflow-x:auto}
+#fc .f{flex:1 0 34px;min-width:34px;text-align:center;border-radius:9px;padding:3px 0 2px;background:#fff;border:2px solid transparent;cursor:pointer;position:relative}
+#fc .f .n{font-size:10px;color:var(--mute);font-weight:700}
+#fc .f .i{font-size:18px;line-height:1.2;display:block}
+#fc .f.past{opacity:.35}
+#fc .f.now{border-color:var(--go);background:#e8f5ec}
+#fc .f.fuzzy .i{opacity:.5}
+#fc .f.fuzzy::after{content:'?';position:absolute;top:1px;right:4px;font-size:10px;font-weight:800;color:var(--mute)}
+#fc .f.hidden .i{opacity:.25}
+#fc .f.sel{border-color:var(--bad)}
+#main{display:grid;grid-template-columns:1fr;min-height:0}
+#stage{display:flex;justify-content:center;align-items:flex-start;padding:6px;min-height:0;overflow:auto}
+canvas{touch-action:none;border-radius:12px;box-shadow:0 2px 10px #0002;background:#cfd8c5}
+#panel{background:var(--paper);border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;gap:4px;padding:6px 8px 0}
+#tabs button{border:0;background:transparent;padding:7px 10px;border-radius:9px 9px 0 0;font-weight:700;color:var(--mute)}
+#tabs button.on{background:#fff;color:var(--ink)}
+#tabs button i{font-style:normal;background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:3px}
+#pbody{background:#fff;padding:10px;overflow:auto;flex:1;min-height:150px}
+.offer{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}
+.offer .sh{flex:none}
+.offer .tx{flex:1;min-width:0;font-size:13px}
+.offer .tx b{font-size:14px}
+.offer .tx .m{color:var(--mute)}
+.btn{border:0;border-radius:10px;padding:8px 12px;font-weight:800;background:#e8e4d8;color:var(--ink)}
+.btn.go{background:var(--go);color:#fff}
+.btn.sun{background:var(--sun);color:#3a2a00}
+.btn.bad{background:#f6dcd7;color:#8a2416}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;margin-top:6px}
+.kv span{color:var(--mute)}
+.bar{height:10px;border-radius:6px;background:#eee;position:relative;overflow:hidden;margin-top:4px}
+.bar b{position:absolute;left:0;top:0;bottom:0;background:#8fd1a0}
+.bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.tog{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-top:6px;gap:8px}
+.tog .d{font-size:12px;color:var(--mute)}
+.tog .st{font-weight:800}
+.tog .st.on{color:var(--go)}
+.gr{display:inline-block;min-width:22px;text-align:center;border-radius:6px;font-weight:900;color:#fff;padding:0 5px}
+.gA{background:#2f8a4e}.gB{background:#c98a12}.gC{background:#c8402f}.gX{background:#555}
+.note{font-size:13px;color:var(--mute);margin-top:6px}
+.risk{color:var(--bad);font-weight:700}
+#log p{margin:3px 0;font-size:13px}
+#toast{position:fixed;left:50%;top:96px;transform:translateX(-50%);background:#2c3b31;color:#fff;padding:9px 14px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center;z-index:30}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20;padding:12px}
+#modal[hidden]{display:none}
+#mbox{background:var(--paper);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px}
+#mbox h2{margin:0 0 8px;font-size:20px}
+#mbox ul{padding-left:18px;margin:6px 0}
+#mbox li{margin:3px 0}
+#mbox .modes{display:grid;gap:8px;margin:10px 0}
+#mbox .modes button{text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px}
+#mbox .modes button b{display:block;font-size:16px}
+#mbox textarea{width:100%;height:190px;font:12px/1.35 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);padding:8px}
+@media (min-width:900px){
+  #main{grid-template-columns:1fr 380px}
+  #panel{border-top:0;border-left:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"></div>
+  <div id="fc"></div>
+  <div id="main">
+    <div id="stage"><canvas id="cv"></canvas></div>
+    <div id="panel">
+      <div id="tabs"><button data-t="offers">Offers</button><button data-t="sel">Details</button><button data-t="log">Log</button></div>
+      <div id="pbody"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="modal" hidden><div id="mbox"></div></div>
+<script>
+'use strict';
+// ============ settings ============
+const Q=new URLSearchParams(location.search);
+const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
+const MODES={
+  A:{key:'A',name:'Countdown',short:'Each week is a timer. Walking and every job take real time.',timer:num('timer',30),speed:4,actT:1},
+  B:{key:'B',name:'Hours, free walking',short:'Each week you have hours to spend on jobs. Walking costs nothing.',hours:num('hours',6),speed:7,actT:.45,walk:0},
+  C:{key:'C',name:'Hours, walking counts',short:'Each week you have hours to spend. Jobs cost hours, and so does walking (1 hour per 10 steps).',hours:num('hours',8),speed:7,actT:.45,walk:num('walk',.1)}
+};
+const WEEKS=13,START_CASH=250;
+const ACT={take:{h:.5,t:.8,n:'Pick up flats'},place:{h:1,t:1.6,n:'Set down order'},pickup:{h:1,t:1.2,n:'Pick up order'},water:{h:1,t:1.4,n:'Water bench'},
+  spray:{h:1,t:1.4,n:'Spray pests'},pinch:{h:1,t:1.2,n:'Pinch back'},toggle:{h:.5,t:.8,n:'Change setting'},early:{h:0,t:.6,n:'Ship early'},drop:{h:0,t:.4,n:'Drop order'}};
+const CROPS={
+  pansy:{n:'Pansies',e:'🌸',col:'#8a68d6',temp:'cool',need:4,ppc:18,thirsty:false},
+  snap:{n:'Snapdragons',e:'🌷',col:'#e2709a',temp:'cool',need:6,ppc:26,thirsty:false},
+  petunia:{n:'Petunias',e:'🌺',col:'#d8435f',temp:'warm',need:5,ppc:22,thirsty:false},
+  marigold:{n:'Marigolds',e:'🌼',col:'#eba21b',temp:'any',need:5,ppc:18,thirsty:true},
+  geranium:{n:'Geraniums',e:'🪴',col:'#c8392f',temp:'warm',need:6,ppc:30,thirsty:false},
+  tomato:{n:'Tomato starts',e:'🍅',col:'#4f9b3d',temp:'warm',need:4,ppc:20,thirsty:true}
+};
+const TEMP_N={cool:'likes it cool',warm:'likes warmth',any:'easygoing'};
+const WX={normal:{e:'🌤️',n:'Fair week'},cold:{e:'❄️',n:'Cold snap'},heat:{e:'🔥',n:'Heat wave'},cloudy:{e:'☁️',n:'Cloudy week'},pests:{e:'🐛',n:'Pest pressure'},fair:{e:'🎪',n:'Spring Fair'}};
+const SHAPES=[[[0,0],[1,0]],[[0,0],[1,0],[2,0]],[[0,0],[1,0],[0,1]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[3,0]],[[0,0],[1,0],[2,0],[0,1]],
+  [[0,0],[1,0],[2,0],[1,1]],[[0,0],[1,0],[1,1],[2,1]],[[0,0],[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[3,0],[0,1]]];
+const SHAPE_W=[2,3,3,3,2,3,3,3,2,2];
+const CUST=["Rosa's Café",'Hendricks Landscaping','Mrs. Albright',"St. Mark's Plant Sale"];
+const GRADE_PAY={A:1.2,B:1,C:.6,X:0};
+const ZN=['Front zone','Middle zone','Back zone'];
+const SET={heat:{n:'Heater',e:'🔥',d:'Warm: faster growth for warmth-lovers, protects from cold snaps. Too warm for cool crops. $12 a week in fuel.',cost:12},
+  vents:{n:'Vents',e:'🌬️',d:'Open: cools the zone and protects from heat waves. Lets cold in during a cold snap.',cost:0},
+  shade:{n:'Shade cloth',e:'⛱️',d:'Drawn: protects from heat waves. Slightly slower growth otherwise.',cost:0},
+  lights:{n:'Grow lights',e:'💡',d:'On: makes up for cloudy weeks and adds a little growth. $8 a week in power.',cost:8}};
+
+// ============ seeded random ============
+function rng(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const pickR=(r,a)=>a[Math.floor(r()*a.length)];
+
+// ============ map ============
+const W=15,H=20;
+const ZONES=[{y0:1,y1:6},{y0:7,y1:12},{y0:13,y1:18}];
+const BENCHES=[];ZONES.forEach((z,zi)=>{const by=z.y0+1;BENCHES.push({id:BENCHES.length,zone:zi,x0:2,y0:by,w:4,h:2});BENCHES.push({id:BENCHES.length,zone:zi,x0:9,y0:by,w:4,h:2});});
+const PANELS=ZONES.map((z,zi)=>({zone:zi,x:13,y:z.y0+4}));
+const TABLE={x0:2,x1:4,y:18},DOOR={x:7,y:19};
+const tile=(x,y)=>{
+  if(x<0||y<0||x>=W||y>=H)return'#';
+  if(x===DOOR.x&&y===DOOR.y)return'D';
+  if(x===0||y===0||x===W-1||y===H-1)return'#';
+  for(const b of BENCHES)if(x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h)return'B';
+  for(const p of PANELS)if(p.x===x&&p.y===y)return'P';
+  if(y===TABLE.y&&x>=TABLE.x0&&x<=TABLE.x1)return'T';
+  return'.';
+};
+const walk=(x,y)=>{const t=tile(x,y);return t==='.'||t==='D';};
+const benchAt=(x,y)=>BENCHES.find(b=>x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h);
+const zoneOfY=y=>ZONES.findIndex(z=>y>=z.y0&&y<=z.y1);
+function bfs(sx,sy){const D=new Map(),P=new Map(),q=[[sx,sy]];D.set(sx+','+sy,0);
+  while(q.length){const[x,y]=q.shift(),d=D.get(x+','+y);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(D.has(k)||!walk(nx,ny))continue;D.set(k,d+1);P.set(k,x+','+y);q.push([nx,ny]);}}
+  return{D,P};}
+function pathTo(goals){const p=G.pl,sx=Math.round(p.x),sy=Math.round(p.y),{D,P}=bfs(sx,sy);let best=null,bd=1e9;
+  for(const[gx,gy]of goals){const d=D.get(gx+','+gy);if(d!=null&&d<bd){bd=d;best=[gx,gy];}}
+  if(!best)return null;const path=[];let k=best[0]+','+best[1];while(k!==sx+','+sy){const[a,b]=k.split(',').map(Number);path.unshift([a,b]);k=P.get(k);}return path;}
+const adjOf=cells=>{const s=new Set(),out=[];for(const[x,y]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(!s.has(k)&&walk(nx,ny)){s.add(k);out.push([nx,ny]);}}return out;};
+const benchCells=b=>{const c=[];for(let x=b.x0;x<b.x0+b.w;x++)for(let y=b.y0;y<b.y0+b.h;y++)c.push([x,y]);return c;};
+
+// ============ game state ============
+let G=null;
+function makeSeason(seed){
+  const r=rng(seed*7919+13);
+  let wx;
+  if(seed===1)wx=['normal','cold','normal','cloudy','cold','pests','normal','heat','cloudy','fair','heat','pests','heat'];
+  else{wx=[];for(let w=1;w<=WEEKS;w++){const e=w<=5,l=w>=8;const pool=e?['normal','normal','cold','cold','cloudy','pests']:l?['normal','heat','heat','cloudy','pests']:['normal','normal','cloudy','pests','cold','heat'];wx.push(w===10?'fair':pickR(r,pool));}}
+  // what the forecast shows 3-4 weeks out: sometimes wrong
+  const fcAlt=wx.map((t,i)=>{if(seed===1)return i===8?'heat':i===12?'normal':null;return r()<.3&&t!=='fair'?pickR(r,['normal','cold','heat','cloudy','pests'].filter(x=>x!==t)):null;});
+  const pestRoll=wx.map(()=>r());
+  const offers=[];let id=1;
+  const mk=(arr,o)=>{const c=CROPS[o.crop],si=o.si,cells=SHAPES[si].length;const price=Math.round(cells*c.ppc*(1+c.need/10)*(o.minG==='A'?1.25:1)*(o.fair?1.4:1)/5)*5;
+    offers.push({id:id++,arr,exp:arr+1,crop:o.crop,shape:SHAPES[si].map(a=>a.slice()),cust:o.cust,due:o.due,price,cost:Math.round(price*.3/5)*5,minG:o.minG,fair:!!o.fair});};
+  for(let arr=1;arr<=9;arr++){
+    const n=arr===1?3:arr<=8?2:1;
+    for(let i=0;i<n;i++){
+      const pool=arr<=3?['pansy','pansy','snap','petunia','geranium']:['petunia','marigold','geranium','tomato','snap','marigold'];
+      let crop=pickR(r,pool),need=CROPS[crop].need,slack=1+Math.floor(r()*2);
+      if(arr+need+slack>WEEKS){crop=pickR(r,['pansy','tomato']);need=CROPS[crop].need;slack=Math.max(0,Math.min(slack,WEEKS-arr-need));}
+      if(arr+need>WEEKS)continue;
+      let si=0,tot=SHAPE_W.reduce((a,b)=>a+b,0),x=r()*tot;for(si=0;si<SHAPES.length;si++){x-=SHAPE_W[si];if(x<=0)break;}si=Math.min(si,SHAPES.length-1);
+      const g=r();mk(arr,{crop,si,cust:pickR(r,CUST.slice(0,3).concat(arr%3===0?[CUST[3]]:[])),due:arr+need+slack,minG:g<.25?'A':g<.85?'B':'C'});
+    }
+    if(arr===4||arr===5){const crop=arr===4?'marigold':'pansy';mk(arr,{crop,si:arr===4?6:3,cust:'Spring Fair',due:10,minG:'B',fair:true});}
+  }
+  return{wx,fcAlt,pestRoll,offers};
+}
+function newGame(mode,seed){
+  const S=makeSeason(seed),M=MODES[mode];
+  G={mode,M,seed,week:1,cash:START_CASH,hours:M.hours||0,timer:M.timer||0,phase:'week',season:S,offers:[],orders:[],zones:[0,1,2].map(()=>({heat:false,vents:false,shade:false,lights:false})),
+    cust:Object.fromEntries(CUST.concat(['Spring Fair']).map(c=>[c,3])),pl:{x:7,y:18,path:[],job:null,work:0,face:1},carry:null,sel:null,fcSel:null,log:[],
+    tab:'offers',st:{rev:0,plugs:0,run:0,grades:{A:0,B:0,C:0,X:0},late:0,failed:0,dropped:0,expired:0,early:0,tiles:0,acts:{},weeks:[],tOut:0,real0:performance.now(),wkReal0:performance.now(),wkTiles:0,below:0},paused:false,rnd:rng(seed*31+7)};
+  startWeek(true);
+}
+const wxNow=()=>G.season.wx[G.week-1];
+const cellsOf=o=>o.cells||[];
+const orderAt=(x,y)=>G.orders.find(o=>o.state==='placed'&&o.cells.some(([a,b])=>a===x&&b===y));
+const placed=()=>G.orders.filter(o=>o.state==='placed');
+const crop=o=>CROPS[o.crop];
+const zoneOf=o=>G.zones[o.zone];
+const fmt=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString();
+
+// ============ week flow ============
+function startWeek(first){
+  G.phase='week';G.hours=G.M.hours||0;G.timer=G.M.timer||0;G.st.wkReal0=performance.now();G.st.wkTiles=0;G.wkActs={};
+  // new offers arrive
+  for(const o of G.season.offers)if(o.arr===G.week)G.offers.push(Object.assign({},o,{shape:o.shape.map(a=>a.slice())}));
+  // pests show up now, so you can deal with them this week
+  const pl=placed();const t=wxNow();
+  if(pl.length){let n=t==='pests'?Math.min(pl.length,2+(pl.length>5?1:0)):G.season.pestRoll[G.week-1]<.15?1:0;
+    const pool=pl.filter(o=>!o.pests);while(n-->0&&pool.length){const o=pool.splice(Math.floor(G.rnd()*pool.length),1)[0];o.pests=true;}}
+  if(!first)note(`Week ${G.week} begins: ${WX[t].n}.`);
+  const bugs=placed().filter(o=>o.pests).length;if(bugs&&!first)setTimeout(()=>toast(`🐛 Pests on ${bugs} order${bugs>1?'s':''}. Spray them this week`),300);
+  render();
+}
+function waterDrop(o,t){return(crop(o).thirsty?1:.5)+(t==='heat'?.5:0);}
+const needsWater=o=>o.water-waterDrop(o,wxNow())<0;
+function endWeek(){
+  if(G.phase!=='week')return;
+  const t=wxNow(),rep=[],wk=G.week;
+  const real=(performance.now()-G.st.wkReal0)/1000;
+  G.st.weeks.push({w:wk,real:+real.toFixed(1),hoursLeft:G.M.hours?+G.hours.toFixed(2):null,timerOut:G.M.timer?G.timer<=0:null,tiles:G.st.wkTiles,acts:G.wkActs});
+  if(G.M.timer&&G.timer<=0)G.st.tOut++;
+  G.pl.path=[];G.pl.job=null;G.pl.work=0;
+  rep.push(`${WX[t].e} <b>${WX[t].n}</b>`);
+  // running costs
+  let run=0;G.zones.forEach((z,i)=>{if(z.heat)run+=SET.heat.cost;if(z.lights)run+=SET.lights.cost;});
+  if(run){G.cash-=run;G.st.run+=run;rep.push(`Heat and lights cost ${fmt(run)}.`);}
+  // growth and damage
+  for(const o of placed()){
+    const z=zoneOf(o),c=crop(o),why=[];let rate=1,dmg=0;
+    if(z.heat){if(c.temp==='warm')rate+=.25;else if(c.temp==='cool'){rate-=.1;dmg+=4;why.push('too warm');}}
+    if(z.lights)rate+=.15;
+    if(z.shade&&t!=='heat')rate-=.15;
+    if(t==='cold'){if(!z.heat){if(c.temp==='warm'){rate-=.5;dmg+=15;why.push('cold snap');}else if(c.temp==='any'){rate-=.25;dmg+=5;why.push('chilly');}}if(z.vents){rate-=.2;dmg+=5;why.push('vents open in the cold');}}
+    if(t==='heat'){const p=(z.shade?1:0)+(z.vents?1:0),d=[15,6,0][p]*(c.temp==='cool'?1.5:1);if(d){dmg+=d;why.push('heat');}if(!z.vents&&c.temp==='cool')rate-=.25;}
+    if(t==='cloudy'&&!z.lights){rate-=.5;why.push('no light');}
+    o.water-=waterDrop(o,t);if(o.water<0){dmg+=12;o.water=0;why.push('dried out');}
+    if(o.pests){dmg+=15;why.push('pests');}
+    const wasReady=o.prog>=o.need;o.prog=Math.max(0,o.prog+Math.max(0,rate));
+    if(wasReady&&wk<o.due){o.wait=(o.wait||0)+1;if(o.wait>1){dmg+=8;why.push('past its peak');}}
+    o.health=Math.max(0,o.health-dmg);
+    if(dmg>=8)rep.push(`${c.e} ${c.n} for ${o.cust}: −${Math.round(dmg)} health (${why.join(', ')}).`);
+    else if(rate<=.6)rep.push(`${c.e} ${c.n} for ${o.cust} grew slowly (${why.join(', ')||'conditions'}).`);
+  }
+  // pests spread
+  const spread=[];for(const o of placed())if(o.pests){const nb=placed().filter(p=>p!==o&&!p.pests&&p.cells.some(([a,b])=>o.cells.some(([x,y])=>Math.abs(a-x)+Math.abs(b-y)===1)));if(nb.length&&G.rnd()<.6)spread.push(nb[0]);}
+  spread.forEach(o=>{o.pests=true;rep.push(`🐛 Pests spread to ${crop(o).n} for ${o.cust}.`);});
+  // pickups
+  for(const o of placed().slice())if(o.due===wk){
+    if(o.prog>=o.need)rep.push(deliver(o,0));
+    else if(!o.late){o.late=1;o.due=wk+1;G.cust[o.cust]-=.5;G.st.late++;rep.push(`⏳ ${crop(o).n} for ${o.cust} weren't ready. They'll wait one more week.`);}
+    else{fail(o);rep.push(`❌ ${crop(o).n} for ${o.cust} still weren't ready. They went elsewhere.`);}
+  }
+  // offers left waiting too long
+  for(const o of G.offers.slice())if(o.exp<=wk){G.offers.splice(G.offers.indexOf(o),1);G.st.expired++;rep.push(`✉️ ${o.cust}'s ${CROPS[o.crop].n} request went to another grower.`);}
+  clampC();G.week++;
+  if(G.week>WEEKS){finish(rep);return;}
+  const nx=G.season.offers.filter(o=>o.arr===G.week).length;if(nx)rep.push(`📬 ${nx} new request${nx>1?'s':''} this week.`);
+  G.phase='report';G.log.push(...rep.map(x=>`W${wk}: ${x}`));
+  showReport(wk,rep);
+}
+function score(o,pen){return o.health+(o.pinched?8:0)-(o.late?12:0)-(pen||0);}
+function gradeOf(s){return s>=85?'A':s>=68?'B':s>=45?'C':'X';}
+const GN={A:'A',B:'B',C:'C',X:'Cull'};
+function deliver(o,early){
+  const s=score(o,early),g=gradeOf(s);let mult=GRADE_PAY[g];const below=g==='X'||'ABC'.indexOf(g)>'ABC'.indexOf(o.minG);
+  if(below&&g!=='X'){mult*=.6;G.cust[o.cust]-=.5;G.st.below++;}
+  const pay=Math.round(o.price*mult);G.cash+=pay;G.st.rev+=pay;G.st.grades[g]++;if(early)G.st.early++;
+  G.cust[o.cust]+=g==='A'?.5:g==='C'?-.5:g==='X'?-1:0;
+  o.state='done';o.grade=g;o.cells=[];
+  if(G.sel&&G.sel.o===o)G.sel=null;
+  return g==='X'?`🗑️ ${crop(o).n} for ${o.cust} were culled. No pay.`:`🚚 ${crop(o).n} picked up by ${o.cust}: grade <span class="gr g${g}">${GN[g]}</span> ${fmt(pay)}${below?` (below the ${o.minG} they asked for)`:''}.`;
+}
+function clampC(){for(const k in G.cust)G.cust[k]=Math.max(0,Math.min(5,G.cust[k]));}
+function fail(o){o.state='failed';o.cells=[];G.cust[o.cust]-=1.5;G.st.failed++;if(G.sel&&G.sel.o===o)G.sel=null;}
+
+// ============ commands ============
+function cmd(goals,act,fn,label){
+  if(G.phase!=='week'){toast('The week is over');return;}
+  if(G.pl.work>0){toast('Finish the current job first');return;}
+  const path=goals==='here'?[]:pathTo(goals);if(!path){toast("Can't get there");return;}
+  const A=ACT[act],walkH=G.M.walk?path.length*G.M.walk:0;
+  if(G.M.hours!=null&&G.M.hours){const need=A.h+walkH;if(need>G.hours+1e-6){toast(`Not enough hours: needs ${need.toFixed(1)}, ${G.hours.toFixed(1)} left`);return;}}
+  G.pl.path=path;G.pl.job={act,fn,label};render();
+}
+function doJob(){
+  const j=G.pl.job,A=ACT[j.act];G.pl.job=null;
+  if(G.M.hours){G.hours=Math.max(0,G.hours-A.h);}
+  G.st.acts[j.act]=(G.st.acts[j.act]||0)+1;G.wkActs[j.act]=(G.wkActs[j.act]||0)+1;
+  j.fn();render();
+}
+
+// ============ actions ============
+function takeOffer(of){
+  if(G.carry){toast('Your hands are full');return;}
+  cmd(adjOf([[TABLE.x0,TABLE.y],[TABLE.x0+1,TABLE.y],[TABLE.x1,TABLE.y]]),'take',()=>{
+    const i=G.offers.indexOf(of);if(i<0)return;G.offers.splice(i,1);
+    const o={id:of.id,crop:of.crop,shape:of.shape,cust:of.cust,due:of.due,price:of.price,cost:of.cost,minG:of.minG,need:CROPS[of.crop].need,prog:0,health:100,water:2,pests:false,pinched:false,late:0,state:'carried',cells:[],fresh:true};
+    G.carry={o,shape:o.shape.map(a=>a.slice()),anchor:null};G.orders.push(o);G.tab='sel';G.sel={carry:1};
+    toast('Carrying the flats. Tap a bench spot, rotate, then set them down');
+  });
+}
+function rotShape(s){const r=s.map(([x,y])=>[-y,x]);const mx=Math.min(...r.map(a=>a[0])),my=Math.min(...r.map(a=>a[1]));return r.map(([x,y])=>[x-mx,y-my]);}
+function ghostCells(){const c=G.carry;if(!c||!c.anchor)return null;return c.shape.map(([dx,dy])=>[c.anchor[0]+dx,c.anchor[1]+dy]);}
+function ghostOK(){const cs=ghostCells();if(!cs)return false;const b=benchAt(cs[0][0],cs[0][1]);if(!b)return false;return cs.every(([x,y])=>benchAt(x,y)===b&&!orderAt(x,y));}
+function placeCarry(){
+  if(!ghostOK()){toast("It doesn't fit there");return;}
+  if(G.carry.o.fresh&&G.cash<G.carry.o.cost){toast(`Plugs and pots cost ${fmt(G.carry.o.cost)}: not enough cash`);return;}
+  const cs=ghostCells();
+  cmd(adjOf(cs),'place',()=>{
+    if(!ghostOK()){toast("It doesn't fit there any more");return;}
+    const o=G.carry.o,b=benchAt(cs[0][0],cs[0][1]);
+    if(o.fresh){if(G.cash<o.cost){toast(`Plugs and pots cost ${fmt(o.cost)}: not enough cash`);return;}G.cash-=o.cost;G.st.plugs+=o.cost;o.fresh=false;}
+    o.cells=ghostCells();o.shape=G.carry.shape;o.zone=b.zone;o.bench=b.id;o.state='placed';G.carry=null;G.sel={o};
+  });
+}
+function putBack(){const c=G.carry;if(!c)return;if(!c.o.fresh){toast('Set it down on a bench, or drop the order');return;}
+  G.orders.splice(G.orders.indexOf(c.o),1);const of=G.season.offers.find(x=>x.id===c.o.id);G.offers.push(Object.assign({},of,{shape:of.shape.map(a=>a.slice()),exp:Math.max(of.exp,G.week)}));G.carry=null;G.sel=null;render();}
+function actOn(o,act){
+  const goals=adjOf(o.cells);
+  if(act==='water'){const b=BENCHES[o.bench];cmd(adjOf(benchCells(b)),'water',()=>{placed().filter(p=>p.bench===b.id).forEach(p=>p.water=2);toast('Bench watered');});return;}
+  if(act==='spray')cmd(goals,'spray',()=>{o.pests=false;toast('Pests sprayed');});
+  if(act==='pinch')cmd(goals,'pinch',()=>{o.pinched=true;o.prog=Math.max(0,o.prog-.5);toast('Pinched back: fuller plants, half a week slower');});
+  if(act==='pickup'){if(G.carry){toast('Your hands are full');return;}cmd(goals,'pickup',()=>{o.state='carried';o.cells=[];G.carry={o,shape:o.shape.map(a=>a.slice()),anchor:null};G.sel={carry:1};});}
+  if(act==='early')cmd(goals,'early',()=>{const m=deliver(o,o.prog>=o.need?5:15);G.log.push(`W${G.week}: ${m}`);toast('Shipped early');});
+  if(act==='drop')cmd('here','drop',()=>{o.state='dropped';o.cells=[];G.cust[o.cust]-=1;clampC();G.st.dropped++;G.sel=null;G.log.push(`W${G.week}: Dropped ${crop(o).n} for ${o.cust}.`);toast(`${o.cust} is disappointed`);});
+}
+function toggle(zi,k){const p=PANELS[zi];cmd(adjOf([[p.x,p.y]]),'toggle',()=>{G.zones[zi][k]=!G.zones[zi][k];});}
+
+// ============ risk (what a coming week will hurt, with today's settings) ============
+function atRisk(t){
+  const out=[];for(const o of placed()){const z=zoneOf(o),c=crop(o);let r='';
+    if(t==='cold'){if(!z.heat&&c.temp==='warm')r='warmth-lover in an unheated zone';else if(z.vents)r='vents open';}
+    if(t==='heat'){if(!z.shade&&!z.vents)r='no shade or vents';else if(c.temp==='cool'&&!(z.shade&&z.vents))r='cool crop, only partly protected';}
+    if(t==='cloudy'&&!z.lights){const left=o.due-G.week;if(o.need-o.prog>left-.5)r='tight schedule, no lights';}
+    if(r)out.push({o,r});}
+  return out;
+}
+function fcType(w){const d=w-G.week,t=G.season.wx[w-1],alt=G.season.fcAlt[w-1];if(d<=1)return{t,fuzzy:false,vis:true};if(d<=3)return{t:alt||t,fuzzy:true,vis:true};return{t:null,fuzzy:true,vis:false};}
+
+// ============ schedule and projection ============
+function sched(o){const left=o.due-G.week+1;const need=o.need-o.prog;if(need<=0)return{s:'Ready',c:'go'};const behind=need-left;return behind>.01?{s:`${Math.ceil(behind*2)/2} wk behind`,c:'bad'}:{s:'On track',c:'go'};}
+function proj(o){const sc=sched(o);let s=score(o,0)-(sc.c==='bad'?12:0);return gradeOf(s);}
+
+// ============ rendering ============
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');let T=26,DPR=1;
+function size(){const wide=innerWidth>=900;const st=document.getElementById('stage');
+  const aw=(wide?st.clientWidth:innerWidth)-12;const ah=wide?innerHeight-document.getElementById('hud').offsetHeight-document.getElementById('fc').offsetHeight-16:1e9;
+  T=Math.max(18,Math.min(44,Math.floor(Math.min(aw/W,ah/H))));DPR=window.devicePixelRatio||1;cv.width=W*T*DPR;cv.height=H*T*DPR;cv.style.width=W*T+'px';cv.style.height=H*T+'px';cx.setTransform(DPR,0,0,DPR,0,0);}
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();}
+function draw(){
+  cx.clearRect(0,0,W*T,H*T);
+  const ZT=['#dfe8d6','#d7e3cf','#e3e8d4'];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=tile(x,y),z=zoneOf(y);
+    cx.fillStyle=t==='#'?'#9fb2a6':z>=0?ZT[z]:'#d5ddcb';cx.fillRect(x*T,y*T,T,T);
+    if(t==='#'){cx.fillStyle='#ffffff40';cx.fillRect(x*T+1,y*T+1,T-2,T-2);}
+    if(t==='D'){cx.fillStyle='#8a6a43';cx.fillRect(x*T+3,y*T+T*.4,T-6,T*.6);}}
+  // zone effects
+  G.zones.forEach((z,i)=>{const Z=ZONES[i],y0=Z.y0*T,h=(Z.y1-Z.y0+1)*T;
+    if(z.heat){const g=cx.createRadialGradient(PANELS[i].x*T,PANELS[i].y*T,4,PANELS[i].x*T,PANELS[i].y*T,T*9);g.addColorStop(0,'#ff9a3c55');g.addColorStop(1,'#ff9a3c00');cx.fillStyle=g;cx.fillRect(T,y0,(W-2)*T,h);}
+    if(z.vents){cx.fillStyle='#bfe3ff';for(let k=0;k<3;k++)cx.fillRect(2,y0+T*(1+k*1.6),T-5,T*.35);}
+    if(z.shade){cx.save();cx.beginPath();cx.rect(T,y0,(W-2)*T,h);cx.clip();cx.globalAlpha=.16;cx.strokeStyle='#26332b';cx.lineWidth=2;cx.beginPath();for(let k=-30;k<40;k++){cx.moveTo(k*T*.7,y0);cx.lineTo(k*T*.7+h,y0+h);}cx.stroke();cx.restore();}
+    if(i>0){cx.strokeStyle='#7f9586';cx.setLineDash([5,5]);cx.beginPath();cx.moveTo(T,y0);cx.lineTo((W-1)*T,y0);cx.stroke();cx.setLineDash([]);}
+    cx.fillStyle='#5f7466';cx.font=`700 ${Math.round(T*.38)}px system-ui`;cx.fillText(ZN[i],T*1.2,y0+T*.7);
+  });
+  // benches
+  for(const b of BENCHES){cx.fillStyle='#a07a4f';rr(b.x0*T+1,b.y0*T+1,b.w*T-2,b.h*T-2,5);cx.fill();cx.fillStyle='#c79d6b';for(const[x,y]of benchCells(b)){rr(x*T+3,y*T+3,T-6,T-6,4);cx.fill();}
+    const z=G.zones[b.zone];if(z.lights){cx.fillStyle='#ffe066';for(let k=0;k<b.w;k++){cx.beginPath();cx.arc((b.x0+k+.5)*T,b.y0*T-2,3,0,7);cx.fill();}}}
+  // panels and table
+  PANELS.forEach((p,i)=>{cx.fillStyle='#46594d';rr(p.x*T+2,p.y*T+2,T-4,T-4,5);cx.fill();const z=G.zones[i];['heat','vents','shade','lights'].forEach((k,j)=>{cx.fillStyle=z[k]?['#ff9a3c','#7cc6ff','#d0d0d0','#ffe066'][j]:'#2a372f';cx.beginPath();cx.arc(p.x*T+T*(.3+.4*(j%2)),p.y*T+T*(.3+.4*(j>>1)),T*.11,0,7);cx.fill();});});
+  cx.fillStyle='#8c6b45';rr(TABLE.x0*T+1,TABLE.y*T+2,(TABLE.x1-TABLE.x0+1)*T-2,T-4,5);cx.fill();cx.fillStyle='#fff';cx.font=`700 ${Math.round(T*.34)}px system-ui`;cx.fillText('Potting table',TABLE.x0*T+5,TABLE.y*T+T*.62);
+  if(G.offers.length){cx.fillStyle='#c8402f';cx.beginPath();cx.arc((TABLE.x1+1)*T-4,TABLE.y*T+4,T*.22,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`800 ${Math.round(T*.3)}px system-ui`;cx.fillText(G.offers.length,(TABLE.x1+1)*T-4-T*.08,TABLE.y*T+4+T*.1);}
+  // risk highlight
+  const risk=G.fcSel?atRisk(G.fcSel.t).map(r=>r.o):[];
+  // orders
+  for(const o of placed()){const c=crop(o),f=Math.min(1,o.prog/o.need);
+    for(const[x,y]of o.cells){const px=x*T+T/2,py=y*T+T/2;
+      cx.fillStyle='#6b4a2d';cx.beginPath();cx.arc(px,py,T*.36,0,7);cx.fill();
+      const rad=T*(.14+.24*f);cx.globalAlpha=o.health<50?.55:o.health<75?.8:1;
+      cx.fillStyle=o.health<60?'#9aa34d':'#3f8a3a';cx.beginPath();cx.arc(px,py,rad,0,7);cx.fill();
+      if(f>=.6){cx.fillStyle=c.col;const n=f>=1?5:3;for(let k=0;k<n;k++){const a=k/n*6.28+o.id;cx.beginPath();cx.arc(px+Math.cos(a)*rad*.55,py+Math.sin(a)*rad*.55,T*(f>=1?.09:.06),0,7);cx.fill();}}
+      cx.globalAlpha=1;
+      if(o.pests){cx.fillStyle='#222';for(let k=0;k<3;k++){cx.beginPath();cx.arc(px-T*.2+k*T*.18,py+T*.22-(k%2)*T*.12,T*.05,0,7);cx.fill();}}}
+    // outline per order
+    const sel=G.sel&&G.sel.o===o;cx.strokeStyle=risk.includes(o)?'#c8402f':sel?'#1d5fd1':'#00000030';cx.lineWidth=risk.includes(o)||sel?3:1.5;
+    for(const[x,y]of o.cells){cx.strokeRect(x*T+1.5,y*T+1.5,T-3,T-3);}
+    // tag
+    const[tx,ty]=o.cells.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0],g=proj(o),sc=sched(o);
+    cx.fillStyle={A:'#2f8a4e',B:'#c98a12',C:'#c8402f',X:'#555'}[g];rr(tx*T+1,ty*T+1,T*.5,T*.42,4);cx.fill();
+    cx.fillStyle='#fff';cx.font=`900 ${Math.round(T*.32)}px system-ui`;cx.fillText(g==='X'?'×':g,tx*T+T*.13,ty*T+T*.34);
+    if(sc.c==='bad'){cx.fillStyle='#c8402f';cx.beginPath();cx.arc(tx*T+T*.82,ty*T+T*.2,T*.13,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`900 ${Math.round(T*.24)}px system-ui`;cx.fillText('!',tx*T+T*.79,ty*T+T*.28);}
+    if(needsWater(o)){const[wx2,wy2]=o.cells[o.cells.length-1];cx.fillStyle='#2b7bd6';cx.beginPath();cx.moveTo(wx2*T+T*.8,wy2*T+T*.08);cx.quadraticCurveTo(wx2*T+T*.98,wy2*T+T*.36,wx2*T+T*.8,wy2*T+T*.42);cx.quadraticCurveTo(wx2*T+T*.62,wy2*T+T*.36,wx2*T+T*.8,wy2*T+T*.08);cx.fill();}
+  }
+  // ghost
+  const gc=ghostCells();if(gc){const ok=ghostOK();cx.fillStyle=ok?'#2f8a4e66':'#c8402f55';cx.strokeStyle=ok?'#2f8a4e':'#c8402f';cx.lineWidth=2;for(const[x,y]of gc){if(x<0||y<0||x>=W||y>=H)continue;rr(x*T+2,y*T+2,T-4,T-4,4);cx.fill();cx.stroke();}}
+  // path
+  const p=G.pl;if(p.path.length){cx.strokeStyle='#1d5fd166';cx.lineWidth=3;cx.beginPath();cx.moveTo(p.x*T+T/2,p.y*T+T/2);for(const[x,y]of p.path)cx.lineTo(x*T+T/2,y*T+T/2);cx.stroke();}
+  // player
+  const px=p.x*T+T/2,py=p.y*T+T/2;cx.fillStyle='#00000025';cx.beginPath();cx.ellipse(px,py+T*.3,T*.3,T*.1,0,0,7);cx.fill();
+  cx.fillStyle='#e9b98f';cx.beginPath();cx.arc(px,py,T*.3,0,7);cx.fill();cx.fillStyle='#d9a441';cx.beginPath();cx.ellipse(px,py-T*.12,T*.42,T*.15,0,0,7);cx.fill();cx.beginPath();cx.arc(px,py-T*.18,T*.2,Math.PI,0);cx.fill();
+  if(G.carry){cx.fillStyle=crop(G.carry.o).col;rr(px-T*.25,py+T*.05,T*.5,T*.3,4);cx.fill();}
+  if(p.work>0){const A=ACT[p.workAct];cx.strokeStyle='#1d5fd1';cx.lineWidth=3;cx.beginPath();cx.arc(px,py,T*.48,-1.57,-1.57+6.28*(1-p.work/(A.t*G.M.actT)));cx.stroke();}
+}
+
+// ============ HUD, forecast, panel ============
+const $=id=>document.getElementById(id);
+function hud(){
+  const M=G.M,res=liveRes();
+  $('hud').innerHTML=`<span class="wk">Week ${Math.min(G.week,WEEKS)}/${WEEKS}</span><span class="mode">${M.key}: ${M.name}</span><span id="live">${res}</span><span class="cash">${fmt(G.cash)}</span>${M.timer?`<button id="pause">${G.paused?'▶':'⏸'}</button>`:''}<span class="sp"></span><button id="endw">${G.week>=WEEKS?'Finish season':'End week'}</button>`;
+  $('endw').onclick=()=>endWeek();if($('pause'))$('pause').onclick=()=>{G.paused=!G.paused;hud();};
+}
+function hudLive(){if($('live'))$('live').innerHTML=liveRes();}
+function liveRes(){const M=G.M;if(M.timer){const f=Math.max(0,G.timer/M.timer);return`<span class="res">⏱ <span class="tbar${f<.25?' low':''}"><b style="width:${f*100}%"></b></span>${Math.ceil(Math.max(0,G.timer))}s</span>`;}
+  const n=M.hours;let pips='';for(let i=0;i<n;i++){const v=G.hours-i;pips+=`<i class="${v>=1?'on':v>=.5?'half':''}"></i>`;}return`<span class="res">🕓 <span class="pips">${pips}</span>${G.hours.toFixed(1)}h</span>`;}
+function fc(){
+  let h='';for(let w=1;w<=WEEKS;w++){const d=w-G.week;const f=d<0?{t:G.season.wx[w-1],fuzzy:false,vis:true}:fcType(w);
+    h+=`<div class="f${d<0?' past':''}${d===0?' now':''}${f.fuzzy&&f.vis?' fuzzy':''}${!f.vis?' hidden':''}${G.fcSel&&G.fcSel.w===w?' sel':''}" data-w="${w}"><span class="n">W${w}</span><span class="i">${f.vis?WX[f.t].e:'·'}</span></div>`;}
+  $('fc').innerHTML=h;
+  $('fc').querySelectorAll('.f').forEach(el=>el.onclick=()=>{const w=+el.dataset.w,d=w-G.week,f=d<0?{t:G.season.wx[w-1],vis:true}:fcType(w);if(!f.vis){toast('Too far ahead to tell');return;}
+    G.fcSel=G.fcSel&&G.fcSel.w===w?null:{w,t:f.t,fuzzy:f.fuzzy};G.tab='sel';G.sel=G.fcSel?{fc:1}:null;render();});
+}
+const WXD={normal:'Nothing special. A good week to catch up.',cold:'Warmth-lovers in unheated zones slow down and get hurt. Easygoing crops are slowed a little. Open vents make it worse.',
+  heat:'Plants without shade or open vents get scorched; cool crops worst. Everything dries out faster.',cloudy:'Growth slows by half a week unless the grow lights are on.',
+  pests:'Pests show up on two or three orders at the start of the week. Spray them before the week ends or they hurt the plants and spread.',fair:'The Spring Fair. Orders for the fair are picked up this week.'};
+function shapeSVG(s,col,sz=11){const w=Math.max(...s.map(a=>a[0]))+1,h=Math.max(...s.map(a=>a[1]))+1;return`<svg class="sh" width="${w*sz+2}" height="${h*sz+2}">${s.map(([x,y])=>`<rect x="${x*sz+1}" y="${y*sz+1}" width="${sz-2}" height="${sz-2}" rx="2" fill="${col}"/>`).join('')}</svg>`;}
+function panel(){
+  const tabs=$('tabs').querySelectorAll('button');tabs.forEach(b=>{b.classList.toggle('on',b.dataset.t===G.tab);if(b.dataset.t==='offers')b.innerHTML=`Offers${G.offers.length?`<i>${G.offers.length}</i>`:''}`;});
+  let h='';
+  if(G.tab==='offers'){
+    h=G.offers.length?`<p class="note" style="margin-top:0">Requests waiting at the potting table. Take one to pick up its flats, then set it on a bench. Plugs and pots are paid when you set it down.</p>`:'<p class="note">No requests waiting. New ones arrive at the start of some weeks.</p>';
+    for(const o of G.offers){const c=CROPS[o.crop];h+=`<div class="offer">${shapeSVG(o.shape,c.col)}<div class="tx"><b>${c.e} ${c.n}</b> · ${o.shape.length} flats<br><span class="m">${o.cust} · ready by <b>week ${o.due}</b> · grows ${c.need} wk · ${TEMP_N[c.temp]}${c.thirsty?' · thirsty':''}<br>Pays ${fmt(o.price)} (plugs ${fmt(o.cost)}) · wants grade ${o.minG}+ · ${o.exp<=G.week?'<span class="risk">leaves after this week</span>':'waits until week '+o.exp}</span></div><button class="btn go" data-take="${o.id}"${G.carry?' disabled':''}>Take</button></div>`;}
+  }else if(G.tab==='log'){h=`<div id="log">${G.log.slice(-60).reverse().map(x=>`<p>${x}</p>`).join('')||'<p class="note">Nothing yet.</p>'}</div>`;}
+  else{
+    const s=G.sel;
+    if(G.carry){const o=G.carry.o,c=crop(o);h=`<b>${c.e} Carrying ${c.n} for ${o.cust}</b><p class="note">Tap a bench spot to line it up, rotate to fit, then set it down. Its zone decides its conditions.</p><div class="row"><button class="btn" id="rot">⟳ Rotate</button><button class="btn go" id="plc"${ghostOK()?'':' disabled'}>Set down here</button>${o.fresh?'<button class="btn" id="pback">Put back</button>':''}</div>${G.carry.anchor&&!ghostOK()?'<p class="note risk">It doesn’t fit there.</p>':''}`;}
+    else if(s&&s.o&&s.o.state==='placed'){const o=s.o,c=crop(o),sc=sched(o),g=proj(o),left=o.due-G.week+1;
+      h=`<b style="font-size:16px">${c.e} ${c.n}</b> · ${o.shape.length} flats for <b>${o.cust}</b>
+      <div class="kv"><span>Due</span><b>week ${o.due}${o.late?' (late)':''} · ${left} wk left</b><span>Schedule</span><b class="${sc.c==='bad'?'risk':''}">${sc.s}</b><span>Grade now</span><b><span class="gr g${g}">${GN[g]}</span> wants ${o.minG}+</b>
+      <span>Health</span><b>${Math.round(o.health)}%${o.pinched?' · pinched':''}</b><span>Water</span><b>${needsWater(o)?'<span class="risk">needs water this week</span>':'fine this week'}</b><span>Pests</span><b>${o.pests?'<span class="risk">yes, spray them</span>':'none'}</b>
+      <span>Zone</span><b>${ZN[o.zone]} · ${TEMP_N[c.temp]}</b><span>Pays</span><b>${fmt(o.price)} at B</b></div>
+      <div class="bar"><b style="width:${Math.min(100,o.prog/o.need*100)}%"></b><u style="left:${Math.min(100,Math.max(0,(o.need-left)/o.need*100))}%"></u></div><p class="note" style="margin-top:2px">Growth so far; the line is where it should be by now.</p>
+      <div class="row"><button class="btn" data-a="water">💧 Water bench</button><button class="btn" data-a="spray"${o.pests?'':' disabled'}>🐛 Spray</button><button class="btn" data-a="pinch"${!o.pinched&&o.prog<o.need*.5?'':' disabled'}>✂️ Pinch</button>
+      <button class="btn" data-a="pickup">↔️ Move</button><button class="btn sun" data-a="early"${o.prog>=o.need*.8?'':' disabled'}>Ship early</button><button class="btn bad" data-a="drop">Drop</button></div>
+      <p class="note">${G.M.hours?`Hours: water, spray, pinch, move 1 each; settings ½.${G.M.walk?' Walking: 1 per 10 steps.':''}`:'Every job and every step takes time off the clock.'} Pinch: fuller plants (better grade), half a week slower. Ship early (once nearly ready): costs some grade, frees the space now.</p>`;}
+    else if(s&&s.zone!=null){const z=G.zones[s.zone];h=`<b style="font-size:16px">${ZN[s.zone]} controls</b><p class="note" style="margin-top:2px">Settings stay until you change them. Running costs come out at the end of each week.</p>`;
+      for(const k of['heat','vents','shade','lights'])h+=`<div class="tog"><div>${SET[k].e} <b>${SET[k].n}</b> <span class="st${z[k]?' on':''}">${z[k]?'ON':'off'}</span><div class="d">${SET[k].d}</div></div><button class="btn" data-z="${k}">${z[k]?'Turn off':'Turn on'}</button></div>`;}
+    else if(s&&s.fc&&G.fcSel){const f=G.fcSel,r=f.w>=G.week?atRisk(f.t):[];h=`<b style="font-size:16px">Week ${f.w}: ${WX[f.t].e} ${WX[f.t].n}</b>${f.fuzzy?' <span class="note">(likely: forecasts this far out can change)</span>':''}<p>${WXD[f.t]}</p>`;
+      if(f.w>=G.week&&['cold','heat','cloudy'].includes(f.t))h+=r.length?`<p class="risk">${r.length} order${r.length>1?'s':''} at risk with your current settings (outlined in red):</p><ul>${r.map(x=>`<li>${crop(x.o).e} ${crop(x.o).n} for ${x.o.cust}: ${x.r}</li>`).join('')}</ul>`:'<p class="note">Nothing on the benches is at risk with your current settings.</p>';}
+    else h=`<p class="note" style="margin-top:0">Tap an order on a bench to see how it’s doing, a zone’s control box (dark square on the right wall) to change its settings, or a week on the forecast to see what it will do.</p><div class="kv"><span>Customers</span><b>${Object.entries(G.cust).map(([k,v])=>`${k} ${'♥'.repeat(Math.max(0,Math.round(v)))}`).join('<br>')}</b></div>`;
+  }
+  $('pbody').innerHTML=h;
+  $('pbody').querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{const o=G.offers.find(x=>x.id===+b.dataset.take);if(o)takeOffer(o);});
+  $('pbody').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>actOn(G.sel.o,b.dataset.a));
+  $('pbody').querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>toggle(G.sel.zone,b.dataset.z));
+  if($('rot'))$('rot').onclick=()=>{G.carry.shape=rotShape(G.carry.shape);render();};
+  if($('plc'))$('plc').onclick=placeCarry;if($('pback'))$('pback').onclick=putBack;
+}
+$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{G.tab=b.dataset.t;panel();});
+function render(){if(!G)return;hud();fc();panel();draw();}
+
+// ============ input ============
+function tileAt(e){const r=cv.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/T),Math.floor((e.clientY-r.top)/T)];}
+cv.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[x,y]=tileAt(e),t=tile(x,y);
+  if(G.carry&&t==='B'){G.carry.anchor=[x,y];G.tab='sel';G.sel={carry:1};if(e.pointerType==='mouse'&&ghostOK()){placeCarry();}render();return;}
+  if(t==='B'){const o=orderAt(x,y);G.fcSel=null;if(o){G.sel={o};G.tab='sel';}else{G.sel=null;}render();return;}
+  if(t==='P'){const p=PANELS.find(p=>p.x===x&&p.y===y);G.sel={zone:p.zone};G.fcSel=null;G.tab='sel';render();return;}
+  if(t==='T'){G.tab='offers';render();return;}
+  if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){if(G.M.walk&&path.length*G.M.walk>G.hours+1e-6){toast('Not enough hours to walk that far');return;}G.pl.path=path;G.pl.job=null;}render();}
+});
+cv.addEventListener('pointermove',e=>{if(!G||!G.carry||e.pointerType!=='mouse')return;const[x,y]=tileAt(e);if(tile(x,y)==='B'){const a=G.carry.anchor;if(!a||a[0]!==x||a[1]!==y){G.carry.anchor=[x,y];draw();panel();}}});
+addEventListener('keydown',e=>{if(!G)return;if((e.key==='r'||e.key==='R')&&G.carry){G.carry.shape=rotShape(G.carry.shape);render();}if(e.key==='Escape'&&G.carry)putBack();});
+cv.addEventListener('contextmenu',e=>{if(G&&G.carry){e.preventDefault();G.carry.shape=rotShape(G.carry.shape);render();}});
+
+// ============ loop ============
+let last=performance.now();
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden){
+    const p=G.pl;
+    if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
+    else if(p.path.length){const[tx,ty]=p.path[0],dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=G.M.speed*dt;
+      if(d<=s){p.x=tx;p.y=ty;p.path.shift();G.st.tiles++;G.st.wkTiles++;if(G.M.walk){G.hours=Math.max(0,G.hours-G.M.walk);}hudLive();}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
+    else if(p.job){p.work=ACT[p.job.act].t*G.M.actT;p.workAct=p.job.act;}
+    if(G.M.timer){G.timer-=dt;if(Math.floor(G.timer*4)!==Math.floor((G.timer+dt)*4))hudLive();if(G.timer<=0){G.timer=0;endWeek();}}
+    draw();
+  }
+  requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+// ============ modals ============
+function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
+function closeModal(){$('modal').hidden=true;}
+function showReport(wk,rep){
+  const nx=WX[wxNow()],f2=G.week+1<=WEEKS?fcType(G.week+1):null;
+  modal(`<h2>End of week ${wk}</h2><ul>${rep.map(x=>`<li>${x}</li>`).join('')}</ul><p><b>Coming up:</b> week ${G.week} ${nx.e} ${nx.n}${f2&&f2.vis?`, then week ${G.week+1} ${WX[f2.t].e} ${WX[f2.t].n}`:''}.</p><div class="row"><button class="btn go" id="nextw">Start week ${G.week}</button></div>`);
+  $('nextw').onclick=()=>{closeModal();startWeek();};
+}
+function hearts(v){return'♥'.repeat(Math.max(0,Math.round(v)))+'♡'.repeat(Math.max(0,5-Math.round(v)));}
+function finish(rep){
+  G.phase='done';G.log.push(...rep.map(x=>`W${WEEKS}: ${x}`));
+  for(const o of placed().slice())fail(o);
+  const s=G.st,tot=(performance.now()-s.real0)/1000,wk=s.weeks,avgReal=wk.reduce((a,b)=>a+b.real,0)/wk.length;
+  const hl=wk.filter(w=>w.hoursLeft!=null),avgLeft=hl.length?hl.reduce((a,b)=>a+b.hoursLeft,0)/hl.length:null;
+  const del=s.grades.A+s.grades.B+s.grades.C;
+  const txt=[`Greenhouse prototype results`,`Mode ${G.M.key}: ${G.M.name} · season ${G.seed}${G.M.timer?` · ${G.M.timer}s weeks`:` · ${G.M.hours}h weeks`}${G.M.walk?` · walking ${G.M.walk}h/step`:''}`,
+    `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · heat/lights ${fmt(s.run)}`,
+    `Orders delivered: ${del} (A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C}) · culled ${s.grades.X} · shipped early ${s.early} · below customer's grade ${s.below}`,
+    `Late ${s.late} · failed ${s.failed} · dropped ${s.dropped} · requests that left waiting ${s.expired}`,
+    `Customers: ${Object.entries(G.cust).map(([k,v])=>`${k} ${v.toFixed(1)}`).join(', ')}`,
+    `Time: ${(tot/60).toFixed(1)} min total · ${avgReal.toFixed(0)} s per week on average · per week: ${wk.map(w=>Math.round(w.real)).join(', ')}`,
+    avgLeft!=null?`Hours left unused: ${avgLeft.toFixed(1)} per week on average · per week: ${hl.map(w=>w.hoursLeft).join(', ')}`:`Timer ran out in ${s.tOut} of ${WEEKS} weeks`,
+    `Walked ${s.tiles} steps · jobs: ${Object.entries(s.acts).map(([k,v])=>`${ACT[k].n.toLowerCase()} ${v}`).join(', ')}`].join('\n');
+  modal(`<h2>Season over</h2><p>You finished spring with <b>${fmt(G.cash)}</b> (started with ${fmt(START_CASH)}). ${del} orders went out: ${s.grades.A} A, ${s.grades.B} B, ${s.grades.C} C.</p>
+    <p><b>Customers</b><br>${Object.entries(G.cust).map(([k,v])=>`${k}: ${hearts(v)}`).join('<br>')}</p>
+    <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
+    <div class="row"><button class="btn go" id="copy">Copy results</button><button class="btn" id="again">Play again</button></div>`);
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
+  $('again').onclick=()=>{location.href=location.pathname+(G.M?`?mode=${G.M.key}`:'');};
+  render();
+}
+let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2200);}
+function note(m){G.log.push(`W${G.week}: ${m}`);}
+
+// ============ start ============
+function intro(mode){
+  const M=MODES[mode];
+  modal(`<h2>${M.key}: ${M.name}</h2><p>${M.short}</p><ul>
+    <li><b>Requests</b> wait at the potting table. Take one, then line its flats up on a bench, <b>rotate</b> to fit (R or right-click on a computer), and set them down.</li>
+    <li>Tap an <b>order</b> on a bench to water, spray, pinch, move or ship it. Your grower walks over and does the job. Tap the floor to walk.</li>
+    <li>Each <b>zone</b> has a control box on the right wall: heater, vents, shade cloth, grow lights. Walk there to change them.</li>
+    <li>The <b>forecast</b> shows the next two weeks for sure and the two after that as a guess. Tap a week to see which orders it threatens.</li>
+    <li>Plants need <b>water</b> (blue drop), <b>spraying</b> when bugs show up, and to be ready by their <b>due week</b>. Their letter is the grade they’re heading for.</li>
+    <li>Spring lasts ${WEEKS} weeks. Press <b>End week</b> when you’re done${M.timer?' (or wait for the timer)':''}. Make money and keep customers happy.</li></ul>
+    <div class="row"><button class="btn go" id="go">Start the season</button></div>`);
+  $('go').onclick=()=>{closeModal();newGame(mode,num('seed',1));size();render();};
+}
+function pickMode(){
+  modal(`<h2>Greenhouse: weekly turns</h2><p>A prototype of the core loop: one spring, ${WEEKS} weeks. Pick a version to play.</p><div class="modes">${Object.values(MODES).map(M=>`<button data-m="${M.key}"><b>${M.key}: ${M.name}</b>${M.short}</button>`).join('')}</div><p class="note">All three play the same season, with the same weather and requests.</p>`);
+  $('mbox').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>intro(b.dataset.m));
+}
+addEventListener('resize',()=>{if(G){size();draw();}});
+const qm=(Q.get('mode')||'').toUpperCase();
+if(MODES[qm])intro(qm);else pickMode();
+window.__G=()=>G;
+</script>
+</body>
+</html>
