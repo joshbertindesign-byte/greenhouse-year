@@ -343,9 +343,9 @@ function initGL(){
   PG=gl.createProgram();
   gl.attachShader(PG,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute vec4 c;attribute float k;uniform mat4 vp,m;varying vec3 vN,vP;varying vec4 vC;varying float vK;
     void main(){vec4 w=m*vec4(p,1.);vP=w.xyz;vN=mat3(m)*n;vC=c;vK=k;gl_Position=vp*w;}`));
-  gl.attachShader(PG,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vN,vP;varying vec4 vC;varying float vK;uniform vec3 eye,bloomC,leafT;uniform vec4 over;
+  gl.attachShader(PG,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vN,vP;varying vec4 vC;varying float vK;uniform vec3 eye,bloomC,leafT,trayC;uniform vec4 over;
     void main(){vec3 N=normalize(vN);vec3 V=normalize(eye-vP);if(dot(N,V)<0.)N=-N;
-      vec3 base=vC.rgb;if(vK>.5&&vK<1.5)base=bloomC*vC.r;else if(vK>1.5)base=vC.rgb*leafT;
+      vec3 base=vC.rgb;if(vK>.5&&vK<1.5)base=bloomC*vC.r;else if(vK>1.5&&vK<2.5)base=vC.rgb*leafT;else if(vK>2.5)base=trayC;
       vec3 L=normalize(vec3(-.4,.85,.3));float d=max(dot(N,L),0.);
       vec3 hemi=mix(vec3(.42,.38,.32),vec3(.82,.88,.92),N.y*.5+.5);
       vec3 col=base*(hemi*.6+vec3(1.,.96,.88)*d*.72);
@@ -353,11 +353,11 @@ function initGL(){
       if(over.a>0.)gl_FragColor=vec4(mix(col,over.rgb,.75),over.a);else gl_FragColor=vec4(pow(col,vec3(.93)),1.);}`));
   gl.linkProgram(PG);gl.useProgram(PG);
   for(const a of['p','n','c','k'])LOC[a]=gl.getAttribLocation(PG,a);
-  for(const u of['vp','m','eye','bloomC','leafT','over'])UNI[u]=gl.getUniformLocation(PG,u);
+  for(const u of['vp','m','eye','bloomC','leafT','over','trayC'])UNI[u]=gl.getUniformLocation(PG,u);
   gl.enable(gl.DEPTH_TEST);gl.clearColor(.88,.91,.87,1);
 }
 function drawMesh(me,m,o={}){
-  gl.uniformMatrix4fv(UNI.m,false,m);gl.uniform3fv(UNI.bloomC,o.bloom||[1,1,1]);gl.uniform3fv(UNI.leafT,o.leaf||[1,1,1]);gl.uniform4fv(UNI.over,o.over||[0,0,0,0]);
+  gl.uniformMatrix4fv(UNI.m,false,m);gl.uniform3fv(UNI.bloomC,o.bloom||[1,1,1]);gl.uniform3fv(UNI.leafT,o.leaf||[1,1,1]);gl.uniform4fv(UNI.over,o.over||[0,0,0,0]);gl.uniform3fv(UNI.trayC,o.tray||[.11,.13,.12]);
   const bind=(b,l,s)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,gl.FLOAT,false,0,0);};
   bind(me.bp,LOC.p,3);bind(me.bn,LOC.n,3);bind(me.bc,LOC.c,4);bind(me.bk,LOC.k,1);gl.drawArrays(gl.TRIANGLES,0,me.count);}
 
@@ -401,7 +401,7 @@ function buildScene(){
   // one flat per bench square, in six growth stages: a black tray of four pots, leaves filling in, blooms from stage 3
   const leafC=[hx('#4c8a3a'),hx('#3a7330')];
   for(let st=0;st<=5;st++){const m=new Mesh();sd=101+st;
-    m.add(GEO.box,MM(TR(0,.08,0),SC(.9,.16,.9)),hx('#1d211f'),.3);
+    m.add(GEO.box,MM(TR(0,.08,0),SC(.9,.16,.9)),hx('#1d211f'),.3,3);
     for(const[dx,dz]of[[-.22,-.22],[.22,-.22],[-.22,.22],[.22,.22]]){
       m.add(GEO.pot,MM(TR(dx,.12,dz)),hx('#161817'),.3);m.add(GEO.soil,MM(TR(dx,.38,dz)),hx('#3b2a1e'));
       const nl=3+st,sz=.07+.035*st;
@@ -460,14 +460,22 @@ function draw(){
   drawMesh(STATIC,I4());
   const stageOf=o=>o.state==='placed'?Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999)):0;
   const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
-  for(const o of G.inc)if(o.cells)for(const[x,y]of o.cells)drawMesh(FLAT[0],TR(wx(x),BH,wz(y)),{bloom:hx(CROPS[o.crop].col)});
-  for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)drawMesh(FLAT[st],TR(wx(x),BH,wz(y)),{bloom:bc,leaf:lt});}
+  const trayOf=o=>hx(CROPS[o.crop].col).map(v=>v*.32+.04);
+  for(const o of G.inc)if(o.cells)for(const[x,y]of o.cells)drawMesh(FLAT[0],TR(wx(x),BH,wz(y)),{bloom:hx(CROPS[o.crop].col),tray:trayOf(o)});
+  for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)drawMesh(FLAT[st],TR(wx(x),BH,wz(y)),{bloom:bc,leaf:lt,tray:trayOf(o)});}
+  // each order reads as one group: a line in the crop's colour around its outline on the bench, and one plant tag in a corner
+  for(const o of[...G.inc,...placed()])if(o.cells){const col=hx(crop(o).col),set=new Set(o.cells.map(c=>c+'')),ov={over:[...col,1]};
+    for(const[x,y]of o.cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(!set.has([x+dx,y+dy]+''))
+      drawMesh(CUBE,MM(TR(wx(x)+dx*.455,BH+.185,wz(y)+dy*.455),SC(dx?.07:.98,.04,dy?.07:.98)),ov);
+    const[tx,ty]=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],sx=wx(tx)+.34,sz=wz(ty)+.34;
+    drawMesh(CUBE,MM(TR(sx,BH+.32,sz),SC(.045,.64,.025)),{over:[.95,.95,.92,1]});
+    drawMesh(CUBE,MM(TR(sx,BH+.6,sz),RY(.7),SC(.2,.22,.03)),ov);}
   // the grower faces the way they walk, bobbing a little; carried flats ride in front of them in the order's shape
   const p=G.pl,px=wx(p.x),pz=wz(p.y);if(lastPos){const dx=px-lastPos[0],dz=pz-lastPos[1];if(Math.hypot(dx,dz)>.001)p.face=Math.atan2(dx,dz);}lastPos=[px,pz];
   const face=p.face||Math.PI,bob=p.path.length?Math.abs(Math.sin(now*12))*.06:0;
   drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));
   if(G.carry){const sh=G.carry.shape,[w,h]=dims(sh),o=G.carry.o,st=stageOf(o),sc=.42;
-    for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;drawMesh(FLAT[st],MM(TR(px,2.5+bob,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),{bloom:hx(crop(o).col),leaf:leafT(o)});}}
+    for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;drawMesh(FLAT[st],MM(TR(px,2.5+bob,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),{bloom:hx(crop(o).col),leaf:leafT(o),tray:trayOf(o)});}}
   // see-through layers: each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);if(v===1)return;const c=v===0?[.29,.56,.84]:[.9,.45,.17];
@@ -489,7 +497,7 @@ function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // zone names and temperatures, now and next week
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base),nb=G.week<WEEKS?G.season.wx[G.week]:null,nv=nb!=null?zoneTemp(i,nb):null;
-    const tall=VH>VW,q=tall?proj(-W/2+.6,BH,wz(Z.y0)):proj(-W/2-.3,0,wz(Z.y0)+2.5);if(!q)return;const a=pill(`${ZN[i]} · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]-fs*.8:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
+    const tall=VH>VW,q=tall?proj(-W/2+.6,4.4,wz(Z.y0)-.5):proj(-W/2-.3,0,wz(Z.y0)+2.5);if(!q)return;const a=pill(`${ZN[i]} · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]+4:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
     if(nv!=null)pill(`next ${TICON[nv]} ${TEMPS[nv]}`,tall?a.x+a.w+4:a.x+a.w/2,tall?a.y+fs*.12:a.y+a.h+3,TCOL[nv]+'b0',Math.round(fs*.82),tall?null:'c');});
   // thermostats: ▲ warmer, ▼ cooler, the setting between
   THERMO.forEach((t,i)=>{const q=proj(W/2-.2,4.5,wz(t.y)+.5);if(!q)return;const d=G.dial[i],wd=G.want[i],bw=Math.max(44,fs*3.2),bh=Math.max(30,fs*2.1),x=Math.min(VW-bw-4,q[0]-bw/2),y=Math.max(2,q[1]-bh*3.1);
