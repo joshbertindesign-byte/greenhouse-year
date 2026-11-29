@@ -85,12 +85,13 @@ const CROPS={
   marigold:{n:'Marigolds',col:'#eba21b',temp:'any',need:5,ppc:18},
   tomato:{n:'Tomato starts',col:'#4f9b3d',temp:'warm',need:4,ppc:20}
 };
-const LIKES={cool:'Likes Cold or Warm (faster when Cold), hurt by Hot',warm:'Likes Warm or Hot (faster when Hot), hurt by Cold',any:'Fine anywhere, slower when Cold'};
+const LIKES={cool:'Fine Cold or Warm, hurt by Hot',warm:'Fine Warm or Hot, hurt by Cold',any:'Fine anywhere'};
 const LIKE_ICON={cool:'❄',warm:'🔥',any:'✿'};
+// temperature no longer changes growth speed: every crop takes its set number of weeks; the wrong temperature only hurts it
 function tempEffect(c,v){
-  if(c.temp==='cool')return v===0?{rate:.25,dmg:0}:v===2?{rate:-.25,dmg:15,why:'too hot'}:{rate:0,dmg:0};
-  if(c.temp==='warm')return v===2?{rate:.25,dmg:0}:v===0?{rate:-.5,dmg:15,why:'too cold'}:{rate:0,dmg:0};
-  return v===0?{rate:-.25,dmg:0,why:'slow in the cold'}:{rate:0,dmg:0};
+  if(c.temp==='cool'&&v===2)return{rate:0,dmg:15,why:'too hot'};
+  if(c.temp==='warm'&&v===0)return{rate:0,dmg:15,why:'too cold'};
+  return{rate:0,dmg:0};
 }
 // shapes that can turn and lock together on a 4×4 bench
 const SHAPES={
@@ -637,7 +638,7 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind,cr=CROPS[o.crop],onBenc
     c.font='30px system-ui';c.textAlign='center';c.fillText('🚚',X(dw)+cw/2,gy1-4);c.textAlign='left';
     const pw=hand('pickup',0,-100,22,RED);hand('pickup',Math.max(L,Math.min(R-pw,lx-pw-8)),gy1+30,22,RED);}
   // the sentence that says it plainly
-  const lead=onBench?'':'Set down Warm now: ';
+  const lead=onBench?'':'Set down now: ';
   const msg=!fin?'won’t finish this season':RW<G.week?'ready now — goes out this week':`ready end of wk ${RW}`+(st.k==='late'?` — ${RW-o.due} wk late`:st.k==='just'?' — just in time':` — ${o.due-RW} wk to spare`);
   hand(lead?lead+msg:msg.charAt(0).toUpperCase()+msg.slice(1),L,668,34,st.c,700,R-L);
   rule(690);
@@ -662,10 +663,10 @@ try{for(const w of[400,700]){const f=new FontFace('Caveat',`url(https://cdn.jsde
 // ============ info bubble (no menus: tap once to read, again to act) ============
 const $=id=>document.getElementById(id);
 function showBub(o,kind){const c=CROPS[o.crop];G.bub={o,kind};let h;
-  if(kind==='inc'){const R0=G.week+Math.ceil(c.need)-1,st=status(o,R0);h=`<b>${c.n}</b> · ${o.shape.length} flats for ${o.cust}<br>Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).<br>Takes ${c.need} weeks to grow: set down now in a Warm zone it’s ready at the end of week ${R0}, <b style="color:${st.c}">${st.k==='late'?`${R0-o.due} wk late`:st.k==='just'?'just in time':`${o.due-R0} wk to spare`}</b>.<br>${LIKES[c.temp]}<br>Pays ${fmt(o.price)} at B · plugs ${fmt(o.cost)}${o.exp<=G.week?'<br><span class="r">Leaves after this week</span>':''}<div class="h">Tap again to pick it up</div>`;}
+  if(kind==='inc'){const R0=G.week+Math.ceil(c.need)-1,st=status(o,R0);h=`<b>${c.n}</b> · ${o.shape.length} flats for ${o.cust}<br>Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).<br>Takes ${c.need} weeks to grow: set down now it’s ready at the end of week ${R0}, <b style="color:${st.c}">${st.k==='late'?`${R0-o.due} wk late`:st.k==='just'?'just in time':`${o.due-R0} wk to spare`}</b>.<br>${LIKES[c.temp]}<br>Pays ${fmt(o.price)} at B · plugs ${fmt(o.cost)}${o.exp<=G.week?'<br><span class="r">Leaves after this week</span>':''}<div class="h">Tap again to pick it up</div>`;}
   else{const sc=sched(o),g=proj_g(o),v=zoneTemp(o.zone,wxNow()),e=tempEffect(c,v);
     const st=status(o),rd=st.R;
-    h=`<b>${c.n}</b> for ${o.cust}<br>${o.late?`<b>${o.late} wk late</b>: picked up as soon as it’s ready.`:`Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).`}<br>Ready <b style="color:${st.c}">${rd<G.week?'now':`at the end of week ${rd}`}</b> with this zone’s forecast and thermostat${st.k==='late'?`: <span class="r">${rd-o.due} wk late</span>`:st.k==='just'?': just in time':`: ${o.due-rd} wk to spare`}. Grown ${Math.round(Math.min(1,o.prog/o.need)*100)}%.<br>${LIKES[c.temp]}<br>${ZN[o.zone]} zone is <b style="color:${TCOL[v]}">${TEMPS[v]}</b> this week${e.dmg?`: <span class="r">${e.why}</span>`:e.rate>0?': growing faster':''}<br>Heading for grade <span class="gr g${g}">${g==='X'?'cull':g}</span><div class="h">Tap again to pick it up and move it</div>`;}
+    h=`<b>${c.n}</b> for ${o.cust}<br>${o.late?`<b>${o.late} wk late</b>: picked up as soon as it’s ready.`:`Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).`}<br>Ready <b style="color:${st.c}">${rd<G.week?'now':`at the end of week ${rd}`}</b>${st.k==='late'?`: <span class="r">${rd-o.due} wk late</span>`:st.k==='just'?': just in time':`: ${o.due-rd} wk to spare`}. Grown ${Math.round(Math.min(1,o.prog/o.need)*100)}%.<br>${LIKES[c.temp]}<br>${ZN[o.zone]} zone is <b style="color:${TCOL[v]}">${TEMPS[v]}</b> this week${e.dmg?`: <span class="r">${e.why}</span>`:e.rate>0?': growing faster':''}<br>Heading for grade <span class="gr g${g}">${g==='X'?'cull':g}</span><div class="h">Tap again to pick it up and move it</div>`;}
   fc();openClip(o,kind);}
 function hideBub(){const had=G&&G.bub;if(G)G.bub=null;$('bub').hidden=true;closeClip();if(had)fc();}
 
@@ -737,9 +738,9 @@ function intro(){modal(`<h2>Greenhouse in 3D: heat only</h2><p>One spring, ${WEE
   <li><b>Requests</b> arrive on the <b>Incoming</b> bench by the door as the shape of their flats. Tap one to read it, tap again to pick it up.</li>
   <li>Tap a <b>bench</b> to line the shape up, the <b>⟳</b> button (or R) to turn it, and tap the green shape to set it down. Shapes can lock together, so pack them well. Each 4×4 bench is in one zone.</li>
   <li>Each zone is <b>Cold</b>, <b>Warm</b> or <b>Hot</b> (top right of the zone, with next week beside it). The weather sets it; the zone’s <b>thermostat</b> on the right wall moves it one step: tap ▲ for warmer, ▼ for cooler (cooling, off or heating). The forecast strip shows the coming weeks: ❄ Cold, 🌡 Warm, 🔥 Hot.</li>
-  <li>❄ crops like Cold or Warm and grow faster Cold; 🔥 crops like Warm or Hot and grow faster Hot; ✿ crops don’t mind. The wrong temperature hurts them while it lasts: a red outline, frost or heat shimmer, and −5 floating up as they lose health. A ▲ or ▼ beside the circle means they’re growing faster or slower right now.</li>
-  <li>Each order’s <b>circle</b> counts the growing weeks left before pickup, this one included (1 = picked up at the end of this week). Its ring fills as the plants grow. The color says whether they’ll be ready in time, using the forecast and the zone’s thermostat: <b style="color:#2f8a4e">green</b> early, <b style="color:#d39a12">amber</b> just in time, <b style="color:#c8402f">red</b> late. The small letter is the grade it’s heading for. The forecast strip shows how many pickups (🚚) are coming each week.</li>
-  <li>A late order still ships when it’s ready, a bit lower in grade for each week late. Heat speeds up 🔥 crops and cold speeds up ❄ crops, so you can catch up.</li>
+  <li>❄ crops are fine Cold or Warm and hurt by Hot; 🔥 crops are fine Warm or Hot and hurt by Cold; ✿ crops don’t mind. The wrong temperature hurts them while it lasts: a red outline, frost or heat shimmer, and −5 floating up as they lose health. Temperature never changes how fast they grow: each crop takes its set number of weeks.</li>
+  <li>Each order’s <b>circle</b> counts the growing weeks left before pickup, this one included (1 = picked up at the end of this week). Its ring fills as the plants grow. The color says whether they’ll be ready in time: <b style="color:#2f8a4e">green</b> early, <b style="color:#d39a12">amber</b> just in time, <b style="color:#c8402f">red</b> late. The small letter is the grade it’s heading for. The forecast strip shows how many pickups (🚚) are coming each week.</li>
+  <li>A late order still ships when it’s ready, a bit lower in grade for each week late.</li>
   <li>Tap an order on a bench to read it, tap again to pick it up and move it.</li></ul>
   <div class="row"><button class="btn go" id="go">Start the season</button></div>`);
   $('go').onclick=()=>{closeModal();newGame(num('seed',1));size();render();};}
