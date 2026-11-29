@@ -74,13 +74,25 @@ button{font:inherit;cursor:pointer}
 #pclip .pflip{display:none;justify-content:space-between;align-items:center;color:#fff;font-weight:900;font-size:12px;margin-top:6px}
 #pclip .pflip b{background:#1d5fd1;border:2px solid #2c3b31;border-radius:8px;padding:2px 10px;font-size:14px}
 #pclip.big .pflip{display:flex}
+
+#tuneb{position:absolute;right:8px;top:8px;z-index:12;width:42px;height:42px;border-radius:50%;border:2.5px solid #2c3b31;background:#fffaf0;font-size:20px;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+#tuneb[hidden],#tune[hidden]{display:none}
+#tune{position:absolute;left:0;right:0;bottom:0;z-index:12;background:rgba(255,250,240,.9);border-top:2px solid #2c3b31;padding:4px 10px 6px;font:700 12px system-ui;color:#2c3b31}
+#tune .r{display:grid;grid-template-columns:62px 1fr 42px;align-items:center;gap:6px;margin:0}
+#tune input[type=range]{width:100%;accent-color:#2f8a4e;height:22px;margin:0}
+#tune .v{text-align:right;font-variant-numeric:tabular-nums}
+#tune .bt{display:flex;gap:6px;margin-top:4px}
+#tune .bt button{flex:1;font:800 13px system-ui;padding:6px;border-radius:9px;border:2px solid #2c3b31;background:#fff}
+#tune .bt button.go{background:#5cc27c}
+#tuneo{margin-top:4px;font:600 10px ui-monospace,monospace;background:#fff;border:1.5px solid #cfc6ae;border-radius:7px;padding:3px 6px;word-break:break-all;user-select:text;-webkit-user-select:text}
+#tune .hint{font-weight:600;font-size:10px;color:#6b7a70;margin-bottom:1px}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="hud"></div>
   <canvas id="tl"></canvas>
-  <div id="stage"><div id="pfade"></div><div id="potui" hidden><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
+  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
 <div id="drawer"><div id="handle">⟩</div><div id="chips"></div></div>
 <div id="pclip"><div class="pboard"><div class="pclamp"></div><canvas id="slipc"></canvas><div class="pflip"><b data-flip="-1">◀</b><span id="pN"></span><b data-flip="1">▶</b></div></div></div></div><img id="plugG" alt=""><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
 </div>
@@ -587,16 +599,21 @@ const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r
 // ?iyaw= ?ipitch= (degrees) and ?ifov= (degrees; 0 or absent = flat parallel view) try other angles on the iso layout
 // side view: standing back from the near long wall, looking across and down; ?spitch= ?sfov= ?syaw= (degrees) to try variations
 let SIDEZ=num('sz',H/2-5),SPAN=null;const SIDECLOSE=!Q.has('sfull')&&!COZY; // ?view=cozy: the whole house from the front corner, a wide lens, framed on the benches
-function sideCam(){const D2R=Math.PI/180,pitch=num('spitch',COZY?46:50)*D2R,fov=num('sfov',COZY?60:45)*D2R,yaw=num('syaw',COZY?55:0)*D2R,dir=[-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)],tgt=[0,BH*.6,SIDECLOSE?SIDEZ:0];
+const CAM0={yaw:COZY?55:0,pitch:COZY?46:50,fov:COZY?60:45,roll:0,zoom:1,px:0,pz:0};
+const CAMP={yaw:num('syaw',CAM0.yaw),pitch:num('spitch',CAM0.pitch),fov:num('sfov',CAM0.fov),roll:num('sroll',0),zoom:num('szoom',1),px:num('spx',0),pz:num('spz',0)};
+function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,yaw=CAMP.yaw*D2R,dir=[-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)],tgt=[0,BH*.6,SIDECLOSE?SIDEZ:0];
   // ?scont: frame only what you play with (benches, the potting bench, the cart), letting the glass corners run off screen
   const cont=[];if(Q.has('scont')||COZY){const add=(x0,y0,w,h)=>{for(const[x,y]of[[x0,y0],[x0+w,y0],[x0,y0+h],[x0+w,y0+h]])for(const yy of[BH*.5,BH+.7])cont.push([x-W/2,yy,y-H/2]);};
     for(const b of BENCHES)add(b.x0,b.y0,b.w,b.h);add(INC.x0,INC.y0,INC.w,INC.h);for(const[x,y]of LOAD.tiles)add(x,y,1,1);}
   const corners=cont.length?cont:[];if(!cont.length)for(const x of[-W/2,W/2])for(const y of[0,4.6])for(const z of SIDECLOSE?[tgt[2]-2,tgt[2]+2]:[-H/2,H/2+(Q.has('struck')?PARK.dz+1.2:.3)])corners.push([x,y,z]);
-  const RL=RZ(num('sroll',0)*D2R),fit=d=>{const e=tgt.map((v,i)=>v+dir[i]*d),vp=mul(persp(fov,VW/VH,1,400),mul(RL,look(e,tgt,[0,1,0])));return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&(SIDECLOSE||Math.abs(q[0]/q[3])<num('sfit',.97))&&q[1]/q[3]>-.9&&q[1]/q[3]<.86;});};
+  const RL=RZ(CAMP.roll*D2R),fit=d=>{const e=tgt.map((v,i)=>v+dir[i]*d),vp=mul(persp(fov,VW/VH,1,400),mul(RL,look(e,tgt,[0,1,0])));return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&(SIDECLOSE||Math.abs(q[0]/q[3])<num('sfit',.97))&&q[1]/q[3]>-.9&&q[1]/q[3]<.86;});};
   let lo=3,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
   EYE=tgt.map((v,i)=>v+dir[i]*hi);VPm=mul(persp(fov,VW/VH,1,400),mul(RL,look(EYE,tgt,[0,1,0])));
   // the whole-house views sit in the middle of the screen top to bottom (the fit is usually limited by the screen's width)
-  if(!SIDECLOSE){let y0=1,y1=-1;for(const c of corners){const q=xf(VPm,[...c,1]);y0=Math.min(y0,q[1]/q[3]);y1=Math.max(y1,q[1]/q[3]);}const Tm=I4();Tm[13]=-(y0+y1)/2;VPm=mul(Tm,VPm);}
+  // then the tuner's zoom (closer or farther than that fit) and pan (sliding the point looked at across the floor)
+  if(!SIDECLOSE){let y0=1,y1=-1;for(const c of corners){const q=xf(VPm,[...c,1]);y0=Math.min(y0,q[1]/q[3]);y1=Math.max(y1,q[1]/q[3]);}const Tm=I4();Tm[13]=-(y0+y1)/2;
+    const t2=[tgt[0]+CAMP.px,tgt[1],tgt[2]+CAMP.pz],d2=hi/Math.max(.1,CAMP.zoom);EYE=t2.map((v,i)=>v+dir[i]*d2);
+    VPm=mul(Tm,mul(persp(fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(RL,look(EYE,t2,[0,1,0]))));}
   BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};}
 function isoCam(){if(SIDE){sideCam();return;}const tall=VW/VH<1.05,D2R=Math.PI/180,yaw=Q.has(tall?'iyawt':'iyaw')?num(tall?'iyawt':'iyaw',0)*D2R:tall?.32:Math.PI/4,pitch=Q.has(tall?'ipitcht':'ipitch')?num(tall?'ipitcht':'ipitch',0)*D2R:tall?.98:Math.atan(1/Math.SQRT2),dir=[-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)],tgt=[0,1.2,0];
   EYE=tgt.map((v,i)=>v+dir[i]*80);const V=look(EYE,tgt,[0,1,0]);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
@@ -1173,12 +1190,12 @@ function spotFor(sh,bt){const b=bt.b,[w,h]=dims(sh),ax=Math.max(b.x0,Math.min(b.
   const cs=sh.map(([a,c])=>[ax+a,ay+c]);return cs.every(([a,c])=>!flatAt(a,c))?{b,cells:cs,rel:sh}:null;}
 // ---- the session ----
 function dip(fn){const f=$('pfade');f.style.transition='opacity .14s';f.style.opacity=1;setTimeout(()=>{fn();requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0;});},150);}
-function openPot(trId){hideBub();G.carry&&syncCarry();PL=potLayout(VW/VH<.85);buildPotMeshes();
+function openPot(trId){if(TUNE.open){TUNE.open=false;$('tune').hidden=true;}$('tuneb').hidden=true;hideBub();G.carry&&syncCarry();PL=potLayout(VW/VH<.85);buildPotMeshes();
   POT={mat:[null,null,null],sel:trId??potDefault(),view:0,viewTo:PL.portrait?0:.6,fly:[],drag:null,press:null,pan:null};POT.view=POT.viewTo;potFits();
   $('potui').hidden=false;$('drawer').classList.remove('shut');potHud();potChips();potSlip();toast('Potting: fill a tray, then drag it onto a bench');}
 function potDefault(){const l=potList();const n=l.filter(needsYou).sort((a,b)=>urgency(a)-urgency(b))[0];return n?n.id:l[0]?l[0].id:null;}
 const potList=()=>G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t).sort((a,b)=>a.arr-b.arr);
-function closePot(){for(const t of POT.mat)if(t)G.trays[t.shape]++;for(const o of G.orders)if(o.fresh)delete o.fresh;POT=null;$('potui').hidden=true;$('plugG').style.display='none';setPClip(false);size();render();}
+function closePot(){$('tuneb').hidden=!tuneOn();for(const t of POT.mat)if(t)G.trays[t.shape]++;for(const o of G.orders)if(o.fresh)delete o.fresh;POT=null;$('potui').hidden=true;$('plugG').style.display='none';setPClip(false);size();render();}
 const potTruck=()=>POT&&POT.sel!=null?G.trucks.find(t=>t.id===POT.sel):null;
 const onMatOf=k=>POT.mat.reduce((a,t)=>a+(trayFull(t)&&trayCrop(t)===k?t.plants.length:0),0);
 // lay a full tray on the bench: plugs are paid for now, and it counts for the pickup on the clipboard
@@ -1309,6 +1326,34 @@ function initPotUI(){
   addEventListener('pointermove',e=>{if(POT)potMove(e);});addEventListener('pointerup',e=>{if(POT)potUpEv(e,false);});addEventListener('pointercancel',e=>{if(POT)potUpEv(e,true);});
   addEventListener('wheel',e=>{if(POT)POT.viewTo=Math.max(0,Math.min(1,POT.viewTo+e.deltaY*.0015));},{passive:true});}
 
+
+// ============ camera tuner (cozy and whole-house side views): sliders, drag to pan, pinch to zoom, settings to copy ============
+const TUNE={open:false,ptrs:new Map(),pan:null,pinch:null};
+const TROWS=[['yaw','Turn',0,90,1,'°'],['pitch','Down',10,85,1,'°'],['fov','Lens',8,110,1,'°'],['roll','Tilt',-60,60,1,'°'],['zoom','Zoom',.4,3,.01,'×']];
+const tuneOn=()=>SIDE&&!SIDECLOSE;
+function camRefresh(){isoCam();const a=proj(1,BH,0),b=proj(0,BH,0);if(a&&b)T=Math.max(14,Math.hypot(a[0]-b[0],a[1]-b[1]));tuneOut();draw();}
+function tuneSettings(){const r=v=>Math.round(v*100)/100;return`view=cozy&syaw=${r(CAMP.yaw)}&spitch=${r(CAMP.pitch)}&sfov=${r(CAMP.fov)}&sroll=${r(CAMP.roll)}&szoom=${r(CAMP.zoom)}&spx=${r(CAMP.px)}&spz=${r(CAMP.pz)}`;}
+function tuneOut(){if(!TUNE.open)return;$('tuneo').textContent=`${tuneSettings()} · screen ${Math.round(VW)}×${Math.round(VH)}`;
+  for(const[k]of TROWS){const i=$('tr_'+k),v=$('tv_'+k);if(i&&document.activeElement!==i)i.value=CAMP[k];if(v)v.textContent=(k==='zoom'?CAMP[k].toFixed(2):Math.round(CAMP[k]))+TROWS.find(r=>r[0]===k)[5];}}
+function initTune(){if(!tuneOn())return;$('tuneb').hidden=false;
+  $('tuner').innerHTML=TROWS.map(([k,l,a,b,st])=>`<div class="r"><span>${l}</span><input type="range" id="tr_${k}" min="${a}" max="${b}" step="${st}" value="${CAMP[k]}"><span class="v" id="tv_${k}"></span></div>`).join('');
+  for(const[k]of TROWS)$('tr_'+k).addEventListener('input',e=>{CAMP[k]=+e.target.value;camRefresh();});
+  $('tuneb').onclick=()=>{TUNE.open=!TUNE.open;$('tune').hidden=!TUNE.open;if(TUNE.open)hideBub();tuneOut();};
+  $('tuneclose').onclick=()=>{TUNE.open=false;$('tune').hidden=true;};
+  $('tunereset').onclick=()=>{Object.assign(CAMP,CAM0);camRefresh();};
+  $('tunecopy').onclick=async()=>{const t=$('tuneo').textContent;try{await navigator.clipboard.writeText(t);toast('Camera settings copied');}catch(_){const r=document.createRange();r.selectNodeContents($('tuneo'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('Selected: copy it from there');}};
+  addEventListener('pointermove',tuneMove);addEventListener('pointerup',tuneUp);addEventListener('pointercancel',tuneUp);
+  ov.addEventListener('wheel',e=>{if(!TUNE.open)return;e.preventDefault();CAMP.zoom=Math.max(.4,Math.min(3,CAMP.zoom*Math.exp(-e.deltaY*.0015)));camRefresh();},{passive:false});}
+// a point on the floor (bench height) under the screen point
+const floorAt=(sx,sy)=>{const iv=inv(VPm),nx=sx/VW*2-1,ny=1-sy/VH*2,a=xf(iv,[nx,ny,-1,1]),b=xf(iv,[nx,ny,1,1]);const p0=a.slice(0,3).map(v=>v/a[3]),p1=b.slice(0,3).map(v=>v/b[3]),t=(BH-p0[1])/(p1[1]-p0[1]);return[p0[0]+(p1[0]-p0[0])*t,BH,p0[2]+(p1[2]-p0[2])*t];};
+function tuneDown(e){const[sx,sy]=scr(e);TUNE.ptrs.set(e.pointerId,[sx,sy]);
+  if(TUNE.ptrs.size===1)TUNE.pan={hit:floorAt(sx,sy)};
+  else if(TUNE.ptrs.size===2){const[a,b]=[...TUNE.ptrs.values()];TUNE.pan=null;TUNE.pinch={d0:Math.hypot(a[0]-b[0],a[1]-b[1]),z0:CAMP.zoom};}}
+function tuneMove(e){if(!TUNE.ptrs.has(e.pointerId))return;const[sx,sy]=scr(e);TUNE.ptrs.set(e.pointerId,[sx,sy]);
+  if(TUNE.pinch&&TUNE.ptrs.size===2){const[a,b]=[...TUNE.ptrs.values()];CAMP.zoom=Math.max(.4,Math.min(3,TUNE.pinch.z0*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(1,TUNE.pinch.d0)));camRefresh();}
+  else if(TUNE.pan){const h=floorAt(sx,sy);CAMP.px+=TUNE.pan.hit[0]-h[0];CAMP.pz+=TUNE.pan.hit[2]-h[2];camRefresh();}}
+function tuneUp(e){TUNE.ptrs.delete(e.pointerId);if(TUNE.ptrs.size<2)TUNE.pinch=null;if(!TUNE.ptrs.size)TUNE.pan=null;else if(TUNE.ptrs.size===1){const[p]=[...TUNE.ptrs.values()];TUNE.pan={hit:floorAt(p[0],p[1])};}}
+
 // ============ tap an order: the clipboard comes up ============
 const $=id=>document.getElementById(id);
 function showBub(o,kind){G.bub={o,kind};openClip(o,kind);}
@@ -1339,7 +1384,7 @@ function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}
   if(t==='I'){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   hideBub();if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){G.pl.path=path;G.pl.job=null;}}draw();
 }
-ov.addEventListener('pointerdown',e=>{if(SIDE&&SIDECLOSE&&!POT&&G&&G.phase==='week'){SPAN={x0:e.clientX,y0:e.clientY,z0:SIDEZ,e,moved:0};return;}boardDown(e);});
+ov.addEventListener('pointerdown',e=>{if(TUNE.open&&!POT){tuneDown(e);return;}if(SIDE&&SIDECLOSE&&!POT&&G&&G.phase==='week'){SPAN={x0:e.clientX,y0:e.clientY,z0:SIDEZ,e,moved:0};return;}boardDown(e);});
 addEventListener('pointermove',e=>{if(!SPAN)return;const dx=e.clientX-SPAN.x0;if(!SPAN.moved&&Math.hypot(dx,e.clientY-SPAN.y0)>8)SPAN.moved=1;
   if(SPAN.moved){SIDEZ=Math.max(-H/2+3.5,Math.min(H/2+1.5,SPAN.z0-dx/T));sideCam();draw();}});
 addEventListener('pointerup',e=>{const sp=SPAN;SPAN=null;if(sp&&!sp.moved)boardDown(sp.e);});
@@ -1381,13 +1426,13 @@ function render(){if(!G)return;hud();fc();draw();}
 // ============ loop ============
 let last=performance.now();
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
-  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!POT){const p=G.pl;
+  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!POT&&!TUNE.open){const p=G.pl;
     if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05){G.truck.pat-=dt;if(G.truck.pat<=0)leaveTruck(G.truck,'timeout');}
     tick(G.truck?dt*TRUCK_SLOW/DAY_S:dt*G.ff/DAY_S);if(G.phase==='week'){hudLive();fc();draw();}}
-  else if(G&&(POT||clipBusy()||zoomBusy()||TV.tr))draw();
+  else if(G&&(POT||TUNE.open||clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
@@ -1418,7 +1463,7 @@ function intro(){modal(`<h2>Greenhouse in 3D: trucks</h2><p>One spring, March to
   <div class="row"><button class="btn go" id="go">Start spring</button></div>`);
   $('go').onclick=()=>{closeModal();newGame(num('seed',1));size();render();};}
 addEventListener('resize',()=>{if(G){size();if(POT){const pt=VW/VH<.85;if(pt!==PL.portrait){PL=potLayout(pt);buildPotMeshes();}potFits();potSlip();}fc();draw();}});
-initPotUI();
+initPotUI();initTune();
 if(!gl){document.getElementById('mbox').innerHTML='<h2>3D isn’t available</h2><p>This browser has 3D graphics (WebGL) turned off or unavailable.</p>';document.getElementById('modal').hidden=false;}
 else{initGL();buildScene();initClip();intro();}
 window.__G=()=>G;
