@@ -582,11 +582,14 @@ function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of ce
 
 // isometric: parallel projection, turned 45° and tipped about 35° down, looking in from the door corner; framed to fit with room above for the thermostats
 const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1];
-function isoCam(){const tall=VW/VH<1.05,yaw=tall?.32:Math.PI/4,pitch=tall?.98:Math.atan(1/Math.SQRT2),dir=[-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)],tgt=[0,1.2,0];
+// ?iyaw= ?ipitch= (degrees) and ?ifov= (degrees; 0 or absent = flat parallel view) try other angles on the iso layout
+function isoCam(){const tall=VW/VH<1.05,D2R=Math.PI/180,yaw=Q.has(tall?'iyawt':'iyaw')?num(tall?'iyawt':'iyaw',0)*D2R:tall?.32:Math.PI/4,pitch=Q.has(tall?'ipitcht':'ipitch')?num(tall?'ipitcht':'ipitch',0)*D2R:tall?.98:Math.atan(1/Math.SQRT2),dir=[-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)],tgt=[0,1.2,0];
   EYE=tgt.map((v,i)=>v+dir[i]*80);const V=look(EYE,tgt,[0,1,0]);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2+PARK.dz+1.2]){const v=xf(V,[x,y,z,1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
   y1+=(y1-y0)*.14;y0-=(y1-y0)*.05;let w=(x1-x0)*1.04,h=(y1-y0)*1.04;const a=VW/VH;if(w/h>a)h=w/a;else w=h*a;const cx=(x0+x1)/2,cy=(y0+y1)/2;
   VPm=mul(ortho(cx-w/2,cx+w/2,cy-h/2,cy+h/2,1,300),V);
+  const fov=num('ifov',0)*D2R;if(fov>0){const c=xf(inv(V),[cx,cy,-80,1]),ctr=[c[0],c[1],c[2]],dd=(h*1.06/2)/Math.tan(fov/2);
+    EYE=ctr.map((v,i)=>v+dir[i]*dd);VPm=mul(persp(fov,a,Math.max(1,dd*.3),dd*3),look(EYE,ctr,[0,1,0]));BASE={vp:VPm,eye:EYE.slice(),tgt:ctr,fov,ortho:0};return;}
   // the same view as a very long lens from far off, which the zoom starts from
   const tc=xf(inv(V),[cx,cy,-80,1]),far=1500;BASE={vp:VPm,eye:EYE.slice(),ortho:1,tgt:[tc[0],tc[1],tc[2]],far:[tc[0]+dir[0]*far,tc[1]+dir[1]*far,tc[2]+dir[2]*far],fov:2*Math.atan(h/2/far)};}
 // ---- zooming in on the order board ----
