@@ -581,8 +581,8 @@ function camUpdate(){const ms=performance.now(),dt=ZM.last?Math.min(.1,(ms-ZM.la
 function boardM(){return MM(TR(wx(OBD.c[0]),0,wz(OBD.c[1])),RY(OBYAW),RX(-.28),SC(1.2,1.2,1.2));}
 const SLOTXY=[[-.94,2.82],[0,2.82],[.94,2.82],[-.94,1.86],[0,1.86],[.94,1.86]],SLIPW=.88,SLIPH=.9;
 const slipTilt=o=>((o.id*37)%9-4)*.018;
-// a pickup is on the board while it still needs potting, or while something meant for it is being hurt (the next truck is announced at the dock)
-function needsYou(tr){if(tr.state==='here')return false;return cov(tr).some(v=>v.open>0||v.risk>0);}
+// the board is for planning only: a pickup is on it while it still needs potting (plants in trouble get a red ! on the bench; the next truck is announced at the dock)
+function needsYou(tr){if(tr.state==='here')return false;return cov(tr).some(v=>v.open>0);}
 // most urgent first: the truck at the door, then the nearest pot-by date (or arrival)
 function urgency(tr){if(tr.state==='here')return -1;let u=tr.arr;for(const v of cov(tr))if(v.open>0)u=Math.min(u,v.lastPot);return u;}
 const FILED={id:0,slot:5,filed:1};
@@ -743,6 +743,10 @@ function overlay(base,now){
     if(G.boardList.some(o=>!o.seen)){ox.fillStyle='#c8402f';ox.beginPath();ox.arc(q[0],q[1]-r0+bob,r0,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.stroke();ox.fillStyle='#fff';ox.font=`900 ${Math.round(r0*1.3)}px system-ui`;ox.textAlign='center';ox.fillText('!',q[0],q[1]-r0*.55+bob);ox.textAlign='left';}
     if(more)pill(`+${more} more`,q[0]+r0*1.4,q[1]-r0*1.6,'#c8402f',Math.round(fs*.75));}}
   const br=Math.max(10,Math.min(19,T*.36));
+  // a red ! over any group in trouble: being hurt by its house's temperature, or already hurt enough to drop below grade B
+  for(const o of placed()){const hurt=tempEffect(crop(o),zoneTemp(o.zone,base)).dmg>0;if(!hurt&&o.health>=68)continue;const[tx,ty]=topOf(o),q=proj(wx(tx),BH+1.25,wz(ty));if(!q)continue;
+    const r=Math.max(10,Math.min(16,T*.36)),bob=Math.sin(now*4+o.id)*2.5,pulse=.75+.25*Math.sin(now*6+o.id);ox.globalAlpha=pulse;ox.fillStyle='#c8402f';ox.beginPath();ox.arc(q[0],q[1]-r+bob,r,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2;ox.stroke();
+    ox.fillStyle='#fff';ox.font=`900 ${Math.round(r*1.35)}px system-ui`;ox.textAlign='center';ox.fillText('!',q[0],q[1]-r*.52+bob);ox.textAlign='left';ox.globalAlpha=1;}
   // frost or heat over groups being hurt
   for(const o of placed()){const v=zoneTemp(o.zone,base),e=tempEffect(crop(o),v);if(!e.dmg)continue;
     for(const[x,y]of o.cells)for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1,c=proj(wx(x)+(k?.2:-.2),BH+.4+ph*1.1,wz(y));if(!c)continue;ox.globalAlpha=1-ph;
@@ -1162,7 +1166,7 @@ function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
   $('again').onclick=()=>location.reload();render();}
 function intro(){modal(`<h2>Greenhouse in 3D: trucks</h2><p>One spring, March to May. Time runs on its own, about a minute a week; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
-  <li><b>Trucks</b> come to the door to pick up flats. A few days before each one, a flashing <b>next truck</b> sign at the dock shows what it’s coming for and how much of it you have ready (tap it to stage for it). The <b>order board</b> in the headhouse lists the pickups that still need potting (a red <b>!</b> means a new one). Tap the board to look closer: each slip shows what the truck wants and a bar for how well what you’re growing covers it, green ready in time, amber at risk, grey still time to pot, red too late.</li>
+  <li><b>Trucks</b> come to the door to pick up flats. A few days before each one, a flashing <b>next truck</b> sign at the dock shows what it’s coming for and how much of it you have ready (tap it to stage for it). The <b>order board</b> in the headhouse lists the pickups that still need potting (a red <b>!</b> means a new one). A red <b>!</b> over plants on a bench means they’re in trouble: their house is too hot or too cold for them. Tap the board to look closer: each slip shows what the truck wants and a bar for how well what you’re growing covers it, green ready in time, amber at risk, grey still time to pot, red too late.</li>
   <li>Tap the <b>potting bench</b> and choose an order (or <b>grow extra</b>). Its slip is taped to the corner of the potting sheet; pick a shape for each crop it needs, then <b>Pot up</b> pots the whole order. Set the groups down on the benches one after another; shapes lock together. Each crop takes its set number of weeks.</li>
   <li>Each bench has a small <b>bubble</b> listing every crop on it and how many (amber with a ring while some aren’t ready). When a truck arrives, the crops it wants are outlined in blue. Tap a crop in a bench’s bubble to pull what the truck needs from that bench, or tap single flats to choose which ones. You can carry ${HAND_CAP}. Then tap the truck to hand them over. Trucks won’t wait forever; while one waits the clock slows to a crawl.</li>
   <li>Not-ready flats can go on the truck too, but for a fraction of their worth. The <b>load-out cart</b> by the door holds ${STAGE_CAP} flats you can stage ahead of time.</li>
