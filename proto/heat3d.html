@@ -64,7 +64,7 @@ button{font:inherit;cursor:pointer}
 const Q=new URLSearchParams(location.search);
 const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
 // time runs continuously: one day every DAY_S seconds (a week is about a minute), 13 weeks of spring from March 1
-const WEEKS=13,DAYS=91,START_CASH=250,DAY_S=num('day',60/7),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
+const WEEKS=13,DAYS=91,START_CASH=num('cash',1000),DAY_S=num('day',60/7),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
 const HAND_CAP=6,STAGE_CAP=8,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
