@@ -64,7 +64,8 @@ button{font:inherit;cursor:pointer}
 const Q=new URLSearchParams(location.search);
 const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
 // time runs continuously: one day every DAY_S seconds (a week is about a minute), 13 weeks of spring from March 1
-const WEEKS=13,DAYS=91,START_CASH=250,DAY_S=num('day',60/7),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35};
+const WEEKS=13,DAYS=91,START_CASH=250,DAY_S=num('day',60/7),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
+const HAND_CAP=6,STAGE_CAP=8,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
 const dateOf=d=>{const t=dayDate(d);return MON[t.getMonth()]+' '+t.getDate();};
@@ -119,6 +120,10 @@ const INC=ISO?{x0:1,y0:14,w:4,h:3}:{x0:2,y0:20,w:4,h:3},DOOR={x:ISO?5:6,y:H-1};
 // the order board: a freestanding corkboard in the headhouse that turns to face whichever camera is in use
 const OBD=ISO?{x0:6,y0:14,c:[7,15]}:{x0:8,y0:20,c:[9,21]};OBD.tiles=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)OBD.tiles.push([OBD.x0+a,OBD.y0+b]);
 let OBYAW=0; // the board turns to face the camera
+// the load-out cart: stage flats here ahead of a truck
+const LOAD=ISO?{tiles:[[9,15],[9,16]]}:{tiles:[[9,23],[10,23]]};
+// the truck parks just outside the door
+const PARK={dx:1,dz:2.1};
 function tile(x,y){
   if(x<0||y<0||x>=W||y>=H)return'#';
   if(x===DOOR.x&&y===DOOR.y)return'D';
@@ -127,6 +132,7 @@ function tile(x,y){
   for(const b of BENCHES)if(x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h)return'B';
   if(x>=INC.x0&&x<INC.x0+INC.w&&y>=INC.y0&&y<INC.y0+INC.h)return'I';
   if(OBD.tiles.some(([a,b])=>a===x&&b===y))return'K';
+  if(LOAD.tiles.some(([a,b])=>a===x&&b===y))return'L';
   return'.';
 }
 const walk=(x,y)=>{const t=tile(x,y);return t==='.'||t==='D';};
@@ -152,35 +158,29 @@ const adjOf=cells=>{const s=new Set(),out=[];for(const[x,y]of cells)for(const[dx
 
 // ============ season ============
 let G=null;
-// the weather comes in spells of 2–5 days, colder early in spring and warmer late; each spell may forecast as something else until it's a week out
+const POT_SHAPES=['duo','tri','vee','sq','L','T'];
+const value=k=>Math.round(CROPS[k].ppc*(1+CROPS[k].need/10));
+const plugCost=k=>Math.max(3,Math.round(value(k)*.3));
+// the weather comes in spells of 2–5 days; pickups come every few days from April, bunching up before Mother's Day (May 10)
 function makeSeason(seed){
   const r=rng(seed*7919+13),wd=[],alt=[];
   for(let d=0;d<DAYS;){const w=Math.floor(d/7),p=w<4?[0,0,0,1,1]:w<8?[0,1,1,1,2]:[1,1,2,2,2];let t=pickR(r,p);if(wd.length&&t===wd[wd.length-1]&&r()<.5)t=pickR(r,p);
     const len=2+Math.floor(r()*4),a=r()<.35?pickR(r,[0,1,2].filter(x=>x!==t)):null;for(let k=0;k<len&&d<DAYS;k++,d++){wd.push(t);alt.push(a);}}
-  const offers=[];let id=1;const keys=Object.keys(SHAPES),tot=keys.reduce((a,k)=>a+SHAPE_W[k],0);
-  for(let wk=1;wk<=9;wk++){const n=wk===1?3:wk<=7?3:2;
-    for(let i=0;i<n;i++){
-      const pool=wk<=3?['pansy','pansy','snap','petunia','geranium','tomato']:wk<=6?['petunia','marigold','geranium','tomato','snap','pansy']:['petunia','marigold','geranium','tomato','marigold'];
-      // a request turns up on some day of the week and waits a week on Incoming; pickup is 1–3 days after it would finish if set down the day it came
-      const arr=wk===1?[0,0,2][i]:(wk-1)*7+Math.floor(r()*7),slack=1+Math.floor(r()*3);
-      let crop=pickR(r,pool),need=CROPS[crop].need;
-      if(arr+need*7+slack>=DAYS){crop=pickR(r,['pansy','tomato']);need=CROPS[crop].need;}
-      if(arr+need*7+1>=DAYS)continue;
-      const due=Math.min(DAYS-1,arr+need*7+slack);
-      let x=r()*tot,k=keys[0];for(const kk of keys){x-=SHAPE_W[kk];if(x<=0){k=kk;break;}}
-      let shape=SHAPES[k].map(a=>a.slice());const turns=Math.floor(r()*4);for(let t=0;t<turns;t++)shape=rot(shape);
-      const price=Math.round(shape.length*CROPS[crop].ppc*(1+need/10)/5)*5;
-      offers.push({id:id++,arr,exp:arr+7,crop,shape,cust:pickR(r,CUST),due,price,cost:Math.round(price*.3/5)*5});
-    }
-  }
-  offers.sort((a,b)=>a.arr-b.arr);
-  return{wd,alt,offers};
+  const trucks=[];let id=1;
+  for(let d=31+Math.floor(r()*3);d<=87;){const peak=d>=60&&d<=71;
+    const pool=(d<45?['pansy','pansy','snap','marigold','tomato']:d<62?['petunia','geranium','marigold','tomato','snap','pansy']:['petunia','geranium','marigold','petunia','geranium']).filter(k=>CROPS[k].need*7+3<=d);
+    if(pool.length){const k1=pickR(r,pool),wants=[{crop:k1,n:2+Math.floor(r()*(peak?4:3)),got:0}];
+      if(r()<.45){const p2=pool.filter(k=>k!==k1);if(p2.length)wants.push({crop:pickR(r,p2),n:2+Math.floor(r()*3),got:0});}
+      trucks.push({id:id++,day:d,arr:d+.3,cust:pickR(r,CUST),wants,state:'future',seen:0,vis:d-49,paid:0});}
+    d+=peak?1+Math.floor(r()*2):3+Math.floor(r()*3);}
+  return{wd,alt,trucks};
 }
 function newGame(seed){
   const S=makeSeason(seed);
-  G={seed,t:0,cash:START_CASH,phase:'week',season:S,inc:[],orders:[],dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+  G={seed,t:0,cash:START_CASH,phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],hand:[],stage:[],dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+    potSel:{id:-1,crop:'pansy',shape:'sq'},boardList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
-    st:{rev:0,plugs:0,run:0,grades:{A:0,B:0,C:0,X:0},late:0,lateDays:0,failed:0,expired:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0}};
+    st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
   newDay(0);render();
 }
 const today=()=>Math.min(DAYS-1,Math.floor(G.t));
@@ -192,50 +192,55 @@ const placed=()=>G.orders.filter(o=>o.state==='placed');
 const crop=o=>CROPS[o.crop];
 const orderAt=(x,y)=>placed().find(o=>o.cells.some(([a,b])=>a===x&&b===y));
 const fmt=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString();
-
-// waiting orders are slips on the board, first come first pinned (six fit); they have no place on a bench until they're potted up
-function layoutIncoming(){G.inc.forEach((o,i)=>{o.cells=null;o.slot=i<6?i:-1;});}
-function layoutIncoming_old(){const occ=new Set();
-  for(const o of G.inc){o.cells=null;let s=o.shape;
-    for(let t=0;t<4&&!o.cells;t++){const[w,h]=dims(s);
-      for(let y=INC.y0;y<=INC.y0+INC.h-h&&!o.cells;y++)for(let x=INC.x0;x<=INC.x0+INC.w-w&&!o.cells;x++){const cs=s.map(([a,b])=>[x+a,y+b]);if(cs.every(([a,b])=>!occ.has(a+','+b))){o.cells=cs;o.shape=s;}}
-      if(!o.cells)s=rot(s);}
-    if(o.cells)o.cells.forEach(([a,b])=>occ.add(a+','+b));}}
-const incAt=(x,y)=>G.inc.find(o=>o.cells&&o.cells.some(([a,b])=>a===x&&b===y));
+const remaining=(tr,k)=>{const w=tr.wants.find(w=>w.crop===k);return w?w.n-w.got:0;};
+// will the flats we have cover each truck? Earliest trucks first, earliest-ready flats first.
+// ok: ready in time and healthy · risk: ready in time but hurt or being hurt · open: still time to pot · short: too late to pot
+let COV={},COVT=0;
+function coverage(){const sup=[],now=G.t;
+  for(const o of placed()){const ra=now+Math.max(0,o.need-o.prog)*7,hurt=tempEffect(crop(o),zoneTemp(o.zone,wxNow())).dmg>0;for(const c of o.cells)sup.push({crop:o.crop,ra,risk:o.health<68||hurt,u:0});}
+  if(G.carry){const o=G.carry.o;for(const c of G.carry.shape)sup.push({crop:o.crop,ra:now+Math.max(0,o.need-o.prog)*7,risk:o.health<68,u:0});}
+  for(const f of[...G.hand,...G.stage])sup.push({crop:f.crop,ra:now+Math.max(0,f.need-f.prog)*7,risk:f.health<68,u:0});
+  sup.sort((a,b)=>a.ra-b.ra);const out={};
+  for(const tr of G.trucks.filter(t=>t.state!=='gone').sort((a,b)=>a.arr-b.arr)){const by=tr.state==='here'?now+.01:tr.arr+.05;
+    out[tr.id]=tr.wants.map(w=>{let need=w.n-w.got,ok=0,risk=0;for(const f of sup){if(!need)break;if(f.u||f.crop!==w.crop||f.ra>by)continue;f.u=1;need--;if(f.risk)risk++;else ok++;}
+      const lastPot=tr.arr-CROPS[w.crop].need*7,can=now<=lastPot-.05;return{crop:w.crop,n:w.n,got:w.got,ok,risk,open:can?need:0,short:can?0:need,lastPot};});}
+  return out;}
+const cov=tr=>COV[tr.id]||[];
 
 // ============ time ============
-// plants grow while time runs (in weeks of growth); the wrong temperature costs health while it lasts
+// plants grow while time runs (in weeks of growth); the wrong temperature costs health while it lasts. Flats in arms or on the cart keep growing.
 function grow(fw){if(fw<=0)return;const base=wxNow();
   for(const o of placed()){const c=crop(o),v=zoneTemp(o.zone,base),e=tempEffect(c,v);o.prog+=fw;
     if(e.dmg){const h0=o.health;o.health=Math.max(0,o.health-e.dmg*fw);o.hurt=1;
-      if(Math.floor(h0/5)>Math.floor(o.health/5)){const cs=o.cells[0];FLOATS.push({tx:cs[0],ty:cs[1],text:'−5',col:'#c8402f',t0:performance.now()});}}}}
+      if(Math.floor(h0/5)>Math.floor(o.health/5)){const cs=o.cells[0];FLOATS.push({tx:cs[0],ty:cs[1],text:'−5',col:'#c8402f',t0:performance.now()});}}}
+  for(const f of[...G.hand,...G.stage])f.prog+=fw;}
 const FLOATS=[];
 function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
   for(let d=Math.floor(t0)+1;d<=Math.floor(G.t)&&d<DAYS;d++)newDay(d);
   grow(dd/7);
-  // heating and cooling are paid by the day they run
   let run=0;G.dial.forEach(x=>run+=DIAL[x].cost);if(run){const c=run*dd/7;G.cash-=c;G.st.run+=c;}
-  // pickups happen at the end of the pickup day; a late order goes out the moment it's ready
-  for(const o of placed().slice())if(G.t>=o.due+1){
-    if(o.prog>=o.need)shipOut(o);
-    else{if(!o.lateSince){o.lateSince=o.due+1;G.st.late++;G.cust[o.cust]=Math.max(0,G.cust[o.cust]-.5);toast(`⏳ ${crop(o).n} for ${o.cust} weren’t ready. They’ll take them when they are.`);}
-      o.late=Math.ceil(G.t-o.lateSince);}}
-  if(G.t>=DAYS)finish();
+  if(!G.truck){const tr=G.trucks.find(t=>t.state==='future'&&G.t>=t.arr);if(tr)arrive(tr);}
+  if(G.t>=DAYS&&!G.truck)finish();
 }
-function newDay(d){let n=0;
-  for(const o of G.inc.slice())if(o.exp<=d){G.inc.splice(G.inc.indexOf(o),1);G.st.expired++;if(G.bub&&G.bub.o===o)hideBub();toast(`✉️ ${o.cust}’s ${CROPS[o.crop].n} request went to another grower`);}
-  for(const o of G.season.offers)if(o.arr===d){G.inc.push(Object.assign({},o,{shape:o.shape.map(a=>a.slice())}));n++;}
+function newDay(d){
   for(const o of placed())if(o.hurt){G.st.hurtDays++;o.hurt=0;}
-  if(n&&d>0)toast(n>1?`📌 ${n} new orders on the board`:'📌 New order on the board');
-  layoutIncoming();}
-const score=o=>o.health-1.5*(o.late||0);
+  const fresh=G.trucks.filter(t=>t.vis<=d&&!t.shown);fresh.forEach(t=>t.shown=1);
+  if(fresh.length&&d>0)toast(fresh.length>1?`📌 ${fresh.length} new pickups on the board`:`📌 New pickup on the board: ${fresh[0].cust}, ${dateOf(fresh[0].day)}`);}
 const gradeOf=s=>s>=85?'A':s>=68?'B':s>=45?'C':'X';
 const PAY={A:1.2,B:1,C:.6,X:0};
-function shipOut(o){const g=gradeOf(score(o)),pay=Math.round(o.price*PAY[g]);G.cash+=pay;G.st.rev+=pay;G.st.grades[g]++;if(o.late)G.st.lateDays+=o.late;
-  G.cust[o.cust]=Math.max(0,Math.min(5,G.cust[o.cust]+(g==='A'?.5:g==='C'?-.5:g==='X'?-1:0)));
-  const cs=o.cells[0];if(cs)FLOATS.push({tx:cs[0],ty:cs[1],text:g==='X'?'culled':`${g} +${fmt(pay)}`,col:g==='X'?'#555':'#2f8a4e',t0:performance.now(),big:1});
-  if(G.bub&&G.bub.o===o)hideBub();o.state='done';o.grade=g;o.cells=[];
-  toast(g==='X'?`🗑️ ${crop(o).n} for ${o.cust} were culled. No pay.`:`🚚 ${o.cust} picked up ${crop(o).n}: grade ${g}, ${fmt(pay)}`);}
+// a ready flat pays by its grade; one that isn't ready goes for a fraction, usually below what it cost to pot
+const flatPay=f=>f.prog>=f.need?Math.round(value(f.crop)*PAY[gradeOf(f.health)]):Math.round(value(f.crop)*.5*Math.min(1,f.prog/f.need));
+const wantTxt=tr=>tr.wants.map(w=>`${w.n} ${CROPS[w.crop].n.toLowerCase()}`).join(', ');
+function arrive(tr){tr.state='here';G.truck=tr;const tot=tr.wants.reduce((a,w)=>a+w.n,0);tr.patMax=tr.pat=40+6*tot;tr.seen=1;TV.tr=tr;TV.x=-22;TV.leaving=0;
+  toast(`🚚 ${tr.cust} is here for ${wantTxt(tr)}`);}
+function leaveTruck(tr,why){if(tr.state!=='here')return;tr.state='gone';G.truck=null;TV.dir=-1;TV.leaving=1;
+  const tot=tr.wants.reduce((a,w)=>a+w.n,0),got=tr.wants.reduce((a,w)=>a+w.got,0),fill=got/tot;G.st.wanted+=tot;
+  if(fill>=1)G.st.full++;else if(got)G.st.partial++;else G.st.missed++;
+  G.cust[tr.cust]=Math.max(0,Math.min(5,G.cust[tr.cust]+(fill>=1?.3:fill>=.5?-.2:-.6)));
+  if(G.bub&&G.bub.o===tr)hideBub();
+  toast(fill>=1?`✅ ${tr.cust} left with the full order: ${fmt(tr.paid)}`:got?`⚠️ ${tr.cust} couldn't wait: left with ${got} of ${tot} flats (${fmt(tr.paid)})`:`❌ ${tr.cust} left empty-handed`);}
+// the truck's drive in and out (world units along x, eased)
+const TV={tr:null,x:0,dir:0,leaving:0,last:0};
 
 // ============ commands: the grower walks over, then does the job ============
 function cmd(goals,act,fn){
@@ -243,42 +248,67 @@ function cmd(goals,act,fn){
   const path=pathTo(goals);if(!path){toast("Can't get there");return;}G.pl.path=path;G.pl.job={act,fn};
 }
 function doJob(){const j=G.pl.job;G.pl.job=null;G.st.acts[j.act]=(G.st.acts[j.act]||0)+1;j.fn();render();}
-function take(o){
-  if(G.carry){toast('Your hands are full: set them down first');return;}
-  cmd(reachOf(INC_CELLS),'pot',()=>{const i=G.inc.indexOf(o);if(i<0)return;G.inc.splice(i,1);layoutIncoming();
-    const n={id:o.id,crop:o.crop,shape:o.shape,cust:o.cust,due:o.due,price:o.price,cost:o.cost,need:CROPS[o.crop].need,prog:0,health:100,late:0,state:'carried',cells:[],fresh:true,exp:o.exp,arr:o.arr};
-    G.orders.push(n);G.carry={o:n,shape:o.shape.map(a=>a.slice()),anchor:null};});
-}
-function pickupPlaced(o){if(G.carry){toast('Your hands are full');return;}
+const INC_CELLS=[];for(let x=INC.x0;x<INC.x0+INC.w;x++)for(let y=INC.y0;y<INC.y0+INC.h;y++)INC_CELLS.push([x,y]);
+// pot a new group at the potting bench: pay for plugs and pots, then carry it out in the chosen shape
+let BID=1;
+function potUp(k,shapeKey){if(G.carry||G.hand.length){toast('Your hands are full: set them down first');return;}
+  const shape=SHAPES[shapeKey].map(a=>a.slice()),cost=plugCost(k)*shape.length;if(G.cash<cost){toast(`Plugs and pots cost ${fmt(cost)}: not enough cash`);return;}
+  cmd(reachOf(INC_CELLS),'pot',()=>{if(G.cash<cost){toast('Not enough cash');return;}G.cash-=cost;G.st.plugs+=cost;G.st.potted+=shape.length;
+    const o={id:BID++,crop:k,need:CROPS[k].need,prog:0,health:100,cells:[],state:'carried',fresh:true,cost,potted:G.t,shape};G.orders.push(o);G.carry={o,shape:shape.map(a=>a.slice()),anchor:null};});}
+function pickupPlaced(o){if(G.carry||G.hand.length){toast('Your hands are full');return;}
   cmd(reachOf(o.cells),'pickup',()=>{o.state='carried';o.cells=[];G.carry={o,shape:o.shape.map(a=>a.slice()),anchor:null};G.st.moves++;});}
 function ghost(){const c=G.carry;if(!c||!c.anchor)return null;return c.shape.map(([dx,dy])=>[c.anchor[0]+dx,c.anchor[1]+dy]);}
 function ghostOK(){const cs=ghost();if(!cs)return false;const b=benchAt(cs[0][0],cs[0][1]);return!!b&&cs.every(([x,y])=>benchAt(x,y)===b&&!orderAt(x,y));}
 // line the carried shape up around the tapped spot, nudged to stay on that bench
 function aim(x,y){const c=G.carry,b=benchAt(x,y);if(!b)return;const[w,h]=dims(c.shape);
   let ax=x-Math.floor((w-1)/2),ay=y-Math.floor((h-1)/2);ax=Math.max(b.x0,Math.min(b.x0+b.w-w,ax));ay=Math.max(b.y0,Math.min(b.y0+b.h-h,ay));c.anchor=[ax,ay];}
-function rotateCarry(){const c=G.carry;if(!c)return;const a=c.anchor;c.shape=rot(c.shape);if(a){const cs=ghost();if(cs){const b=benchAt(a[0],a[1]);aim(a[0]+Math.floor((dims(c.shape)[0]-1)/2),a[1]+Math.floor((dims(c.shape)[1]-1)/2));}}render();}
+function rotateCarry(){const c=G.carry;if(!c)return;const a=c.anchor;c.shape=rot(c.shape);if(a){const cs=ghost();if(cs){aim(a[0]+Math.floor((dims(c.shape)[0]-1)/2),a[1]+Math.floor((dims(c.shape)[1]-1)/2));}}render();}
 function place(){
   if(!ghostOK()){toast("It doesn't fit there");return;}
-  const o=G.carry.o;if(o.fresh&&G.cash<o.cost){toast(`Plugs and pots cost ${fmt(o.cost)}: not enough cash`);return;}
-  const cs=ghost();
+  const o=G.carry.o,cs=ghost();
   cmd(reachOf(cs),'place',()=>{if(!ghostOK()){toast("It doesn't fit there any more");return;}
-    if(o.fresh){G.cash-=o.cost;G.st.plugs+=o.cost;o.fresh=false;}
-    const b=benchAt(cs[0][0],cs[0][1]);o.cells=ghost();o.shape=G.carry.shape;o.zone=b.zone;o.bench=b.id;o.state='placed';G.carry=null;});
+    const b=benchAt(cs[0][0],cs[0][1]);o.cells=ghost();o.shape=G.carry.shape;o.zone=b.zone;o.bench=b.id;o.state='placed';o.fresh=false;G.carry=null;});
 }
+// a freshly potted group carried back to the potting bench is undone, and the plugs refunded
 function putBack(){const c=G.carry;if(!c||!c.o.fresh)return;
-  cmd(adjOf(INC_CELLS),'take',()=>{G.orders.splice(G.orders.indexOf(c.o),1);const of=G.season.offers.find(x=>x.id===c.o.id);G.inc.push(Object.assign({},of,{shape:c.shape.map(a=>a.slice()),exp:Math.max(of.exp,today()+1),seen:1}));layoutIncoming();G.carry=null;});}
-const INC_CELLS=[];for(let x=INC.x0;x<INC.x0+INC.w;x++)for(let y=INC.y0;y<INC.y0+INC.h;y++)INC_CELLS.push([x,y]);
+  cmd(reachOf(INC_CELLS),'take',()=>{G.orders.splice(G.orders.indexOf(c.o),1);G.cash+=c.o.cost;G.st.plugs-=c.o.cost;G.st.potted-=c.shape.length;G.carry=null;});}
+// pull flats off a group into your arms; the group keeps whatever's left
+function pullCells(o,cells){if(G.carry){toast('Set down what you are carrying first');return;}
+  const room=HAND_CAP-G.hand.length;if(room<=0){toast(`Your arms are full (${HAND_CAP} flats)`);return;}cells=cells.slice(0,room);
+  cmd(reachOf(cells),'pull',()=>{for(const[x,y]of cells){const i=o.cells.findIndex(c=>c[0]===x&&c[1]===y);if(i<0||G.hand.length>=HAND_CAP)continue;o.cells.splice(i,1);
+      G.hand.push({crop:o.crop,need:o.need,prog:o.prog,health:o.health});}
+    if(!o.cells.length)o.state='done';});}
+// tapping a group's bubble pulls what the waiting truck still needs from it (or as many as you can carry), from the ends first
+function pullAuto(o){const inHand=G.hand.filter(f=>f.crop===o.crop).length,room=HAND_CAP-G.hand.length;
+  let n=G.truck&&remaining(G.truck,o.crop)>0?remaining(G.truck,o.crop)-inHand:Math.min(o.cells.length,room);n=Math.min(n,o.cells.length,room);
+  if(n<=0){toast(room<=0?`Your arms are full (${HAND_CAP} flats)`:`You're already carrying enough ${o.crop==='tomato'?'tomato starts':CROPS[o.crop].n.toLowerCase()} for this truck`);return;}
+  const set=new Set(o.cells.map(c=>c+'')),nb=c=>[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>set.has([c[0]+dx,c[1]+dy]+'')).length;
+  pullCells(o,o.cells.slice().sort((a,b)=>nb(a)-nb(b)).slice(0,n));}
+// the load-out cart: drop what you're carrying, or take flats back (the waiting truck's first)
+const LOAD_NEAR=()=>nearOf(LOAD.tiles);
+function stageDrop(){if(!G.hand.length)return;cmd(LOAD_NEAR(),'stage',()=>{while(G.hand.length&&G.stage.length<STAGE_CAP)G.stage.push(G.hand.shift());if(G.hand.length)toast('The cart is full');});}
+function stageFetch(then){cmd(LOAD_NEAR(),'fetch',()=>{const want=f=>G.truck&&remaining(G.truck,f.crop)-G.hand.filter(h=>h.crop===f.crop).length>0;
+  G.stage.sort((a,b)=>want(b)-want(a));while(G.stage.length&&G.hand.length<HAND_CAP&&(!G.truck||!then||want(G.stage[0])))G.hand.push(G.stage.shift());if(then)then();});}
+// hand flats to the truck: whatever it still wants goes on, the rest stays in your arms
+function handOver(){const tr=G.truck;if(!tr)return;let n=0,pay=0;
+  for(let i=G.hand.length-1;i>=0;i--){const f=G.hand[i],w=tr.wants.find(w=>w.crop===f.crop&&w.got<w.n);if(!w)continue;w.got++;const p0=flatPay(f);pay+=p0;n++;
+    G.st.shipped++;if(f.prog<f.need)G.st.shippedUnready++;else G.st.grades[gradeOf(f.health)]++;G.hand.splice(i,1);}
+  if(!n){toast('The truck doesn’t want any of these');return;}
+  tr.paid+=pay;G.cash+=pay;G.st.rev+=pay;TRUCKFLOAT.push({text:`+${fmt(pay)}`,t0:performance.now()});
+  if(tr.wants.every(w=>w.got>=w.n))leaveTruck(tr,'full');}
+const TRUCKFLOAT=[];
+function loadTruck(){const tr=G.truck;if(!tr)return;const door=[[DOOR.x,H-2]];
+  if(G.carry){toast('Set down the group you are carrying first');return;}
+  const has=G.hand.some(f=>remaining(tr,f.crop)>0),staged=G.stage.some(f=>remaining(tr,f.crop)>0);
+  if(has)cmd(door,'load',handOver);
+  else if(staged)stageFetch(()=>cmd(door,'load',handOver));
+  else toast(`Bring flats the truck wants: ${tr.wants.filter(w=>w.got<w.n).map(w=>`${w.n-w.got} ${CROPS[w.crop].n.toLowerCase()}`).join(', ')}`);}
 // thermostat: tap ▲ for one step warmer, ▼ for one step cooler (cooling, off, heating); the grower walks over and sets it
 function dialTap(zi,dir){const w=Math.max(0,Math.min(2,G.want[zi]+dir));if(w===G.want[zi]){toast(dir>0?'Already heating':'Already cooling');return;}
   G.want[zi]=w;const t=THERMO[zi];G.st.dialChanges++;cmd(nearOf([[t.x,t.y],[t.x,t.y+1]]),'dial',()=>{G.dial[zi]=G.want[zi];fc();});render();}
 
 // ============ status ============
-// when an order will be ready (in days): growing now, or as if set down this moment
 function readyAt(o){const need=o.need??crop(o).need;return G.t+Math.max(0,need-(o.prog||0))*7;}
-// green: a day or more to spare · amber: just in time · red: late
-function status(o,R0){const R=R0??readyAt(o),D=o.due+1;return R<=D-1?{c:'#2f8a4e',k:'early',R,D}:R<=D?{c:'#d39a12',k:'just',R,D}:{c:'#c8402f',k:'late',R,D};}
-const proj_g=o=>{const st=status(o),more=o.lateSince?Math.max(0,Math.ceil(st.R-o.lateSince)-(o.late||0)):Math.max(0,Math.ceil(st.R-st.D));
-  return gradeOf(score(o)-1.5*more-(tempEffect(crop(o),zoneTemp(o.zone,wxNow())).dmg||0)*2/7);};
 const daysTxt=n=>n===1?'1 day':`${n} days`;
 
 // ============ 3D drawing (plain WebGL), with a flat 2D layer on top for labels and buttons ============
@@ -368,7 +398,7 @@ function drawMesh(me,m,o={}){
   bind(me.bp,LOC.p,3);bind(me.bn,LOC.n,3);bind(me.bc,LOC.c,4);bind(me.bk,LOC.k,1);gl.drawArrays(gl.TRIANGLES,0,me.count);}
 
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB;
+let STATIC,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
 function buildScene(){
   const s=new Mesh(),wood=hx('#b98d5c'),post=hx('#e9ece6'),wall=hx('#c9cfc4'),floor=hx('#b7b9ad');
   s.add(GEO.box,MM(TR(0,-.05,0),SC(W,.1,H)),floor);
@@ -411,7 +441,19 @@ function buildScene(){
   {const b=new Mesh();const M=I4(),wood=hx('#6e4f33');for(const lx of[-1.42,1.42]){b.add(GEO.box,MM(M,TR(lx,1.7,0),SC(.12,3.4,.12)),wood);b.add(GEO.box,MM(M,TR(lx,.03,0),SC(.14,.06,.9)),wood);}
     b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
     for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
+  {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
+      w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,met=hx('#7d868c');
+    s.add(GEO.box,MM(TR(cx,1,cz),SC(w-.15,.08,h-.15)),hx('#5f7a68'),.3);s.add(GEO.box,MM(TR(cx,.35,cz),SC(w-.3,.05,h-.3)),met,.3);
+    for(const sx of[-1,1])for(const sz of[-1,1]){s.add(GEO.box,MM(TR(cx+sx*(w/2-.15),.52,cz+sz*(h/2-.15)),SC(.06,1,.06)),met,.4);s.add(GEO.sph2,MM(TR(cx+sx*(w/2-.15),.08,cz+sz*(h/2-.15)),SC(.09,.09,.09)),hx('#222'));}
+    if(w>=h)s.add(GEO.box,MM(TR(cx+w/2-.05,1.35,cz),SC(.06,.7,h-.3)),met,.4);else s.add(GEO.box,MM(TR(cx,1.35,cz+h/2-.05),SC(w-.3,.7,.06)),met,.4);}
   STATIC=s.up();
+  // the delivery truck: a white box body with a green stripe, a blue cab at the front (+x)
+  {const t=new Mesh(),dark=hx('#1f2326');t.add(GEO.box,MM(TR(-.7,1.85,0),SC(3.6,2.3,2.2)),hx('#eef0ea'),.15);
+    for(const z of[-1.11,1.11])t.add(GEO.box,MM(TR(-.7,1.3,z),SC(3.5,.28,.02)),hx('#3f9a5c'),.1);
+    t.add(GEO.box,MM(TR(1.85,1.4,0),SC(1.6,1.9,2.1)),hx('#2f6f8f'),.35);t.add(GEO.box,MM(TR(2.4,1.95,0),SC(.52,.62,1.86)),hx('#a9cfe0'),.8);
+    t.add(GEO.box,MM(TR(.5,.55,0),SC(5,.3,1.9)),dark);t.add(GEO.box,MM(TR(2.7,.75,0),SC(.12,.35,2)),hx('#c9ced2'),.6);
+    for(const x of[-1.7,1.8])for(const z of[-.95,.95])t.add(cyl(.42,.42,.32,16,true),MM(TR(x,.42,z-.16),RX(Math.PI/2)),dark,.2);
+    TRUCKM=t.up();}
   // one flat per bench square, in six growth stages: a black tray of four pots, leaves filling in, blooms from stage 3
   const leafC=[hx('#4c8a3a'),hx('#3a7330')];
   for(let st=0;st<=5;st++){const m=new Mesh();sd=101+st;
@@ -449,7 +491,7 @@ function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=s
   if(ISO){isoCam();OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));THM.forEach(t=>t.yaw=Math.atan2(EYE[0]-t.x,EYE[2]-t.z));gl.viewport(0,0,glc.width,glc.height);T=Math.max(14,Math.hypot(proj(1,BH,0)[0]-proj(0,BH,0)[0],proj(1,BH,0)[1]-proj(0,BH,0)[1]));return;}
   const portrait=VW/VH<1.05,pitch=portrait?1.02:.9,fov=.55,tgt=[0,1.2,portrait?.6:0];
   const dir=portrait?[0,Math.sin(pitch),Math.cos(pitch)]:[-Math.cos(pitch),Math.sin(pitch),0];
-  const corners=[];for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2])corners.push([x,y,z]);
+  const corners=[];for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2+PARK.dz+1.2])corners.push([x,y,z]);
   const fit=d=>{const e=[tgt[0]+dir[0]*d,tgt[1]+dir[1]*d,tgt[2]+dir[2]*d],vp=mul(persp(fov,VW/VH,1,400),look(e,tgt,[0,1,0]));
     return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&Math.abs(q[0]/q[3])<.95&&q[1]/q[3]>-.95&&q[1]/q[3]<.82;});};
   let lo=5,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
@@ -477,7 +519,7 @@ function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of ce
 const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1];
 function isoCam(){const tall=VW/VH<1.05,yaw=tall?.32:Math.PI/4,pitch=tall?.98:Math.atan(1/Math.SQRT2),dir=[-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)],tgt=[0,1.2,0];
   EYE=tgt.map((v,i)=>v+dir[i]*80);const V=look(EYE,tgt,[0,1,0]);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
-  for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2]){const v=xf(V,[x,y,z,1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
+  for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2+PARK.dz+1.2]){const v=xf(V,[x,y,z,1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
   y1+=(y1-y0)*.14;y0-=(y1-y0)*.05;let w=(x1-x0)*1.04,h=(y1-y0)*1.04;const a=VW/VH;if(w/h>a)h=w/a;else w=h*a;const cx=(x0+x1)/2,cy=(y0+y1)/2;
   VPm=mul(ortho(cx-w/2,cx+w/2,cy-h/2,cy+h/2,1,300),V);
   // the same view as a very long lens from far off, which the zoom starts from
@@ -485,7 +527,7 @@ function isoCam(){const tall=VW/VH<1.05,yaw=tall?.32:Math.PI/4,pitch=tall?.98:Ma
 // ---- zooming in on the order board ----
 let BASE=null;const ZM={t:0,want:0,last:0};
 const zoomIn=()=>{ZM.want=1;hideBub();};
-function zoomOut(){if(!ZM.want)return;ZM.want=0;hideBub();for(const o of G.inc)o.seen=1;}
+function zoomOut(){if(!ZM.want)return;ZM.want=0;hideBub();for(const o of G.boardList)o.seen=1;}
 const zoomBusy=()=>ZM.t!==ZM.want||(ZM.t>0&&Math.abs((ZM.s||0)-(CLIP.want&&VW/VH>1.05?1:0))>.002);
 function camUpdate(){const ms=performance.now(),dt=ZM.last?Math.min(.1,(ms-ZM.last)/1000):0;ZM.last=ms;
   if(ZM.t<ZM.want)ZM.t=Math.min(1,ZM.t+dt/.45);else if(ZM.t>ZM.want)ZM.t=Math.max(0,ZM.t-dt/.4);
@@ -500,42 +542,61 @@ function camUpdate(){const ms=performance.now(),dt=ZM.last?Math.min(.1,(ms-ZM.la
   const e0=BASE.ortho?BASE.far:BASE.eye,eye=[0,1,2].map(i=>L(e0[i],ce[i])),tgt=[0,1,2].map(i=>L(BASE.tgt[i],c[i])),upv=[0,1,2].map(i=>L(i===1?1:0,up[i]));
   const fov=Math.exp(L(Math.log(BASE.fov),Math.log(F))),dist=Math.hypot(eye[0]-tgt[0],eye[1]-tgt[1],eye[2]-tgt[2]);
   VPm=mul(persp(fov,a,Math.max(.2,dist*.05),dist*3+100),look(eye,tgt,upv));EYE=eye;}
-// ---- the order board ----
+// ---- the order board: one slip per pickup that's been announced ----
 // it leans back a little, like an easel, so it reads from above too
 function boardM(){return MM(TR(wx(OBD.c[0]),0,wz(OBD.c[1])),RY(OBYAW),RX(-.28),SC(1.2,1.2,1.2));}
 const SLOTXY=[[-.94,2.82],[0,2.82],[.94,2.82],[-.94,1.86],[0,1.86],[.94,1.86]],SLIPW=.88,SLIPH=.9;
 const slipTilt=o=>((o.id*37)%9-4)*.018;
+function boardLayout(){G.boardList=G.trucks.filter(t=>t.state!=='gone'&&t.vis<=G.t).sort((a,b)=>a.arr-b.arr);G.boardList.forEach((t,i)=>t.slot=i<6?i:-1);}
 function slipM(o){const[x,y]=SLOTXY[o.slot],sel=G.bub&&G.bub.o===o;return MM(boardM(),TR(x,y,sel?.16:.045),RZ(slipTilt(o)),SC(SLIPW*(sel?1.08:1),SLIPH*(sel?1.08:1),1));}
+// crop pictures, one per crop, used everywhere: slips, bubbles, the truck, the clipboard
+const shade=(h,a)=>{const c=hx(h).map(v=>Math.max(0,Math.min(1,a>0?v+(1-v)*a:v*(1+a))));return'#'+c.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');};
+function drawIcon(c,k,x,y,s){const col=CROPS[k].col,r=s/2;c.save();c.translate(x,y);c.lineCap='round';c.lineJoin='round';
+  const disc=(px,py,rr,cl)=>{c.fillStyle=cl;c.beginPath();c.arc(px,py,rr,0,7);c.fill();};
+  if(k==='pansy'){disc(-r*.33,-r*.36,r*.4,shade(col,-.35));disc(r*.33,-r*.36,r*.4,shade(col,-.35));disc(-r*.46,r*.08,r*.36,col);disc(r*.46,r*.08,r*.36,col);disc(0,r*.36,r*.42,shade(col,.12));
+    c.strokeStyle='#2a1f3d';c.lineWidth=r*.07;for(const a of[1.15,1.57,1.99]){c.beginPath();c.moveTo(Math.cos(a)*r*.12,r*.02+Math.sin(a)*r*.12);c.lineTo(Math.cos(a)*r*.5,r*.02+Math.sin(a)*r*.5);c.stroke();}disc(0,r*.02,r*.15,'#f5d33c');}
+  else if(k==='snap'){c.strokeStyle='#3f7a35';c.lineWidth=r*.14;c.beginPath();c.moveTo(0,r*.98);c.lineTo(0,-r*.9);c.stroke();c.fillStyle='#4c8a3a';c.beginPath();c.ellipse(-r*.32,r*.72,r*.3,r*.12,-.5,0,7);c.fill();
+    for(let i=0;i<5;i++){const yy=r*.45-i*r*.3,rr=r*(.3-.04*i);disc(-rr*.62,yy,rr,i%2?col:shade(col,-.15));disc(rr*.62,yy,rr,i%2?shade(col,-.15):col);}disc(0,-r*.86,r*.1,shade(col,.3));}
+  else if(k==='petunia'){c.fillStyle=col;c.beginPath();for(let i=0;i<5;i++){const a=-1.57+i*1.2566;c.arc(Math.cos(a)*r*.5,Math.sin(a)*r*.5,r*.48,a-1.3,a+1.3);}c.closePath();c.fill();
+    c.strokeStyle=shade(col,-.35);c.lineWidth=r*.06;for(let i=0;i<5;i++){const a=-1.57+i*1.2566;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*r*.75,Math.sin(a)*r*.75);c.stroke();}disc(0,0,r*.2,shade(col,.55));disc(0,0,r*.08,'#f1e27a');}
+  else if(k==='geranium'){c.fillStyle='#4c8a3a';c.beginPath();c.arc(0,r*.55,r*.5,Math.PI,0);c.fill();c.strokeStyle='#2f5f26';c.lineWidth=r*.07;c.beginPath();c.arc(0,r*.55,r*.3,Math.PI,0);c.stroke();
+    c.strokeStyle='#3f7a35';c.lineWidth=r*.1;c.beginPath();c.moveTo(0,r*.5);c.lineTo(0,-r*.1);c.stroke();for(const[a,d]of[[0,0],[0,1],[1.2,1],[2.4,1],[3.6,1],[4.8,1]]){disc(Math.cos(a)*r*.32*d,-r*.35+Math.sin(a)*r*.32*d,r*.26,d?col:shade(col,.15));}
+    for(const[a,d]of[[0,0],[.6,1],[2.2,1],[3.8,1],[5.2,1]])disc(Math.cos(a)*r*.33*d,-r*.35+Math.sin(a)*r*.33*d,r*.07,shade(col,.45));}
+  else if(k==='marigold'){for(const[rr,cl]of[[r*.92,shade(col,-.15)],[r*.68,col],[r*.42,shade(col,.2)]]){c.fillStyle=cl;c.beginPath();const n=Math.round(rr/r*16)+4;for(let i=0;i<n;i++){const a=i/n*6.2832;c.arc(Math.cos(a)*rr*.8,Math.sin(a)*rr*.8,rr*.24,0,7);}c.fill();}disc(0,0,r*.16,shade(col,-.3));}
+  else if(k==='tomato'){c.fillStyle=col==='#4f9b3d'?'#d4372c':col;c.beginPath();c.ellipse(0,r*.12,r*.82,r*.72,0,0,7);c.fill();c.fillStyle='#ffffff55';c.beginPath();c.ellipse(-r*.3,-r*.08,r*.18,r*.12,-.5,0,7);c.fill();
+    c.fillStyle='#3f8a33';c.beginPath();for(let i=0;i<5;i++){const a=-1.57+i*1.2566,b=a+.63;c.lineTo(Math.cos(a)*r*.45,-r*.5+Math.sin(a)*r*.22);c.lineTo(Math.cos(b)*r*.14,-r*.5+Math.sin(b)*r*.08);}c.closePath();c.fill();
+    c.strokeStyle='#3f7a35';c.lineWidth=r*.1;c.beginPath();c.moveTo(0,-r*.55);c.lineTo(r*.08,-r*.9);c.stroke();}
+  c.restore();}
 // the slips are drawn into one sheet (3 × 2) and each slip quad shows its part of it
 const SW=256,SH=272,scv=document.createElement('canvas');scv.width=SW*3;scv.height=SH*2;const scx=scv.getContext('2d');let STEX=null,SLIPQ=null,slipSig='';
+function covBar(c,x,y,w,h,cv,radius){const tot=cv.reduce((a,v)=>a+v.n,0)||1,segs=[['got','#1f6e3a'],['ok','#2f8a4e'],['risk','#d39a12'],['open','#d9d2bf'],['short','#c8402f']];let xx=x;
+  c.fillStyle='#efe9da';c.fillRect(x,y,w,h);for(const[k,cl]of segs){const n=cv.reduce((a,v)=>a+(v[k]||0),0);if(!n)continue;const ww=w*n/tot;c.fillStyle=cl;c.fillRect(xx,y,ww,h);xx+=ww;}c.strokeStyle='#b9b09a';c.lineWidth=2;c.strokeRect(x,y,w,h);}
 function drawSlips(){const c=scx;c.setTransform(1,0,0,1,0,0);
-  for(const o of G.inc){if(o.slot<0)continue;const x0=(o.slot%3)*SW,y0=Math.floor(o.slot/3)*SH,cr=CROPS[o.crop],last=o.exp-G.t<=1;
-    c.fillStyle='#fffdf4';c.fillRect(x0,y0,SW,SH);c.fillStyle=cr.col;c.fillRect(x0,y0+74,SW,8);
-    c.fillStyle='#2c2a26';let f=28;c.font=`800 ${f}px system-ui`;while(c.measureText(cr.n).width>SW-24&&f>16){f--;c.font=`800 ${f}px system-ui`;}c.textAlign='center';c.fillText(cr.n,x0+SW/2,y0+64);
-    const s=o.shape,w=Math.max(...s.map(a=>a[0]))+1,h=Math.max(...s.map(a=>a[1]))+1,cs=Math.min(46,140/Math.max(w,h)),ox0=x0+(SW-w*cs)/2,oy0=y0+92+(142-h*cs)/2;
-    for(const[a,b]of s){c.fillStyle=cr.col;c.fillRect(ox0+a*cs+3,oy0+b*cs+3,cs-6,cs-6);c.strokeStyle='#2c2a26';c.lineWidth=4;c.strokeRect(ox0+a*cs+3,oy0+b*cs+3,cs-6,cs-6);}
-    c.fillStyle=last?'#c0392b':'#6b675e';c.font=`${last?800:600} 22px system-ui`;{const t=last?'LAST DAY':o.cust;let g=22;c.font=`${last?800:600} ${g}px system-ui`;while(c.measureText(t).width>SW-16&&g>13){g--;c.font=`${last?800:600} ${g}px system-ui`;}c.fillText(t,x0+SW/2,y0+SH-14);}c.textAlign='left';
-    if(!o.seen){c.fillStyle='#e8b923';c.beginPath();c.arc(x0+SW-22,y0+24,13,0,7);c.fill();}
+  for(const o of G.boardList){if(o.slot<0)continue;const x0=(o.slot%3)*SW,y0=Math.floor(o.slot/3)*SH,here=o.state==='here',cv=cov(o);
+    c.fillStyle=here?'#fff4e8':'#fffdf4';c.fillRect(x0,y0,SW,SH);
+    c.textAlign='center';c.fillStyle=here?'#c0392b':'#2c2a26';c.font='800 34px system-ui';c.fillText(here?'HERE NOW':dateOf(o.day),x0+SW/2,y0+72);
+    {let g=22;const t=o.cust;c.font=`600 ${g}px system-ui`;while(c.measureText(t).width>SW-20&&g>13){g--;c.font=`600 ${g}px system-ui`;}c.fillStyle='#6b675e';c.fillText(t,x0+SW/2,y0+100);}
+    o.wants.forEach((w,i)=>{const yy=y0+150+i*62,ix=x0+(o.wants.length>1?60:96);drawIcon(c,w.crop,ix,yy,54);c.fillStyle='#2c2a26';c.font='900 34px system-ui';c.textAlign='left';c.fillText('×'+w.n,ix+34,yy+12);c.textAlign='center';});
+    covBar(c,x0+16,y0+SH-36,SW-32,18,cv);
+    c.textAlign='left';if(!o.seen){c.fillStyle='#e8b923';c.beginPath();c.arc(x0+SW-22,y0+24,13,0,7);c.fill();}
     c.strokeStyle='#d8d0bb';c.lineWidth=3;c.strokeRect(x0+1.5,y0+1.5,SW-3,SH-3);}
   gl.bindTexture(gl.TEXTURE_2D,STEX);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scv);}
-function drawBoardSlips(){drawMesh(OBMESH,boardM());if(!G.inc.length)return;
+function drawBoardSlips(){drawMesh(OBMESH,boardM());const list=G.boardList.filter(o=>o.slot>=0);if(!list.length)return;
   if(!STEX){STEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,STEX);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
     const mk=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return b;};
     SLIPQ={bp:mk([-.5,.5,0,.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,-.5,-.5,0]),bu:mk([0,0,1,0,1,1,0,0,1,1,0,1])};}
-  const sig=G.inc.map(o=>o.id+':'+o.slot+':'+(o.seen?1:0)+':'+(o.exp-G.t<=1?1:0)).join(',');if(sig!==slipSig){slipSig=sig;drawSlips();}
-  // the pins, in the ordinary shader
-  for(const o of G.inc)if(o.slot>=0){const[x,y]=SLOTXY[o.slot];drawMesh(PIN,MM(boardM(),TR(x+Math.sin(slipTilt(o))*-.4,y+.4,(G.bub&&G.bub.o===o)?.2:.09),SC(.07,.07,.05)));}
+  const sig=list.map(o=>[o.id,o.slot,o.seen?1:0,o.state,...cov(o).map(v=>[v.got,v.ok,v.risk,v.open,v.short].join('.'))].join(':')).join(',');if(sig!==slipSig){slipSig=sig;drawSlips();}
+  for(const o of list){const[x,y]=SLOTXY[o.slot];drawMesh(PIN,MM(boardM(),TR(x+Math.sin(slipTilt(o))*-.4,y+.4,(G.bub&&G.bub.o===o)?.2:.09),SC(.07,.07,.05)));}
   for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
   gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,VPm);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,STEX);gl.uniform1i(PUNI.tex,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,SLIPQ.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,SLIPQ.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
-  for(const o of G.inc)if(o.slot>=0){gl.uniformMatrix4fv(PUNI.m,false,slipM(o));gl.uniform4fv(PUNI.uvr,[(o.slot%3)/3,Math.floor(o.slot/3)/2,1/3,1/2]);gl.drawArrays(gl.TRIANGLES,0,6);}
+  for(const o of list){gl.uniformMatrix4fv(PUNI.m,false,slipM(o));gl.uniform4fv(PUNI.uvr,[(o.slot%3)/3,Math.floor(o.slot/3)/2,1/3,1/2]);gl.drawArrays(gl.TRIANGLES,0,6);}
   gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);}
 const inQuad=(q,sx,sy)=>{if(q.some(v=>!v))return false;let pos=0,neg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],cr=(b[0]-a[0])*(sy-a[1])-(b[1]-a[1])*(sx-a[0]);if(cr>0)pos++;else neg++;}return!pos||!neg;};
 function boardHit(sx,sy){const M=boardM();return inQuad([[-1.6,3.45],[1.6,3.45],[1.6,1.25],[-1.6,1.25]].map(([x,y])=>{const w=xf(M,[x,y,.05,1]);return proj(w[0],w[1],w[2]);}),sx,sy);}
 // which slip is under a screen point
-function slipAt(sx,sy){let hit=null;for(const o of G.inc){if(o.slot<0)continue;const M=slipM(o),q=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>{const w=xf(M,[x,y,0,1]);return proj(w[0],w[1],w[2]);});
-    if(q.some(v=>!v))continue;let pos=0,neg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],cr=(b[0]-a[0])*(sy-a[1])-(b[1]-a[1])*(sx-a[0]);if(cr>0)pos++;else neg++;}if(!pos||!neg)hit=o;}return hit;}
+function slipAt(sx,sy){let hit=null;for(const o of G.boardList){if(o.slot<0)continue;const M=slipM(o),q=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>{const w=xf(M,[x,y,0,1]);return proj(w[0],w[1],w[2]);});if(inQuad(q,sx,sy))hit=o;}return hit;}
 // ---- one frame ----
 let lastPos=null;
 function draw(){
@@ -546,10 +607,10 @@ function draw(){
   const stageOf=o=>o.state==='placed'?Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999)):0;
   const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
   const trayOf=o=>hx(CROPS[o.crop].col).map(v=>v*.32+.04);
-  for(const o of G.inc)if(o.cells)for(const[x,y]of o.cells)drawMesh(FLAT[0],TR(wx(x),BH,wz(y)),{bloom:hx(CROPS[o.crop].col),tray:trayOf(o)});
+  boardLayout();if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}
   for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)drawMesh(FLAT[st],TR(wx(x),BH,wz(y)),{bloom:bc,leaf:lt,tray:trayOf(o)});}
   // each order reads as one group: a line in the crop's colour around its outline on the bench, and one plant tag in a corner
-  for(const o of[...G.inc,...placed()])if(o.cells){const col=hx(crop(o).col),set=new Set(o.cells.map(c=>c+'')),ov={over:[...col,1]};
+  for(const o of placed()){const col=hx(crop(o).col),set=new Set(o.cells.map(c=>c+'')),ov={over:[...col,1]};
     for(const[x,y]of o.cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(!set.has([x+dx,y+dy]+''))
       drawMesh(CUBE,MM(TR(wx(x)+dx*.455,BH+.185,wz(y)+dy*.455),SC(dx?.07:.98,.04,dy?.07:.98)),ov);
     const[tx,ty]=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],sx=wx(tx)+.34,sz=wz(ty)+.34;
@@ -563,6 +624,14 @@ function draw(){
     drawMesh(THBACK,M);drawMesh(TUBEM,MM(M,TR(0,TUBE0-.1,.06),SC(.075,.1+t.L*TUBEH,.075)),{over:[...col,1]});drawMesh(GEO_BULB,MM(M,TR(0,TUBE0-.18,.06),SC(.2,.2,.2)),{over:[...col,1]});});
   if(G.carry){const sh=G.carry.shape,[w,h]=dims(sh),o=G.carry.o,st=stageOf(o),sc=.42;
     for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;drawMesh(FLAT[st],MM(TR(px,2.5+bob,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),{bloom:hx(crop(o).col),leaf:leafT(o),tray:trayOf(o)});}}
+  // flats in the grower's arms, stacked; flats waiting on the load-out cart
+  const stOf=f=>Math.min(5,Math.floor(Math.min(1,f.prog/f.need)*5.999));
+  G.hand.forEach((f,i)=>drawMesh(FLAT[stOf(f)],MM(TR(px,2.2+bob+i*.16,pz),RY(face),TR(0,0,.95),SC(.42,.42,.42)),{bloom:hx(CROPS[f.crop].col),leaf:leafT(f),tray:trayOf(f)}));
+  {const ts=LOAD.tiles;G.stage.forEach((f,i)=>{const[x,y]=ts[i%ts.length],lay=Math.floor(i/ts.length);drawMesh(FLAT[stOf(f)],MM(TR(wx(x),1.05+lay*.19,wz(y)),SC(.85,.85,.85)),{bloom:hx(CROPS[f.crop].col),leaf:leafT(f),tray:trayOf(f)});});}
+  // the truck drives in, waits at the door, and drives off
+  {const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
+    if(TV.tr){if(!TV.leaving)TV.x=Math.min(0,TV.x+dt*Math.max(1.5,Math.min(16,-TV.x*1.6)));else{TV.x+=dt*(3+TV.x*1.4);if(TV.x>28){TV.tr=null;TV.leaving=0;}}
+      if(TV.tr)drawMesh(TRUCKM,TR(wx(DOOR.x)+PARK.dx+TV.x,0,H/2+PARK.dz));}}
   drawBoardSlips();
   // see-through layers:
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);THM.forEach(t=>drawMesh(TUBEM,MM(thM(t),TR(0,TUBE0-.1,.06),SC(.11,TUBEH+.2,.11)),{over:[.92,.96,1,.28]}));
@@ -573,8 +642,7 @@ function draw(){
     drawMesh(CUBE,MM(TR(0,BH+.9,zc),SC(W-.6,1.6,dep-.2)),{over:[...c,.07+.03*Math.sin(now*2)]});});
   for(const o of placed()){const e=tempEffect(crop(o),zoneTemp(o.zone,base));const c=e.dmg?(zoneTemp(o.zone,base)===0?[.29,.56,.84]:[.95,.42,.12]):e.rate>0?[.3,.75,.4]:null;
     if(c)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(.96,.9,.96)),{over:[...c,(e.dmg?.22:.12)+.1*Math.sin(now*5)]});
-    if(G.bub&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});}
-  if(G.bub&&G.bub.kind==='inc'&&G.bub.o.cells)for(const[x,y]of G.bub.o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.3,wz(y)),SC(1,.6,1)),{over:[.11,.37,.82,.25]});
+    if(G.bub&&G.bub.kind==='bench'&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});}
   const gc=ghost();if(gc){const ok=ghostOK(),c=ok?[.18,.6,.3]:[.8,.25,.18];for(const[x,y]of gc)if(x>=0&&y>=0&&x<W&&y<H)drawMesh(CUBE,MM(TR(wx(x),BH+.35,wz(y)),SC(.92,.7,.92)),{over:[...c,.45]});}
   gl.depthMask(true);gl.disable(gl.BLEND);
   // zoomed in, nothing in the room may stand between you and the board
@@ -588,7 +656,7 @@ function draw(){
 function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   if(ZM.t>0){G.zbR=null;if(ZM.want&&ZM.t>.6){ox.globalAlpha=Math.min(1,(ZM.t-.6)/.3);const a=pill('✕  Back to the greenhouse',10,10,'#2c3b31',15);G.zbR={x:a.x,y:a.y,w:a.w,h:a.h};
-      if(!G.bub){const m=G.inc.length?'Tap an order slip to read it':'No orders waiting';ox.font='700 14px system-ui';const tw=ox.measureText(m).width;pill(m,VW/2-(tw+13)/2,VH-38,'#2c3b31cc',14);}ox.globalAlpha=1;}
+      if(!G.bub){const m=G.boardList.length?'Tap a pickup to see what it needs':'No pickups announced yet';ox.font='700 14px system-ui';const tw=ox.measureText(m).width;pill(m,VW/2-(tw+13)/2,VH-38,'#2c3b31cc',14);}ox.globalAlpha=1;}
     placeRot();return;}
   // each thermometer: its house's name beneath, and a small marker when the temperature is about to change
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);let nv=null,nd=0;for(let k=1;k<=3;k++){const b=fcDay(today()+k);if(b==null)break;const z=zoneTemp(i,b);if(z!==v){nv=z;nd=k;break;}}
@@ -605,22 +673,43 @@ function overlay(base,now){
     const nm=ZN[i],st=wd!==d?'→ '+['Cooling','Off','Heating'][wd]:['Cooling','Off','Heating'][d];ox.font=`800 ${Math.round(fs*.78)}px system-ui`;
     const w=Math.max(ox.measureText(nm).width,ox.measureText(st).width)+12,left=qu[0]+r*2+8+w>VW,x=left?qu[0]-r*2-8-w:qu[0]+r*2+8,y=qu[1]-r*1.6;
     ox.fillStyle='#ffffffdd';rr2(x,y,w,fs*2.3,7);ox.fill();ox.fillStyle='#2c3b31';ox.fillText(nm,x+6,y+fs*.95);ox.fillStyle=wd!==d?'#1d5fd1':d===0?'#4a8fd6':d===2?'#e0772f':'#6b7a70';ox.fillText(st,x+6,y+fs*2);});
-  // Incoming label and anything waiting that has no room yet
+  // the potting bench, the load-out cart, and the board's ! while there's a pickup you haven't looked at
   {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);}}
-  {const bw=xf(boardM(),[0,3.55,0,1]),q=proj(bw[0],bw[1],bw[2]);if(q){const more=G.inc.filter(o=>o.slot<0).length,r0=Math.max(11,Math.min(18,T*.42)),bob=Math.sin(now*4)*3;
-    if(G.inc.some(o=>!o.seen)){ox.fillStyle='#c8402f';ox.beginPath();ox.arc(q[0],q[1]-r0+bob,r0,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.stroke();ox.fillStyle='#fff';ox.font=`900 ${Math.round(r0*1.3)}px system-ui`;ox.textAlign='center';ox.fillText('!',q[0],q[1]-r0*.55+bob);ox.textAlign='left';}
+  {const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=proj((wx(a[0])+wx(b[0]))/2,1.5+Math.ceil(G.stage.length/lt.length)*.19,(wz(a[1])+wz(b[1]))/2);
+    if(q)pill(G.stage.length?`Load-out ${G.stage.length}/${STAGE_CAP}`:'Load-out',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');}
+  {const bw=xf(boardM(),[0,3.55,0,1]),q=proj(bw[0],bw[1],bw[2]);if(q){const more=G.boardList.filter(o=>o.slot<0).length,r0=Math.max(11,Math.min(18,T*.42)),bob=Math.sin(now*4)*3;
+    if(G.boardList.some(o=>!o.seen)){ox.fillStyle='#c8402f';ox.beginPath();ox.arc(q[0],q[1]-r0+bob,r0,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.stroke();ox.fillStyle='#fff';ox.font=`900 ${Math.round(r0*1.3)}px system-ui`;ox.textAlign='center';ox.fillText('!',q[0],q[1]-r0*.55+bob);ox.textAlign='left';}
     if(more)pill(`+${more} more`,q[0]+r0*1.4,q[1]-r0*1.6,'#c8402f',Math.round(fs*.75));}}
   const br=Math.max(10,Math.min(19,T*.36));
-  for(const o of G.inc)if(o.cells){const[tx,ty]=topOf(o),q=proj(wx(tx)-.2,BH+.5,wz(ty)-.2);if(!q)continue;badge(o,q[0],q[1],br);
-    ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText(LIKE_ICON[CROPS[o.crop].temp],q[0]+br*1.1,q[1]+br*.4);if(o.exp-G.t<=1)pill('last day',q[0]+br*2.2,q[1]-br*.7,'#c8402f',Math.round(br*.75));}
-  // orders: schedule circle, grade, speed arrow, frost or heat, floating −5s
-  for(const o of placed()){const[tx,ty]=topOf(o),q=proj(wx(tx)-.2,BH+1.05,wz(ty)-.2);if(!q)continue;const g=proj_g(o);
-    const v=zoneTemp(o.zone,base),e=tempEffect(crop(o),v);
+  // each group: frost or heat while it's hurt; a bubble with its crop and count once it's ready, or whenever the waiting truck wants that crop
+  G.bubR=[];
+  for(const o of placed()){const v=zoneTemp(o.zone,base),e=tempEffect(crop(o),v);
     if(e.dmg)for(const[x,y]of o.cells)for(let k=0;k<2;k++){const ph=(now*.8+k*.5+x*.37+y*.53)%1,c=proj(wx(x)+(k?.2:-.2),BH+.4+ph*1.1,wz(y));if(!c)continue;ox.globalAlpha=1-ph;
       if(v===0){ox.fillStyle='#ffffff';ox.font=`900 ${Math.round(br*1.1)}px system-ui`;ox.fillText('❄',c[0]-br*.4,c[1]);}
       else{ox.strokeStyle='#ff7a2a';ox.lineWidth=2.5;ox.beginPath();ox.moveTo(c[0],c[1]);ox.quadraticCurveTo(c[0]+br*.4,c[1]-br*.5,c[0],c[1]-br);ox.stroke();}ox.globalAlpha=1;}
-    badge(o,q[0],q[1],br);pill(g==='X'?'×':g,q[0]+br*.7,q[1]+br*.3,{A:'#2f8a4e',B:'#c98a12',C:'#c8402f',X:'#555'}[g],Math.round(br*.75));
-    const r=1+e.rate;if(r!==1){const lc=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],c=proj(wx(lc[0]),BH+1,wz(lc[1]));if(c){ox.fillStyle=r>1?'#2f8a4e':'#4a8fd6';ox.beginPath();ox.arc(c[0],c[1],br*.8,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2;ox.stroke();ox.fillStyle='#fff';ox.font=`900 ${Math.round(br*.95)}px system-ui`;ox.textAlign='center';ox.fillText(r>1?'▲':'▼',c[0],c[1]+br*.33);ox.textAlign='left';}}}
+    const f=Math.min(1,o.prog/o.need),wanted=!!(G.truck&&remaining(G.truck,o.crop)>0);if(f<1&&!wanted)continue;
+    const[tx,ty]=topOf(o),q=proj(wx(tx),BH+1.3,wz(ty));if(!q)continue;
+    const h=Math.max(28,Math.min(44,T*.95)),w=h*2.05,x=q[0]-w/2,y=q[1]-h,pulse=wanted?.5+.5*Math.sin(now*5):0;
+    ox.fillStyle='#fffdf6';ox.strokeStyle=wanted?`rgba(29,95,209,${.6+.4*pulse})`:'#0000002a';ox.lineWidth=wanted?3:1.5;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();
+    ox.beginPath();ox.moveTo(q[0]-5,y+h-1);ox.lineTo(q[0],y+h+7);ox.lineTo(q[0]+5,y+h-1);ox.closePath();ox.fill();
+    drawIcon(ox,o.crop,x+h/2+1,y+h/2,h*.78);
+    if(f<1){ox.strokeStyle='#d39a12';ox.lineWidth=3;ox.beginPath();ox.arc(x+h/2+1,y+h/2,h*.45,-1.57,-1.57+6.28*f);ox.stroke();}
+    ox.fillStyle='#2c3b31';ox.font=`900 ${Math.round(h*.46)}px system-ui`;ox.fillText('×'+o.cells.length,x+h+1,y+h*.66);
+    G.bubR.push({o,r:{x,y,w,h:h+8}});}
+  // the truck: what it still wants, and how much longer it'll wait
+  G.truckR=G.truckR2=null;if(TV.tr){const tr=TV.tr,bx=wx(DOOR.x)+PARK.dx+TV.x,bz=H/2+PARK.dz;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const dx of[-2.5,2.7])for(const dy of[0,3])for(const dz of[-1.1,1.1]){const q=proj(bx+dx,dy,bz+dz);if(!q)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
+    if(tr.state==='here'){G.truckR={x:x0,y:y0,w:x1-x0,h:y1-y0};const q=proj(bx-.7,3.1,bz);if(q&&TV.x>-1.5){
+      const r=Math.max(18,Math.min(28,T*.6)),iw=r*3.4,w=tr.wants.length*iw+18,h=r*2.2+24,x=Math.max(4,Math.min(VW-w-4,q[0]-w/2)),y=Math.max(4,q[1]-h-12);
+      ox.fillStyle='#fffdf6';ox.strokeStyle='#2c3b31';ox.lineWidth=2.5;rr2(x,y,w,h,14);ox.fill();ox.stroke();
+      ox.beginPath();ox.moveTo(q[0]-7,y+h-1);ox.lineTo(q[0],y+h+10);ox.lineTo(q[0]+7,y+h-1);ox.closePath();ox.fillStyle='#fffdf6';ox.fill();
+      tr.wants.forEach((wt,i)=>{const ix=x+9+i*iw,done=wt.got>=wt.n;drawIcon(ox,wt.crop,ix+r,y+8+r,r*1.9);ox.fillStyle=done?'#2f8a4e':'#2c3b31';ox.font=`900 ${Math.round(r*.78)}px system-ui`;ox.fillText(done?'✓':`${wt.got}/${wt.n}`,ix+r*2.05,y+8+r*1.3);});
+      const pf=Math.max(0,tr.pat/tr.patMax);ox.fillStyle='#e4ddca';rr2(x+9,y+h-15,w-18,8,4);ox.fill();ox.fillStyle=pf>.5?'#2f8a4e':pf>.25?'#d39a12':'#c8402f';rr2(x+9,y+h-15,Math.max(8,(w-18)*pf),8,4);ox.fill();
+      ox.font=`800 ${Math.round(fs*.72)}px system-ui`;const cw=ox.measureText(tr.cust).width;ox.fillStyle='#2c3b31';rr2(x,y-fs*1.35,cw+12,fs*1.25,6);ox.fill();ox.fillStyle='#fff';ox.fillText(tr.cust,x+6,y-fs*.38);
+      G.truckR2={x,y,w,h};}}
+    const nw=performance.now();for(let i=TRUCKFLOAT.length-1;i>=0;i--){const f=TRUCKFLOAT[i],a=(nw-f.t0)/1400;if(a>=1){TRUCKFLOAT.splice(i,1);continue;}const q=proj(bx,2.6+a*2,bz);if(!q)continue;ox.globalAlpha=1-a;ox.fillStyle='#2f8a4e';ox.font=`900 ${Math.round(br*1.4)}px system-ui`;ox.textAlign='center';ox.fillText(f.text,q[0],q[1]);ox.textAlign='left';ox.globalAlpha=1;}}
+  // what's in the grower's arms
+  if(G.hand.length){const c=proj(wx(G.pl.x),4.3,wz(G.pl.y));if(c)pill(`${G.hand.length}/${HAND_CAP} flats`,c[0],c[1]-fs*1.6,'#1d5fd1',Math.round(fs*.75),'c');}
   {const nw=performance.now();for(let i=FLOATS.length-1;i>=0;i--){const f=FLOATS[i],a=(nw-f.t0)/1200;if(a>=1){FLOATS.splice(i,1);continue;}const c=proj(wx(f.tx),BH+1.2+a*1.2,wz(f.ty));if(!c)continue;ox.globalAlpha=1-a;ox.fillStyle=f.col;ox.font=`900 ${Math.round(br*1.25)}px system-ui`;ox.fillText(f.text,c[0]-br*.6,c[1]);ox.globalAlpha=1;}}
   // where the grower is headed, and a ring while they work
   const p=G.pl;if(p.path.length){ox.fillStyle='#1d5fd1aa';for(const[x,y]of p.path){const c=proj(wx(x),.05,wz(y));if(c){ox.beginPath();ox.arc(c[0],c[1],3,0,7);ox.fill();}}}
@@ -669,13 +758,13 @@ function clipLayout(){const tall=VW/VH<1.05;
 function clipMatrix(){const L=clipLayout(),d=3,ppu=VH/(2*d*Math.tan(CFOV/2)),s=L.Hp/ppu/1.36,e=easeO(CLIP.t);
   const x=(L.cx-VW/2)/ppu,y=(VH/2-L.cy)/ppu-(1-e)*(VH/ppu*.5+L.Hp/ppu*.7);
   return MM(TR(x,y,-d),RZ(L.rz+(1-e)*.3*CLIP.side),RX(-.08-(1-e)*.7),SC(s,s,s));}
-function openClip(o,kind){const bq=o.cells?null:proj(wx(OBD.c[0]),2.3,wz(OBD.c[1])),bx=o.cells?cellsBox(o.cells,BH):{x0:bq[0],x1:bq[0]},side=(bx.x0+bx.x1)/2>VW/2?-1:1;
+function openClip(o,kind){let mx=VW/2;if(kind==='bench'&&o.cells&&o.cells.length){const bx=cellsBox(o.cells,BH);mx=(bx.x0+bx.x1)/2;}else{const q=kind==='pot'?proj(wx(INC.x0+1.5),BH,wz(INC.y0+1)):proj(wx(OBD.c[0]),2.3,wz(OBD.c[1]));if(q)mx=q[0];}const side=mx>VW/2?-1:1;
   if(CLIP.t>0&&side!==CLIP.side)CLIP.t=0;CLIP.o=o;CLIP.kind=kind;CLIP.side=side;CLIP.want=1;CLIP.drawn=0;}
 function closeClip(){CLIP.want=0;}
 const clipBusy=()=>CLIP.t!==CLIP.want;
 function drawClip(now){const ms=performance.now(),dt=CLIP.last?Math.min(.1,(ms-CLIP.last)/1000):0;CLIP.last=ms;
   if(CLIP.t<CLIP.want)CLIP.t=Math.min(CLIP.want,CLIP.t+dt/.32);else if(CLIP.t>CLIP.want)CLIP.t=Math.max(CLIP.want,CLIP.t-dt/.22);
-  const o=CLIP.o;if(o&&CLIP.want&&(CLIP.kind==='bench'?o.state!=='placed':!G.inc.includes(o))){hideBub();}
+  const o=CLIP.o;if(o&&CLIP.want&&(CLIP.kind==='bench'?o.state!=='placed':CLIP.kind==='truck'?o.state==='gone':false)){hideBub();}
   if(CLIP.t<=0||!o){CLIP.M=null;CLIP.poly=null;return;}
   if(ms-CLIP.drawn>250){drawPaper();CLIP.drawn=ms;gl.bindTexture(gl.TEXTURE_2D,PTEX);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pcv);}
   const M=clipMatrix(),cVP=persp(CFOV,VW/VH,.1,30),PV=mul(cVP,M);CLIP.M=M;
@@ -702,7 +791,10 @@ function clipHit(sx,sy){if(!CLIP.M||CLIP.t<.5||!CLIP.want)return null;const th=M
 // sheet pixels back to the screen (used by the tests)
 function clipToScreen(u,v){if(!CLIP.M)return null;const PV=mul(persp(CFOV,VW/VH,.1,30),CLIP.M),x=CB.px0+u/PW*(CB.px1-CB.px0),y=CB.py1-v/PH*(CB.py1-CB.py0),q=xf(PV,[x,y,CB.pz,1]);return[(q[0]/q[3]*.5+.5)*VW,(1-(q[1]/q[3]*.5+.5))*VH];}
 function clipTap(h){const b=CLIP.btn.find(r=>h.u>=r.x&&h.u<=r.x+r.w&&h.v>=r.y&&h.v<=r.y+r.h);if(!b)return;const o=CLIP.o,kind=CLIP.kind;
-  hideBub();if(b.id==='pick'){if(kind==='inc'){take(o);zoomOut();}else pickupPlaced(o);}render();}
+  if(b.id.startsWith('crop:')){G.potSel.crop=b.id.slice(5);CLIP.drawn=0;draw();return;}
+  if(b.id.startsWith('shape:')){G.potSel.shape=b.id.slice(6);CLIP.drawn=0;draw();return;}
+  if(b.id==='potfor'){G.potSel.crop=b.crop;zoomOut();showBub(G.potSel,'pot');draw();return;}
+  hideBub();if(b.id==='pick'&&kind==='bench')pickupPlaced(o);if(b.id==='pot')potUp(G.potSel.crop,G.potSel.shape);render();}
 
 // ---- the sheet itself ----
 let PBG=null;
@@ -710,74 +802,76 @@ function paperBG(){const c=document.createElement('canvas');c.width=PW;c.height=
   let s=7;const r=()=>{s=(s*16807)%2147483647;return(s-1)/2147483646;};
   for(let i=0;i<1400;i++){x.fillStyle=`rgba(120,105,80,${.03+r()*.05})`;x.fillRect(r()*PW,r()*PH,1+r()*2,1);}
   const g=x.createLinearGradient(0,0,0,40);g.addColorStop(0,'rgba(60,50,30,.28)');g.addColorStop(1,'rgba(60,50,30,0)');x.fillStyle=g;x.fillRect(0,0,PW,40);return c;}
-function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind,cr=CROPS[o.crop],onBench=kind==='bench';
+function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind;
   if(!PBG)PBG=paperBG();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(PBG,0,0);c.textBaseline='alphabetic';c.textAlign='left';
   const L=44,R=PW-44,label=(t,x,y)=>{c.fillStyle='#958e7b';c.font='800 16px system-ui';try{c.letterSpacing='2px';}catch(e){}c.fillText(t,x,y);try{c.letterSpacing='0px';}catch(e){}};
   const rule=(y)=>{c.strokeStyle='#d8d0bb';c.lineWidth=2;c.beginPath();c.moveTo(L,y);c.lineTo(R,y);c.stroke();};
   const hand=(t,x,y,sz,col,w=400,max=0)=>{let f=sz;c.font=`${w} ${f}px ${HAND}`;if(max)while(c.measureText(t).width>max&&f>14){f-=1;c.font=`${w} ${f}px ${HAND}`;}c.fillStyle=col;c.fillText(t,x,y);return c.measureText(t).width;};
-  // header
-  label('WORK ORDER',L,44);c.textAlign='right';label('No. '+(140+o.id),R,44);c.textAlign='left';rule(56);
-  hand(cr.n,L,118,56,INK,700,440);
-  const cells=onBench?o.cells:o.shape,n=cells.length;hand(`${n} flat${n===1?'':'s'} · for ${o.cust}`,L,164,30,INK,400,440);
-  // the order's shape, in the crop's colour
-  {const mx=Math.min(...cells.map(a=>a[0])),my=Math.min(...cells.map(a=>a[1])),w=Math.max(...cells.map(a=>a[0]))-mx+1,h=Math.max(...cells.map(a=>a[1]))-my+1,cs=Math.min(34,120/Math.max(w,h)),ox0=R-w*cs-6,oy0=72+(120-h*cs)/2;
-    for(const[x,y]of cells){c.fillStyle=cr.col;c.fillRect(ox0+(x-mx)*cs+2,oy0+(y-my)*cs+2,cs-4,cs-4);c.strokeStyle='#2c2a26';c.lineWidth=2;c.strokeRect(ox0+(x-mx)*cs+2,oy0+(y-my)*cs+2,cs-4,cs-4);}}
-  rule(186);
-  // likes: three printed boxes, marked by hand
+  const buttons=list=>{CLIP.btn=CLIP.btn.concat(list);for(const b of list){const pk=b.main,col=pk?'#2f7a48':'#7a7466';c.fillStyle=pk?'rgba(47,122,72,.1)':'rgba(0,0,0,.04)';c.fillRect(b.x,b.y,b.w,b.h);c.strokeStyle=col;c.lineWidth=4;c.strokeRect(b.x,b.y,b.w,b.h);
+    let f=30;c.font=`900 ${f}px system-ui`;while(c.measureText(b.t).width>b.w-20&&f>16){f--;c.font=`900 ${f}px system-ui`;}c.fillStyle=col;c.textAlign='center';c.fillText(b.t,b.x+b.w/2,b.y+b.h/2+f*.36);c.textAlign='left';}};
+  const shapeDraw=(cells,x,y,box,col)=>{const mx=Math.min(...cells.map(a=>a[0])),my=Math.min(...cells.map(a=>a[1])),w=Math.max(...cells.map(a=>a[0]))-mx+1,h=Math.max(...cells.map(a=>a[1]))-my+1,cs=Math.min(box/3.2,box/Math.max(w,h)),ox0=x+(box-w*cs)/2,oy0=y+(box-h*cs)/2;
+    for(const[a,b]of cells){c.fillStyle=col;c.fillRect(ox0+(a-mx)*cs+2,oy0+(b-my)*cs+2,cs-4,cs-4);c.strokeStyle='#2c2a26';c.lineWidth=2.5;c.strokeRect(ox0+(a-mx)*cs+2,oy0+(b-my)*cs+2,cs-4,cs-4);}};
+  CLIP.btn=[];
+  if(kind==='pot'){
+    // the potting sheet: pick a crop and one of the shapes, see what it costs, when it'll be ready, and who wants it
+    const k=G.potSel.crop,cr=CROPS[k];label('POTTING BENCH',L,44);c.textAlign='right';label(dateOf(G.t).toUpperCase(),R,44);c.textAlign='left';rule(56);
+    label('CROP',L,86);const tw=(R-L-24)/3;Object.keys(CROPS).forEach((kk,i)=>{const x=L+(i%3)*(tw+12),y=98+Math.floor(i/3)*118,sel=kk===k,cc=CROPS[kk];
+      c.fillStyle=sel?'rgba(47,122,72,.12)':'rgba(0,0,0,.02)';c.fillRect(x,y,tw,106);c.strokeStyle=sel?'#2f7a48':'#d8d0bb';c.lineWidth=sel?5:2;c.strokeRect(x,y,tw,106);
+      drawIcon(c,kk,x+44,y+50,66);c.fillStyle='#2c2a26';let f=22;c.font=`800 ${f}px system-ui`;while(c.measureText(cc.n).width>tw-92&&f>14){f--;c.font=`800 ${f}px system-ui`;}c.fillText(cc.n,x+84,y+44);
+      c.fillStyle='#6b675e';c.font='600 17px system-ui';c.fillText(`${cc.need} wk · ${fmt(plugCost(kk))}/flat`,x+84,y+70);c.fillStyle=cc.temp==='cool'?TCOL[2]:cc.temp==='warm'?TCOL[0]:'#6b675e';c.fillText(cc.temp==='cool'?'hurt by Hot':cc.temp==='warm'?'hurt by Cold':'fine anywhere',x+84,y+92);
+      CLIP.btn.push({id:'crop:'+kk,x,y,w:tw,h:106});});
+    label('SHAPE',L,354);const sw=(R-L-50)/6;POT_SHAPES.forEach((sk,i)=>{const x=L+i*(sw+10),y=366,sel=sk===G.potSel.shape;c.fillStyle=sel?'rgba(47,122,72,.12)':'rgba(0,0,0,.02)';c.fillRect(x,y,sw,sw+20);
+      c.strokeStyle=sel?'#2f7a48':'#d8d0bb';c.lineWidth=sel?5:2;c.strokeRect(x,y,sw,sw+20);shapeDraw(SHAPES[sk],x+6,y+4,sw-12,cr.col);c.fillStyle='#6b675e';c.font='700 15px system-ui';c.textAlign='center';c.fillText(`${SHAPES[sk].length} flats`,x+sw/2,y+sw+14);c.textAlign='left';
+      CLIP.btn.push({id:'shape:'+sk,x,y,w:sw,h:sw+20});});
+    const n=SHAPES[G.potSel.shape].length,cost=n*plugCost(k);rule(498);
+    hand(`${n} flats of ${cr.n.toLowerCase()} · ${fmt(cost)}`,L,544,36,INK,700,R-L);hand(`Ready ${dateOf(G.t+cr.need*7)} if potted now`,L,586,30,INK,400,R-L);
+    label('WHO WANTS IT',L,630);const lines=[];for(const tr of G.trucks.filter(t=>t.state!=='gone'&&t.vis<=G.t).sort((a,b)=>a.arr-b.arr))for(const v of cov(tr))if(v.crop===k&&(v.open||v.short))lines.push({tr,v});
+    if(!lines.length)hand('No pickups need more of these right now',L,670,28,PENCIL,400,R-L);
+    lines.slice(0,3).forEach(({tr,v},i)=>{const y=670+i*42,txt=v.open?`${dateOf(tr.day)} · ${tr.cust}: ${v.open} more · pot by ${dateOf(v.lastPot)}`:`${dateOf(tr.day)} · ${tr.cust}: ${v.short} short, too late`;hand(txt,L,y,27,v.open?INK:RED,400,R-L);});
+    if(G.cash<cost)hand('Not enough cash for this',L,800,26,RED,700);
+    buttons([{id:'pot',t:'POT UP',main:1,x:L,y:836,w:400,h:74},{id:'close',t:'CLOSE',x:L+420,y:836,w:R-L-420,h:74}]);return;}
+  if(kind==='truck'){
+    // a pickup: what it wants, and whether what you've got growing will cover it
+    const tr=o,cv=cov(tr),here=tr.state==='here';label('PICKUP',L,44);c.textAlign='right';label('No. '+(300+tr.id),R,44);c.textAlign='left';rule(56);
+    hand(here?'Here now — waiting':`${dateOf(tr.day)}, morning`,L,118,52,here?RED:INK,700,R-L);hand(tr.cust,L,164,32,INK,400,R-L);rule(190);
+    label('WANTS',L,222);cv.forEach((v,i)=>{const y=240+i*150,cc=CROPS[v.crop];drawIcon(c,v.crop,L+52,y+52,96);c.fillStyle='#2c2a26';c.font='900 40px system-ui';c.fillText(`×${v.n}`,L+112,y+50);
+      c.font='700 22px system-ui';c.fillText(cc.n,L+112,y+82);covBar(c,L+250,y+22,R-L-250,30,[v]);
+      const parts=[];if(v.got)parts.push(`${v.got} loaded`);if(v.ok)parts.push(`${v.ok} ready in time`);if(v.risk)parts.push(`${v.risk} at risk`);if(v.open)parts.push(`pot ${v.open} more by ${dateOf(v.lastPot)}`);if(v.short)parts.push(`${v.short} short: too late to pot`);
+      hand(parts.join(' · ')||'covered',L+112,y+124,27,v.short?RED:v.open?INK:'#2f8a4e',400,R-L-112);});
+    rule(560);label('KEY',L,592);[['got','#1f6e3a','loaded'],['ok','#2f8a4e','ready in time'],['risk','#d39a12','at risk (hurt)'],['open','#d9d2bf','still time to pot'],['short','#c8402f','too late']].forEach(([k2,cl,t],i)=>{const x=L+(i%3)*212,y=610+Math.floor(i/3)*40;c.fillStyle=cl;c.fillRect(x,y,26,22);c.fillStyle='#6b675e';c.font='600 19px system-ui';c.fillText(t,x+34,y+18);});
+    hand(`Pays about ${fmt(cv.reduce((a,v)=>a+v.n*value(v.crop),0))} at grade B`,L,736,28,PENCIL,400,R-L);
+    const first=cv.find(v=>v.open);if(first)buttons([{id:'potfor',crop:first.crop,t:`POT ${CROPS[first.crop].n.toUpperCase()}`,main:1,x:L,y:836,w:400,h:74},{id:'close',t:'CLOSE',x:L+420,y:836,w:R-L-420,h:74}]);
+    else buttons([{id:'close',t:'CLOSE',x:L+170,y:836,w:R-L-340,h:74}]);return;}
+  // a group on a bench
+  const cr=CROPS[o.crop],f=Math.min(1,o.prog/o.need),RD=readyAt(o);
+  label('BATCH',L,44);c.textAlign='right';label('No. '+(500+o.id),R,44);c.textAlign='left';rule(56);
+  hand(cr.n,L,118,56,INK,700,440);hand(`${o.cells.length} flat${o.cells.length===1?'':'s'} · potted ${dateOf(o.potted??0)}`,L,164,30,INK,400,440);
+  shapeDraw(o.cells,R-130,64,120,cr.col);rule(186);
   label('LIKES',L,214);
   const bw=(R-L-24)/3;for(let v=0;v<3;v++){const x=L+v*(bw+12),y=226,e=tempEffect(cr,v);c.strokeStyle='#cfc6ae';c.lineWidth=2;c.strokeRect(x,y,bw,62);
-    c.fillStyle=TCOL[v];c.font='700 24px system-ui';c.fillText(`${TICON[v]} ${TEMPS[v]}`,x+12,y+40);
-    const mx=x+bw-34,my=y+31;c.lineCap='round';c.lineWidth=5;
+    c.fillStyle=TCOL[v];c.font='700 24px system-ui';c.fillText(`${TICON[v]} ${TEMPS[v]}`,x+12,y+40);const mx=x+bw-34,my=y+31;c.lineCap='round';c.lineWidth=5;
     if(e.dmg){c.strokeStyle=RED;c.beginPath();c.moveTo(mx-12,my-13);c.lineTo(mx+12,my+11);c.moveTo(mx+12,my-13);c.lineTo(mx-11,my+12);c.stroke();hand('hurts',x+bw-74,y+86,22,RED);}
-    else{c.strokeStyle=e.rate<0?PENCIL:INK;c.beginPath();c.moveTo(mx-12,my);c.lineTo(mx-3,my+11);c.lineTo(mx+14,my-14);c.stroke();
-      if(e.rate>0)hand('faster',x+bw-82,y+86,22,INK);else if(e.rate<0)hand('slower',x+bw-82,y+86,22,PENCIL);}}
-  // this week
-  label('TODAY',L,336);
-  if(onBench){const v=zoneTemp(o.zone,wxNow()),e=tempEffect(cr,v),a=`${ZN[o.zone]} is ${TEMPS[v]}`;const w=hand(a,L,376,32,INK,400,330);
-    hand(e.dmg?`— ${e.why}, hurting it`:e.rate>0?'— growing faster':e.rate<0?'— growing slower':'— growing normally',L+w+12,376,32,e.dmg?RED:e.rate>0?'#2f8a4e':INK,400,R-L-w-12);}
-  else hand('On the order board — not potted up yet',L,376,32,PENCIL,400,R-L);
-  // schedule: the next four weeks day by day, a bar from now to the day it's ready, the truck at pickup
+    else{c.strokeStyle=INK;c.beginPath();c.moveTo(mx-12,my);c.lineTo(mx-3,my+11);c.lineTo(mx+14,my-14);c.stroke();}}
+  label('TODAY',L,336);{const v=zoneTemp(o.zone,wxNow()),e=tempEffect(cr,v),a=`${ZN[o.zone]} is ${TEMPS[v]}`;const w=hand(a,L,376,32,INK,400,330);hand(e.dmg?`— ${e.why}, hurting it`:'— growing well',L+w+12,376,32,e.dmg?RED:'#2f8a4e',400,R-L-w-12);}
+  // the next four weeks: this house's temperature, a bar to the day it's ready, and the pickups that want this crop
   label('NEXT 4 WEEKS',L,422);
   const ND=28,d0=today(),cw=(R-L)/ND,X=d=>L+(d-d0)*cw,gy0=434,gy1=598;
-  const st=status(o),RD=st.R,DD=st.D;
-  for(let k=0;k<ND;k++){const d=d0+k,x=X(d);if(d>=DAYS){c.fillStyle='#ece6d6';c.fillRect(x,gy0,cw,gy1-gy0);continue;}
-    if(k%7===0){c.strokeStyle='#d8cfb8';c.lineWidth=2;c.beginPath();c.moveTo(x,gy0);c.lineTo(x,gy1);c.stroke();if(k){c.fillStyle='#6f6958';c.font='700 15px system-ui';c.fillText(dateOf(d),x+3,gy0+16);}}
+  for(let k2=0;k2<ND;k2++){const d=d0+k2,x=X(d);if(d>=DAYS){c.fillStyle='#ece6d6';c.fillRect(x,gy0,cw,gy1-gy0);continue;}
+    if(k2%7===0){c.strokeStyle='#d8cfb8';c.lineWidth=2;c.beginPath();c.moveTo(x,gy0);c.lineTo(x,gy1);c.stroke();if(k2){c.fillStyle='#6f6958';c.font='700 15px system-ui';c.fillText(dateOf(d),x+3,gy0+16);}}
     else{c.strokeStyle='#eee8d8';c.lineWidth=1;c.beginPath();c.moveTo(x,gy0+22);c.lineTo(x,gy1);c.stroke();}
-    // the temperature these plants will sit in, day by day (with the thermostat as it's set); faded where it's only a guess
-    const b=fcDay(d);if(b!=null){const v=onBench?zoneTemp(o.zone,b):b,hurt=tempEffect(cr,v).dmg>0;c.globalAlpha=k<FIRM?.9:.35;c.fillStyle=TCOL[v];c.fillRect(x+1,gy0+26,cw-2,22);c.globalAlpha=1;
+    const b=fcDay(d);if(b!=null){const v=zoneTemp(o.zone,b),hurt=tempEffect(cr,v).dmg>0;c.globalAlpha=k2<FIRM?.9:.35;c.fillStyle=TCOL[v];c.fillRect(x+1,gy0+26,cw-2,22);c.globalAlpha=1;
       if(hurt){c.strokeStyle=RED;c.lineWidth=3;c.beginPath();c.moveTo(x+4,gy0+56);c.lineTo(x+cw-4,gy0+56);c.stroke();}}}
-  c.strokeStyle='#d8cfb8';c.lineWidth=2;c.beginPath();c.moveTo(R,gy0);c.lineTo(R,gy1);c.stroke();
-  // today
-  c.strokeStyle=INK;c.lineWidth=3;const tx=X(G.t);c.beginPath();c.moveTo(tx,gy0+20);c.lineTo(tx,gy1-4);c.stroke();hand('today',Math.max(L,tx-4),gy1+28,22,INK);
-  const fin=RD<DAYS+60,bx0=tx,bx1=Math.min(R+8,X(RD)),by=gy0+92,bh=30;
-  c.globalAlpha=.6;c.fillStyle=st.c;c.beginPath();c.moveTo(bx0,by+3);let s9=o.id*7+3;const jr=()=>{s9=(s9*9301+49297)%233280;return s9/233280;};
-  for(let x=bx0;x<=bx1;x+=14)c.lineTo(Math.min(x,bx1),by+jr()*4);c.lineTo(bx1,by+bh-2);for(let x=bx1;x>=bx0;x-=14)c.lineTo(Math.max(x,bx0),by+bh-jr()*4);c.closePath();c.fill();c.globalAlpha=1;
-  if(X(RD)<=R){c.font='30px system-ui';c.textAlign='center';c.fillStyle=cr.col;c.fillText('✿',Math.max(bx0+12,bx1),by+bh-5);c.textAlign='left';}
-  else{c.fillStyle=st.c;c.beginPath();c.moveTo(R+8,by-4);c.lineTo(R+24,by+bh/2);c.lineTo(R+8,by+bh+4);c.fill();}
-  // pickup: a dashed red line at the end of the pickup day, the truck beside it
-  if(X(DD)<=R+2){const lx=X(DD);c.strokeStyle=RED;c.lineWidth=3;c.setLineDash([9,7]);c.beginPath();c.moveTo(lx,gy0+20);c.lineTo(lx,gy1+6);c.stroke();c.setLineDash([]);
-    c.font='28px system-ui';c.textAlign='center';c.fillText('🚚',Math.min(R-14,lx),gy1-6);c.textAlign='left';
-    const pw=hand('pickup '+dateOf(o.due),0,-100,22,RED);hand('pickup '+dateOf(o.due),Math.max(L,Math.min(R-pw,lx-pw/2)),gy1+28,22,RED);}
-  else hand(`pickup ${dateOf(o.due)} →`,R-200,gy1+28,22,RED);
-  // the sentence that says it plainly
-  const lead=onBench?'':'Pot up now: ',sp=Math.round(DD-RD);
-  const msg=o.prog>=o.need?'ready now — goes out at pickup':`ready ${dateOf(RD)}`+(st.k==='late'?` — ${daysTxt(Math.ceil(RD-DD))} late`:st.k==='just'?' — just in time':` — ${daysTxt(Math.floor(DD-RD))} to spare`);
-  hand(lead?lead+msg:msg.charAt(0).toUpperCase()+msg.slice(1),L,668,34,st.c,700,R-L);
-  rule(690);
-  // growth so far and the grade it's heading for
-  label('GROWN',L,718);const f=Math.min(1,(o.prog||0)/(o.need??cr.need));c.strokeStyle='#b9b09a';c.lineWidth=2;c.strokeRect(L,730,340,30);c.fillStyle=cr.col;c.globalAlpha=.75;c.fillRect(L+3,733,334*f,24);c.globalAlpha=1;
-  hand(`${Math.round(f*100)}%`,L+352,756,32,INK);
-  hand(`Pays ${fmt(o.price)} at grade B · ${cr.need}-week crop`,L,804,26,PENCIL,400,420);
-  if(onBench){const g=proj_g(o);label('HEADING FOR',R-170,718);c.strokeStyle=RED;c.lineWidth=4;c.beginPath();c.ellipse(R-72,768,52,44,.1,0,6.5);c.stroke();
-    c.textAlign='center';hand(g==='X'?'cull':g,R-72,792,g==='X'?36:66,RED,700);c.textAlign='left';}
-  else{label('LEAVES',R-170,718);hand(dateOf(o.exp-1),R-170,762,36,o.exp-G.t<=1?RED:INK);}
-  // stamps
-  const stamp=(t,x,y)=>{c.save();c.translate(x,y);c.rotate(-.16);c.globalAlpha=.8;c.strokeStyle=RED;c.lineWidth=4;c.font='900 28px system-ui';const w=c.measureText(t).width+28;c.strokeRect(-w/2,-26,w,46);c.fillStyle=RED;c.textAlign='center';c.fillText(t,0,8);c.restore();};
-  if(o.late)stamp(`${daysTxt(o.late).toUpperCase()} LATE`,R-120,312);else if(!onBench&&o.exp-G.t<=1)stamp('LAST DAY TO TAKE IT',R-170,312);
-  // two printed buttons
-  CLIP.btn=[{id:'pick',x:L,y:836,w:400,h:74},{id:'close',x:L+420,y:836,w:R-L-420,h:74}];
-  for(const b of CLIP.btn){const pk=b.id==='pick',col=pk?'#2f7a48':'#7a7466';c.fillStyle=pk?'rgba(47,122,72,.1)':'rgba(0,0,0,.04)';c.fillRect(b.x,b.y,b.w,b.h);c.strokeStyle=col;c.lineWidth=4;c.strokeRect(b.x,b.y,b.w,b.h);
-    c.fillStyle=col;c.font='900 30px system-ui';c.textAlign='center';c.fillText(pk?(onBench?'PICK UP & MOVE':'POT UP'):'CLOSE',b.x+b.w/2,b.y+48);c.textAlign='left';}
+  c.strokeStyle=INK;c.lineWidth=3;const tx0=X(G.t);c.beginPath();c.moveTo(tx0,gy0+20);c.lineTo(tx0,gy1-4);c.stroke();hand('today',Math.max(L,tx0-4),gy1+28,22,INK);
+  {const bx1=Math.min(R+8,X(RD)),by=gy0+72,bh=26;c.globalAlpha=.6;c.fillStyle=f>=1?'#2f8a4e':'#d39a12';c.fillRect(tx0,by,Math.max(4,bx1-tx0),bh);c.globalAlpha=1;
+    if(X(RD)<=R){c.font='30px system-ui';c.textAlign='center';c.fillStyle=cr.col;c.fillText('✿',Math.max(tx0+12,bx1),by+bh-3);c.textAlign='left';}}
+  for(const tr of G.trucks)if(tr.state!=='gone'&&tr.vis<=G.t){const w=tr.wants.find(w=>w.crop===o.crop);if(!w)continue;const x=X(tr.arr);if(x<L||x>R)continue;
+    c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([6,5]);c.beginPath();c.moveTo(x,gy0+110);c.lineTo(x,gy1);c.stroke();c.setLineDash([]);c.font='24px system-ui';c.textAlign='center';c.fillText('🚚',x,gy0+138);
+    c.fillStyle='#1d5fd1';c.font='800 17px system-ui';c.fillText('×'+(w.n-w.got),x,gy0+160);c.textAlign='left';}
+  hand(f>=1?'Ready now':`Ready ${dateOf(RD)}`,L,668,34,f>=1?'#2f8a4e':INK,700,R-L);rule(690);
+  label('GROWN',L,718);c.strokeStyle='#b9b09a';c.lineWidth=2;c.strokeRect(L,730,340,30);c.fillStyle=cr.col;c.globalAlpha=.75;c.fillRect(L+3,733,334*f,24);c.globalAlpha=1;hand(`${Math.round(f*100)}%`,L+352,756,32,INK);
+  hand(`Worth ${fmt(value(o.crop))} a flat when ready (grade B)`,L,804,26,PENCIL,400,420);
+  {const g=gradeOf(o.health);label('HEADING FOR',R-170,718);c.strokeStyle=RED;c.lineWidth=4;c.beginPath();c.ellipse(R-72,768,52,44,.1,0,6.5);c.stroke();c.textAlign='center';hand(g==='X'?'cull':g,R-72,792,g==='X'?36:66,RED,700);c.textAlign='left';}
+  buttons([{id:'pick',t:'PICK UP & MOVE',main:1,x:L,y:836,w:400,h:74},{id:'close',t:'CLOSE',x:L+420,y:836,w:R-L-420,h:74}]);
 }
 
 try{for(const w of[400,700]){const f=new FontFace('Caveat',`url(https://cdn.jsdelivr.net/npm/@fontsource/caveat@5/files/caveat-latin-${w}-normal.woff2)`,{weight:String(w)});f.load().then(x=>{document.fonts.add(x);CLIP.drawn=0;}).catch(()=>{});}}catch(e){}
@@ -793,18 +887,24 @@ function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.cli
 ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy]=scr(e);
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   if(ZM.want){if(G.zbR&&inR(G.zbR,sx,sy)){zoomOut();draw();return;}
-    const so=slipAt(sx,sy);if(so){so.seen=1;if(G.bub&&G.bub.o===so){take(so);zoomOut();}else showBub(so,'inc');draw();return;}
+    const so=slipAt(sx,sy);if(so){so.seen=1;showBub(so,'truck');draw();return;}
     if(!boardHit(sx,sy)){zoomOut();draw();}return;}
   for(const k in G.thR||{}){const R0=G.thR[k];if(inR(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inR(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
-  if(boardHit(sx,sy)){if(G.carry){toast('Your hands are full: set them down first');return;}zoomIn();draw();return;}
+  if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){hideBub();loadTruck();draw();return;}
+  for(const b of G.bubR||[])if(inR(b.r,sx,sy)){hideBub();pullAuto(b.o);draw();return;}
+  if(boardHit(sx,sy)){if(G.carry){toast('Set down what you are carrying first');return;}zoomIn();draw();return;}
   const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
   if(G.carry){
     if(t==='B'){const gc=ghost();const onGhost=gc&&gc.some(([a,b])=>a===x&&b===y);
       if(onGhost||e.pointerType==='mouse'){if(!onGhost)aim(x,y);if(ghostOK())place();else toast("It doesn't fit there");}else aim(x,y);render();return;}
     if(t==='I'){putBack();render();return;}
   }
-  if(t==='I'&&!G.carry){const o=incAt(x,y);if(o){if(G.bub&&G.bub.o===o){hideBub();take(o);}else showBub(o,'inc');draw();}else hideBub();return;}
-  if(t==='B'&&!G.carry){const o=orderAt(x,y);if(o){if(G.bub&&G.bub.o===o){hideBub();pickupPlaced(o);}else showBub(o,'bench');draw();}else{hideBub();draw();}return;}
+  if(t==='L'){hideBub();if(G.hand.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The load-out cart is empty: stage flats here before a truck comes');draw();return;}
+  if(t==='I'&&!G.carry){if(G.hand.length){toast('Set down the flats in your arms first');return;}if(G.bub&&G.bub.kind==='pot')hideBub();else showBub(G.potSel,'pot');draw();return;}
+  if(t==='B'&&!G.carry){const o=orderAt(x,y);if(o){
+      // with flats in your arms or a truck waiting, tapping a flat pulls that one; otherwise it brings up the group's sheet
+      if(G.hand.length||G.truck){hideBub();pullCells(o,[[x,y]]);draw();return;}
+      if(G.bub&&G.bub.o===o){hideBub();pickupPlaced(o);}else showBub(o,'bench');draw();}else{hideBub();draw();}return;}
   hideBub();if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){G.pl.path=path;G.pl.job=null;}}draw();
 });
 ov.addEventListener('pointermove',e=>{if(!G||!G.carry||e.pointerType!=='mouse')return;const[sx,sy]=scr(e),pk=pick(sx,sy);if(pk&&tile(pk[0],pk[1])==='B'){aim(pk[0],pk[1]);draw();}});
@@ -824,7 +924,7 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
   if(tl.width!==Math.round(w*dp)||tl.height!==Math.round(h*dp)){tl.width=Math.round(w*dp);tl.height=Math.round(h*dp);}
   const c=tx;c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,w,h);
   const back=2.5,span=30,px=w/span,X=d=>(d-(G.t-back))*px,d0=Math.floor(G.t-back),d1=Math.ceil(G.t-back+span);
-  const bo=G.bub&&G.bub.o,onB=bo&&bo.state==='placed',lv=[46,33,20],yb=58;
+  const bo=G.bub&&G.bub.kind==='bench'?G.bub.o:null,onB=bo&&bo.state==='placed',lv=[46,33,20],yb=58;
   // the temperature band
   for(let d=Math.max(0,d0);d<=Math.min(DAYS-1,d1);d++){const past=d<today(),b=past?G.season.wd[d]:fcDay(d);if(b==null)continue;const v=onB&&!past?zoneTemp(bo.zone,b):b,a=d-today();
     c.globalAlpha=past?.35:a<FIRM?.9:.5;c.fillStyle=TCOL[v];c.fillRect(X(d),lv[v],px+.5,yb-lv[v]);c.globalAlpha=1;
@@ -838,14 +938,14 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
     if(dt.getDate()===1){c.fillStyle='#4b3a26';c.font='800 11px system-ui';c.fillText(MONF[dt.getMonth()].toUpperCase(),x+3,11);}
     else if(d%7===0){c.fillStyle='#8b8574';c.font='700 10px system-ui';c.fillText(dateOf(d),x+3,11);}}
   if(d1>=DAYS){c.fillStyle='#e6dfcd';c.fillRect(X(DAYS),14,w,h);c.fillStyle='#8b8574';c.font='700 10px system-ui';c.fillText('season ends',X(DAYS)+4,40);}
-  // pickups ahead
-  const byDay={};for(const o of placed())if(o.due+1>G.t)byDay[o.due]=(byDay[o.due]||0)+1;
-  c.font='12px system-ui';for(const d in byDay){const x=X(+d+1);if(x<0||x>w)continue;c.fillText('🚚',x-15,yb+17);if(byDay[d]>1){c.fillStyle='#5f4a30';c.font='800 10px system-ui';c.fillText(byDay[d],x-1,yb+17);c.font='12px system-ui';}}
-  // the tapped order: when it's ready, when it's picked up
-  if(bo){const st=status(bo),xr=X(st.R),xd=X(st.D);c.fillStyle=st.c;c.globalAlpha=.85;c.fillRect(X(G.t),yb+7,Math.max(2,xr-X(G.t)),4);c.globalAlpha=1;
-    c.font='15px system-ui';c.fillStyle=crop(bo).col;if(xr<w)c.fillText('✿',xr-7,yb+16);
-    if(xd<w){c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(xd,14);c.lineTo(xd,h);c.stroke();c.setLineDash([]);c.fillStyle='#1d5fd1';c.font='800 10px system-ui';c.fillText('pickup',xd+3,22);}
-    c.fillStyle='#24302a';c.font='800 10px system-ui';c.fillText(onB?ZN[bo.zone]:'Weather',4,h-4);}
+  // pickups ahead: a truck on its day (the one on the clipboard in blue)
+  const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;c.font='12px system-ui';
+  for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const x=X(tr.arr);if(x<-10||x>w+10)continue;
+    if(tr===selT){c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(x,14);c.lineTo(x,h);c.stroke();c.setLineDash([]);}
+    c.fillText('🚚',x-8,yb+17);}
+  // a group's ready day; a crop on the potting sheet: when it would be ready if potted now
+  if(bo){const xr=X(readyAt(bo));c.fillStyle=crop(bo).col;c.font='15px system-ui';if(xr<w)c.fillText('✿',xr-7,yb+16);c.fillStyle='#24302a';c.font='800 10px system-ui';c.fillText(onB?ZN[bo.zone]:'Weather',4,h-4);}
+  if(G.bub&&G.bub.kind==='pot'){const xr=X(G.t+CROPS[G.potSel.crop].need*7);c.fillStyle=CROPS[G.potSel.crop].col;c.font='15px system-ui';if(xr<w)c.fillText('✿',xr-7,yb+16);}
   // today
   const xn=X(G.t);c.fillStyle='#2c3b31';c.fillRect(xn-1,14,2,h-14);c.beginPath();c.moveTo(xn-5,14);c.lineTo(xn+5,14);c.lineTo(xn,20);c.fill();
 }
@@ -858,8 +958,9 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
     if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
-    tick(dt*G.ff/DAY_S);if(G.phase==='week'){hudLive();fc();draw();}}
-  else if(G&&(clipBusy()||zoomBusy()))draw();
+    if(G.truck&&TV.tr===G.truck&&TV.x>-.05){G.truck.pat-=dt;if(G.truck.pat<=0)leaveTruck(G.truck,'timeout');}
+    tick(G.truck?dt*TRUCK_SLOW/DAY_S:ZM.want?0:dt*G.ff/DAY_S);if(G.phase==='week'){hudLive();fc();draw();}}
+  else if(G&&(clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
@@ -867,29 +968,26 @@ requestAnimationFrame(loop);
 function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
 function closeModal(){$('modal').hidden=true;}
 let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
-function finish(){if(G.phase==='done')return;G.phase='done';hideBub();for(const o of placed()){o.state='failed';G.st.failed++;}
-  const s=G.st,tot=(performance.now()-s.real0)/1000,del=s.grades.A+s.grades.B+s.grades.C;
-  const txt=[`Greenhouse prototype results: 3D, continuous days`,`Season ${G.seed} · ${DAY_S.toFixed(1)}s days`,
+function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
+  const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+G.hand.length+G.stage.length,trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
+  const txt=[`Greenhouse prototype results: 3D, trucks`,`Season ${G.seed} · ${DAY_S.toFixed(1)}s days`,
     `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · heating/cooling ${fmt(s.run)}`,
-    `Orders delivered: ${del} (A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C}) · culled ${s.grades.X} · unfinished at season end ${s.failed}`,
-    `Late orders ${s.late} (${s.lateDays} late days in all) · requests that left waiting ${s.expired} · order-days hurt by temperature ${s.hurtDays}`,
-    `Thermostat taps ${s.dialChanges} · orders moved ${s.moves}`,
+    `Trucks: ${trucks} · filled ${s.full} · partly ${s.partial} · left empty ${s.missed} · flats shipped ${s.shipped} of ${s.wanted} wanted (${fill}%), ${s.shippedUnready} not ready`,
+    `Grades shipped: A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C} · flats potted ${s.potted} · left over at the end ${left}`,
+    `Order-days hurt by temperature ${s.hurtDays} · thermostat taps ${s.dialChanges} · groups moved ${s.moves}`,
     `Customers: ${Object.entries(G.cust).map(([k,v])=>`${k} ${v.toFixed(1)}`).join(', ')}`,
-    `Time: ${(tot/60).toFixed(1)} min total`,
-    `Walked ${s.steps} steps · jobs: ${Object.entries(s.acts).map(([k,v])=>`${k} ${v}`).join(', ')}`].join('\n');
-  modal(`<h2>Spring is over</h2><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(START_CASH)}). ${del} orders went out: ${s.grades.A} A, ${s.grades.B} B, ${s.grades.C} C.${s.failed?` ${s.failed} weren’t finished.`:''}</p>
+    `Time: ${(tot/60).toFixed(1)} min total · walked ${s.steps} steps · jobs: ${Object.entries(s.acts).map(([k,v])=>`${k} ${v}`).join(', ')}`].join('\n');
+  modal(`<h2>Spring is over</h2><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(START_CASH)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flats they wanted.</p>
     <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
     <div class="row"><button class="btn go" id="copy">Copy results</button><button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
   $('again').onclick=()=>location.reload();render();}
-function intro(){modal(`<h2>Greenhouse in 3D: heat only</h2><p>One spring, March to May. Time runs on its own, about a minute a week; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
-  <li>The strip at the top is the <b>next four weeks</b>, scrolling as time passes. The coloured band is the weather: ❄ Cold low, 🌡 Warm in the middle, 🔥 Hot high. A week out it’s certain; past that it’s faded and may change. Trucks mark pickups.</li>
-  <li><b>Orders</b> come in as slips pinned to the <b>order board</b> in the headhouse (a red <b>!</b> means one you haven’t read). Each slip shows the shape its flats will take. Orders wait a week. Tap a slip for its work order; <b>Pot up</b> sends your grower to the potting bench to pot the plugs into flats, ready to carry.</li>
-  <li>Tap a <b>bench</b> to line the shape up, <b>⟳</b> (or R) to turn it, and tap the green shape to set it down. Shapes lock together, so pack them well.</li>
-  <li>Three houses, each with two benches and a big <b>thermometer</b>: low and blue is Cold, middle and green is Warm, high and orange is Hot. The ▼ and ▲ on top of it set the house’s cooling and heating, one step either way of the weather; your grower walks over to set it. Heating and cooling cost money while they run.</li>
-  <li>❄ crops are hurt by Hot, 🔥 crops are hurt by Cold, ✿ crops don’t mind. Temperature never changes how fast they grow: each crop takes its set number of weeks.</li>
-  <li>Each order’s pickup is a day or three after it would finish if you set it down the day it arrived. Wait too long and it’ll be late: it still goes out when it’s ready, a little lower in grade for each day.</li>
-  <li>The circle on an order fills as it grows: <b style="color:#2f8a4e">green</b> a day or more to spare, <b style="color:#d39a12">amber</b> just in time, <b style="color:#c8402f">red</b> late.</li></ul>
+function intro(){modal(`<h2>Greenhouse in 3D: trucks</h2><p>One spring, March to May. Time runs on its own, about a minute a week; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
+  <li><b>Trucks</b> come to the door to pick up flats. The <b>order board</b> in the headhouse shows the coming pickups (a red <b>!</b> means a new one). Tap the board to look closer: each slip shows what the truck wants and a bar for how well what you’re growing covers it, green ready in time, amber at risk, grey still time to pot, red too late.</li>
+  <li>Tap the <b>potting bench</b> to pot a new group: pick a crop and one of the shapes, then <b>Pot up</b>. Each crop takes its set number of weeks. Set the group down on a bench; shapes lock together.</li>
+  <li>When a truck arrives, groups it wants show a <b>bubble</b> with their crop and count. Tap a bubble to pull what the truck needs from that group, or tap single flats to choose which ones. You can carry ${HAND_CAP}. Then tap the truck to hand them over. Trucks won’t wait forever; while one waits the clock slows to a crawl.</li>
+  <li>Not-ready flats can go on the truck too, but for a fraction of their worth. The <b>load-out cart</b> by the door holds ${STAGE_CAP} flats you can stage ahead of time.</li>
+  <li>Three houses, each with a big <b>thermometer</b>: low and blue is Cold, middle and green Warm, high and orange Hot. ▼ and ▲ on top set cooling and heating, one step either way of the weather. ❄ crops are hurt by Hot, 🔥 crops by Cold; hurt plants lose grade.</li></ul>
   <div class="row"><button class="btn go" id="go">Start spring</button></div>`);
   $('go').onclick=()=>{closeModal();newGame(num('seed',1));size();render();};}
 addEventListener('resize',()=>{if(G){size();fc();draw();}});
