@@ -461,7 +461,9 @@ function draw(){
   if(G.bub&&G.bub.kind==='inc'&&G.bub.o.cells)for(const[x,y]of G.bub.o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.3,wz(y)),SC(1,.6,1)),{over:[.11,.37,.82,.25]});
   const gc=ghost();if(gc){const ok=ghostOK(),c=ok?[.18,.6,.3]:[.8,.25,.18];for(const[x,y]of gc)if(x>=0&&y>=0&&x<W&&y<H)drawMesh(CUBE,MM(TR(wx(x),BH+.35,wz(y)),SC(.92,.7,.92)),{over:[...c,.45]});}
   gl.depthMask(true);gl.disable(gl.BLEND);
-  overlay(base,now);
+  drawClip(now);ox.clearRect(0,0,VW,VH);ox.save();
+  if(CLIP.poly){ox.beginPath();ox.rect(0,0,VW,VH);CLIP.poly.forEach((p,i)=>i?ox.lineTo(p[0],p[1]):ox.moveTo(p[0],p[1]));ox.closePath();ox.clip('evenodd');}
+  overlay(base,now);ox.restore();
 }
 
 // ---- the 2D layer: labels, badges, thermostat buttons, effects ----
@@ -504,6 +506,159 @@ function placeRot(){const b=document.getElementById('rotb');if(!G||!G.carry||G.p
   if(gc){const bx=cellsBox(gc,BH+.5);x=bx.x1+6;y=bx.y0-46;}else{const c=proj(wx(G.pl.x),3.2,wz(G.pl.y));x=c?c[0]+14:10;y=c?c[1]-40:10;}
   x=Math.min(VW-48,Math.max(4,x));y=Math.min(VH-48,Math.max(4,y));b.style.left=x+'px';b.style.top=y+'px';b.hidden=false;}
 
+// ============ the clipboard: a work-order sheet brought up into view when you tap an order ============
+// It lives in its own camera space (as if held up in front of you), drawn over the greenhouse after the depth buffer is cleared.
+// The paper is a 2D canvas drawn like a printed form filled in by hand, uploaded as a texture.
+const PW=720,PH=930,pcv=document.createElement('canvas');pcv.width=PW;pcv.height=PH;const pcx=pcv.getContext('2d');
+const CB={px0:-.46,px1:.46,py0:-.64,py1:.55,pz:.021},CFOV=.6;
+const HAND="'Caveat','Bradley Hand','Segoe Print','Chalkboard SE','Comic Neue','Comic Sans MS','Marker Felt',cursive",INK='#22356e',RED='#c0392b',PENCIL='#6b675e';
+let CLIP={o:null,kind:null,t:0,want:0,side:1,last:0,drawn:0,M:null,poly:null,btn:[]},PT,PLOC={},PUNI={},PAPER,PTEX,BOARD;
+function initClip(){
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;};
+  PT=gl.createProgram();
+  gl.attachShader(PT,sh(gl.VERTEX_SHADER,`attribute vec3 p;attribute vec2 uv;uniform mat4 vp,m;varying vec2 vUV;varying float vZ;void main(){vUV=uv;vZ=p.z;gl_Position=vp*m*vec4(p,1.);}`));
+  gl.attachShader(PT,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D tex;varying vec2 vUV;varying float vZ;
+    void main(){vec4 c=texture2D(tex,vUV);float s=1.-.05*vUV.y-(vZ-${CB.pz.toFixed(3)})*1.5;gl_FragColor=vec4(c.rgb*s,1.);}`));
+  gl.linkProgram(PT);PLOC.p=gl.getAttribLocation(PT,'p');PLOC.uv=gl.getAttribLocation(PT,'uv');for(const u of['vp','m','tex'])PUNI[u]=gl.getUniformLocation(PT,u);
+  // the sheet: a fine grid so the bottom corner can lift a little
+  const P=[],U=[],nx=12,ny=14,pt=(i,j)=>{const u=i/nx,v=j/ny,x=CB.px0+u*(CB.px1-CB.px0),y=CB.py1-v*(CB.py1-CB.py0),cu=Math.max(0,(u-.55)/.45),cv=Math.max(0,(v-.7)/.3);return[[x,y,CB.pz+.05*cu*cu*cv*cv],[u,v]];};
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);for(const q of[a,b,c,a,c,d]){P.push(...q[0]);U.push(...q[1]);}}
+  const mk=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return b;};
+  PAPER={bp:mk(P),bu:mk(U),count:P.length/3};
+  PTEX=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,PTEX);
+  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  // the board and its clip, in the ordinary shader
+  const b=new Mesh(),metal=hx('#b9bec4');
+  b.add(GEO.box,SC(1,1.36,.035),hx('#b07a45'),.08);
+  b.add(GEO.box,MM(TR(0,.6,.03),SC(.46,.16,.03)),metal,.6);
+  b.add(GEO.box,MM(TR(0,.645,.065),RX(.35),SC(.36,.07,.025)),metal.map(v=>v*.9),.7);
+  b.add(cyl(.03,.03,.4,12,false),MM(TR(-.2,.6,.05),RZ(-Math.PI/2)),metal.map(v=>v*.8),.7);
+  for(const dx of[-.17,.17])b.add(GEO.sph,MM(TR(dx,.56,.047),SC(.022,.022,.012)),hx('#8d9399'),.5);
+  BOARD=b.up();
+}
+const easeO=t=>1-Math.pow(1-t,3);
+function clipLayout(){const tall=VW/VH<1.05;
+  if(tall){const Wp=Math.min(VW*.94,VH*.74/1.36),Hp=Wp*1.36;return{Hp,cx:VW/2,cy:VH-Hp/2-8,rz:-.015};}
+  const Hp=Math.min(VH*.9,VW*.4*1.36),Wp=Hp/1.36;return{Hp,cx:CLIP.side>0?VW-Wp/2-VW*.035:Wp/2+VW*.035,cy:VH/2+VH*.015,rz:CLIP.side>0?.035:-.035};}
+function clipMatrix(){const L=clipLayout(),d=3,ppu=VH/(2*d*Math.tan(CFOV/2)),s=L.Hp/ppu/1.36,e=easeO(CLIP.t);
+  const x=(L.cx-VW/2)/ppu,y=(VH/2-L.cy)/ppu-(1-e)*(VH/ppu*.5+L.Hp/ppu*.7);
+  return MM(TR(x,y,-d),RZ(L.rz+(1-e)*.3*CLIP.side),RX(-.08-(1-e)*.7),SC(s,s,s));}
+function openClip(o,kind){const bx=cellsBox(o.cells,BH),side=(bx.x0+bx.x1)/2>VW/2?-1:1;
+  if(CLIP.t>0&&side!==CLIP.side)CLIP.t=0;CLIP.o=o;CLIP.kind=kind;CLIP.side=side;CLIP.want=1;CLIP.drawn=0;}
+function closeClip(){CLIP.want=0;}
+const clipBusy=()=>CLIP.t!==CLIP.want;
+function drawClip(now){const ms=performance.now(),dt=CLIP.last?Math.min(.1,(ms-CLIP.last)/1000):0;CLIP.last=ms;
+  if(CLIP.t<CLIP.want)CLIP.t=Math.min(CLIP.want,CLIP.t+dt/.32);else if(CLIP.t>CLIP.want)CLIP.t=Math.max(CLIP.want,CLIP.t-dt/.22);
+  const o=CLIP.o;if(o&&CLIP.want&&(CLIP.kind==='bench'?o.state!=='placed':!G.inc.includes(o))){hideBub();}
+  if(CLIP.t<=0||!o){CLIP.M=null;CLIP.poly=null;return;}
+  if(ms-CLIP.drawn>250){drawPaper();CLIP.drawn=ms;gl.bindTexture(gl.TEXTURE_2D,PTEX);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pcv);}
+  const M=clipMatrix(),cVP=persp(CFOV,VW/VH,.1,30),PV=mul(cVP,M);CLIP.M=M;
+  CLIP.poly=[[-.5,-.68],[.5,-.68],[.5,.74],[-.5,.74]].map(([x,y])=>{const q=xf(PV,[x,y,0,1]);return[(q[0]/q[3]*.5+.5)*VW,(1-(q[1]/q[3]*.5+.5))*VH];});
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,cVP);gl.uniform3fv(UNI.eye,[0,0,0]);
+  // a soft shadow behind, then the board
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  drawMesh(CUBE,MM(M,TR(.05,-.06,-.12),SC(1.06,1.4,.01)),{over:[0,0,0,.22*easeO(CLIP.t)]});
+  gl.depthMask(true);gl.disable(gl.BLEND);
+  drawMesh(BOARD,M);
+  // the sheet
+  for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
+  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,cVP);gl.uniformMatrix4fv(PUNI.m,false,M);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,PTEX);gl.uniform1i(PUNI.tex,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,PAPER.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,PAPER.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.TRIANGLES,0,PAPER.count);gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);
+  gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);
+}
+// a screen point on the clipboard: where it falls on the sheet, in sheet pixels (null when it misses the board)
+function clipHit(sx,sy){if(!CLIP.M||CLIP.t<.5||!CLIP.want)return null;const th=Math.tan(CFOV/2),a=VW/VH,nx=sx/VW*2-1,ny=1-sy/VH*2;
+  const Mi=inv(CLIP.M),o=xf(Mi,[0,0,0,1]),d=xf(Mi,[nx*th*a,ny*th,-1,0]);if(Math.abs(d[2])<1e-9)return null;const t=(CB.pz-o[2])/d[2];if(t<0)return null;
+  const x=o[0]+d[0]*t,y=o[1]+d[1]*t;if(Math.abs(x)>.5||y<-.68||y>.74)return null;
+  return{u:(x-CB.px0)/(CB.px1-CB.px0)*PW,v:(CB.py1-y)/(CB.py1-CB.py0)*PH};}
+// sheet pixels back to the screen (used by the tests)
+function clipToScreen(u,v){if(!CLIP.M)return null;const PV=mul(persp(CFOV,VW/VH,.1,30),CLIP.M),x=CB.px0+u/PW*(CB.px1-CB.px0),y=CB.py1-v/PH*(CB.py1-CB.py0),q=xf(PV,[x,y,CB.pz,1]);return[(q[0]/q[3]*.5+.5)*VW,(1-(q[1]/q[3]*.5+.5))*VH];}
+function clipTap(h){const b=CLIP.btn.find(r=>h.u>=r.x&&h.u<=r.x+r.w&&h.v>=r.y&&h.v<=r.y+r.h);if(!b)return;const o=CLIP.o,kind=CLIP.kind;
+  hideBub();if(b.id==='pick'){if(kind==='inc')take(o);else pickupPlaced(o);}render();}
+
+// ---- the sheet itself ----
+let PBG=null;
+function paperBG(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');x.fillStyle='#fbf8ef';x.fillRect(0,0,PW,PH);
+  let s=7;const r=()=>{s=(s*16807)%2147483647;return(s-1)/2147483646;};
+  for(let i=0;i<1400;i++){x.fillStyle=`rgba(120,105,80,${.03+r()*.05})`;x.fillRect(r()*PW,r()*PH,1+r()*2,1);}
+  const g=x.createLinearGradient(0,0,0,40);g.addColorStop(0,'rgba(60,50,30,.28)');g.addColorStop(1,'rgba(60,50,30,0)');x.fillStyle=g;x.fillRect(0,0,PW,40);return c;}
+function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind,cr=CROPS[o.crop],onBench=kind==='bench';
+  if(!PBG)PBG=paperBG();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(PBG,0,0);c.textBaseline='alphabetic';c.textAlign='left';
+  const L=44,R=PW-44,label=(t,x,y)=>{c.fillStyle='#958e7b';c.font='800 16px system-ui';try{c.letterSpacing='2px';}catch(e){}c.fillText(t,x,y);try{c.letterSpacing='0px';}catch(e){}};
+  const rule=(y)=>{c.strokeStyle='#d8d0bb';c.lineWidth=2;c.beginPath();c.moveTo(L,y);c.lineTo(R,y);c.stroke();};
+  const hand=(t,x,y,sz,col,w=400,max=0)=>{let f=sz;c.font=`${w} ${f}px ${HAND}`;if(max)while(c.measureText(t).width>max&&f>14){f-=1;c.font=`${w} ${f}px ${HAND}`;}c.fillStyle=col;c.fillText(t,x,y);return c.measureText(t).width;};
+  // header
+  label('WORK ORDER',L,44);c.textAlign='right';label('No. '+(140+o.id),R,44);c.textAlign='left';rule(56);
+  hand(cr.n,L,118,56,INK,700,440);
+  const cells=onBench?o.cells:o.shape,n=cells.length;hand(`${n} flat${n===1?'':'s'} · for ${o.cust}`,L,164,30,INK,400,440);
+  // the order's shape, in the crop's colour
+  {const mx=Math.min(...cells.map(a=>a[0])),my=Math.min(...cells.map(a=>a[1])),w=Math.max(...cells.map(a=>a[0]))-mx+1,h=Math.max(...cells.map(a=>a[1]))-my+1,cs=Math.min(34,120/Math.max(w,h)),ox0=R-w*cs-6,oy0=72+(120-h*cs)/2;
+    for(const[x,y]of cells){c.fillStyle=cr.col;c.fillRect(ox0+(x-mx)*cs+2,oy0+(y-my)*cs+2,cs-4,cs-4);c.strokeStyle='#2c2a26';c.lineWidth=2;c.strokeRect(ox0+(x-mx)*cs+2,oy0+(y-my)*cs+2,cs-4,cs-4);}}
+  rule(186);
+  // likes: three printed boxes, marked by hand
+  label('LIKES',L,214);
+  const bw=(R-L-24)/3;for(let v=0;v<3;v++){const x=L+v*(bw+12),y=226,e=tempEffect(cr,v);c.strokeStyle='#cfc6ae';c.lineWidth=2;c.strokeRect(x,y,bw,62);
+    c.fillStyle=TCOL[v];c.font='700 24px system-ui';c.fillText(`${TICON[v]} ${TEMPS[v]}`,x+12,y+40);
+    const mx=x+bw-34,my=y+31;c.lineCap='round';c.lineWidth=5;
+    if(e.dmg){c.strokeStyle=RED;c.beginPath();c.moveTo(mx-12,my-13);c.lineTo(mx+12,my+11);c.moveTo(mx+12,my-13);c.lineTo(mx-11,my+12);c.stroke();hand('hurts',x+bw-74,y+86,22,RED);}
+    else{c.strokeStyle=e.rate<0?PENCIL:INK;c.beginPath();c.moveTo(mx-12,my);c.lineTo(mx-3,my+11);c.lineTo(mx+14,my-14);c.stroke();
+      if(e.rate>0)hand('faster',x+bw-82,y+86,22,INK);else if(e.rate<0)hand('slower',x+bw-82,y+86,22,PENCIL);}}
+  // this week
+  label('THIS WEEK',L,336);
+  if(onBench){const v=zoneTemp(o.zone,wxNow()),e=tempEffect(cr,v),a=`${ZN[o.zone]} zone is ${TEMPS[v]}`;const w=hand(a,L,376,32,INK,400,330);
+    hand(e.dmg?`— ${e.why}, hurting it`:e.rate>0?'— growing faster':e.rate<0?'— growing slower':'— growing normally',L+w+12,376,32,e.dmg?RED:e.rate>0?'#2f8a4e':INK,400,R-L-w-12);}
+  else hand('Waiting on Incoming — not growing yet',L,376,32,PENCIL,400,R-L);
+  // schedule: the season's weeks, a bar from now to the week it's ready, the truck at pickup
+  label('SCHEDULE',L,422);
+  const cw=(R-L)/WEEKS,X=w=>L+(w-1)*cw,gy0=434,gy1=598,cur=Math.min(G.week,WEEKS);
+  for(let w=1;w<=WEEKS;w++){const x=X(w);
+    if(w<G.week){c.save();c.beginPath();c.rect(x,gy0,cw,gy1-gy0);c.clip();c.strokeStyle='#e2dccb';c.lineWidth=2;for(let k=-140;k<cw;k+=11){c.beginPath();c.moveTo(x+k,gy1);c.lineTo(x+k+140,gy0);c.stroke();}c.restore();}
+    c.strokeStyle='#e4ddca';c.lineWidth=1.5;c.beginPath();c.moveTo(x,gy0);c.lineTo(x,gy1);c.stroke();
+    c.fillStyle=w<G.week?'#bdb6a2':'#6f6958';c.font='700 18px system-ui';c.textAlign='center';c.fillText(String(w),x+cw/2,gy0+22);
+    // the forecast this sheet's plants will feel (with the thermostat as it's set), as far ahead as it's known
+    const d=w-G.week;if(d>=0&&d<4){const t=onBench?Math.max(0,Math.min(2,fcBase(w)+DIAL[G.dial[o.zone]].d)):fcBase(w);c.globalAlpha=d>=2?.55:1;
+      c.fillStyle=TCOL[t];c.beginPath();c.arc(x+cw/2,gy0+50,15,0,7);c.fill();c.font='15px system-ui';c.fillStyle='#fff';c.fillText(TICON[t],x+cw/2,gy0+56);c.globalAlpha=1;
+      if(d>=2){c.fillStyle=PENCIL;c.font='700 13px system-ui';c.fillText('?',x+cw/2+16,gy0+42);}}
+    c.textAlign='left';}
+  c.strokeStyle='#e4ddca';c.beginPath();c.moveTo(R,gy0);c.lineTo(R,gy1);c.stroke();
+  // this week, circled
+  c.strokeStyle=INK;c.lineWidth=3;c.beginPath();c.ellipse(X(cur)+cw/2,gy0+15,cw*.42,15,-.08,0,6.6);c.stroke();
+  const RW=onBench?status(o).R:G.week+Math.ceil(cr.need)-1,st=status(o,RW),fin=RW<99;
+  const bx0=X(cur)+(onBench?(G.wkFrac||0)*cw:0),bx1=RW<G.week?X(cur)+cw*.55:Math.min(R+8,X(Math.min(RW,WEEKS))+cw),by=gy0+80,bh=30;
+  // a highlighter stroke with a slightly ragged edge
+  c.globalAlpha=.6;c.fillStyle=st.c;c.beginPath();c.moveTo(bx0,by+3);let s9=o.id*7+3;const jr=()=>{s9=(s9*9301+49297)%233280;return s9/233280;};
+  for(let x=bx0;x<=bx1;x+=14)c.lineTo(Math.min(x,bx1),by+jr()*4);c.lineTo(bx1,by+bh-2);for(let x=bx1;x>=bx0;x-=14)c.lineTo(Math.max(x,bx0),by+bh-jr()*4);c.closePath();c.fill();c.globalAlpha=1;
+  if(fin&&RW<=WEEKS){c.font='30px system-ui';c.textAlign='center';c.fillStyle=cr.col;c.fillText('✿',bx1-cw/2,by+bh-5);c.textAlign='left';}
+  else{c.fillStyle=st.c;c.beginPath();c.moveTo(R+8,by-4);c.lineTo(R+24,by+bh/2);c.lineTo(R+8,by+bh+4);c.fill();}
+  // pickup: a dashed red line at the end of the pickup week, the truck under it
+  {const dw=Math.min(Math.max(o.due,1),WEEKS),lx=X(dw)+cw;c.strokeStyle=RED;c.lineWidth=3;c.setLineDash([9,7]);c.beginPath();c.moveTo(lx,gy0-6);c.lineTo(lx,gy1+6);c.stroke();c.setLineDash([]);
+    c.font='30px system-ui';c.textAlign='center';c.fillText('🚚',X(dw)+cw/2,gy1-4);c.textAlign='left';
+    const pw=hand('pickup',0,-100,22,RED);hand('pickup',Math.max(L,Math.min(R-pw,lx-pw-8)),gy1+30,22,RED);}
+  // the sentence that says it plainly
+  const lead=onBench?'':'Set down Warm now: ';
+  const msg=!fin?'won’t finish this season':RW<G.week?'ready now — goes out this week':`ready end of wk ${RW}`+(st.k==='late'?` — ${RW-o.due} wk late`:st.k==='just'?' — just in time':` — ${o.due-RW} wk to spare`);
+  hand(lead?lead+msg:msg.charAt(0).toUpperCase()+msg.slice(1),L,668,34,st.c,700,R-L);
+  rule(690);
+  // growth so far and the grade it's heading for
+  label('GROWN',L,718);const f=Math.min(1,(o.prog||0)/(o.need??cr.need));c.strokeStyle='#b9b09a';c.lineWidth=2;c.strokeRect(L,730,340,30);c.fillStyle=cr.col;c.globalAlpha=.75;c.fillRect(L+3,733,334*f,24);c.globalAlpha=1;
+  hand(`${Math.round(f*100)}%`,L+352,756,32,INK);
+  hand(`Pays ${fmt(o.price)} at grade B · ${cr.need} wk crop`,L,804,26,PENCIL,400,420);
+  if(onBench){const g=proj_g(o);label('HEADING FOR',R-170,718);c.strokeStyle=RED;c.lineWidth=4;c.beginPath();c.ellipse(R-72,768,52,44,.1,0,6.5);c.stroke();
+    c.textAlign='center';hand(g==='X'?'cull':g,R-72,792,g==='X'?36:66,RED,700);c.textAlign='left';}
+  else{label('ARRIVED',R-170,718);hand(`wk ${o.arr??G.week}`,R-170,762,36,INK);}
+  // stamps
+  const stamp=(t,x,y)=>{c.save();c.translate(x,y);c.rotate(-.16);c.globalAlpha=.8;c.strokeStyle=RED;c.lineWidth=4;c.font='900 28px system-ui';const w=c.measureText(t).width+28;c.strokeRect(-w/2,-26,w,46);c.fillStyle=RED;c.textAlign='center';c.fillText(t,0,8);c.restore();};
+  if(o.late)stamp(`${o.late} WK LATE`,R-120,312);else if(!onBench&&o.exp<=G.week)stamp('LAST WEEK TO TAKE IT',R-170,312);
+  // two printed buttons
+  CLIP.btn=[{id:'pick',x:L,y:836,w:400,h:74},{id:'close',x:L+420,y:836,w:R-L-420,h:74}];
+  for(const b of CLIP.btn){const pk=b.id==='pick',col=pk?'#2f7a48':'#7a7466';c.fillStyle=pk?'rgba(47,122,72,.1)':'rgba(0,0,0,.04)';c.fillRect(b.x,b.y,b.w,b.h);c.strokeStyle=col;c.lineWidth=4;c.strokeRect(b.x,b.y,b.w,b.h);
+    c.fillStyle=col;c.font='900 30px system-ui';c.textAlign='center';c.fillText(pk?(onBench?'PICK UP & MOVE':'PICK UP'):'CLOSE',b.x+b.w/2,b.y+48);c.textAlign='left';}
+}
+
+try{for(const w of[400,700]){const f=new FontFace('Caveat',`url(https://cdn.jsdelivr.net/npm/@fontsource/caveat@5/files/caveat-latin-${w}-normal.woff2)`,{weight:String(w)});f.load().then(x=>{document.fonts.add(x);CLIP.drawn=0;}).catch(()=>{});}}catch(e){}
+
 // ============ info bubble (no menus: tap once to read, again to act) ============
 const $=id=>document.getElementById(id);
 function showBub(o,kind){const c=CROPS[o.crop];G.bub={o,kind};let h;
@@ -511,14 +666,14 @@ function showBub(o,kind){const c=CROPS[o.crop];G.bub={o,kind};let h;
   else{const sc=sched(o),g=proj_g(o),v=zoneTemp(o.zone,wxNow()),e=tempEffect(c,v);
     const st=status(o),rd=st.R;
     h=`<b>${c.n}</b> for ${o.cust}<br>${o.late?`<b>${o.late} wk late</b>: picked up as soon as it’s ready.`:`Picked up at the end of week ${o.due}: <b>${o.due-G.week+1} growing week${o.due-G.week+1===1?'':'s'} left</b> (the circle).`}<br>Ready <b style="color:${st.c}">${rd<G.week?'now':`at the end of week ${rd}`}</b> with this zone’s forecast and thermostat${st.k==='late'?`: <span class="r">${rd-o.due} wk late</span>`:st.k==='just'?': just in time':`: ${o.due-rd} wk to spare`}. Grown ${Math.round(Math.min(1,o.prog/o.need)*100)}%.<br>${LIKES[c.temp]}<br>${ZN[o.zone]} zone is <b style="color:${TCOL[v]}">${TEMPS[v]}</b> this week${e.dmg?`: <span class="r">${e.why}</span>`:e.rate>0?': growing faster':''}<br>Heading for grade <span class="gr g${g}">${g==='X'?'cull':g}</span><div class="h">Tap again to pick it up and move it</div>`;}
-  fc();const b=$('bub');b.innerHTML=h;b.hidden=false;const bx=cellsBox(o.cells,BH);
-  let x=bx.x0,y=bx.y1+6;if(y+b.offsetHeight>VH-4)y=bx.y0-b.offsetHeight-40;x=Math.max(4,Math.min(VW-b.offsetWidth-4,x));b.style.left=x+'px';b.style.top=Math.max(4,y)+'px';}
-function hideBub(){const had=G&&G.bub;if(G)G.bub=null;$('bub').hidden=true;if(had)fc();}
+  fc();openClip(o,kind);}
+function hideBub(){const had=G&&G.bub;if(G)G.bub=null;$('bub').hidden=true;closeClip();if(had)fc();}
 
 // ============ input ============
 const inR=(r,x,y)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
 function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
 ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy]=scr(e);
+  const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   for(const k in G.thR||{}){const R0=G.thR[k];if(inR(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inR(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
   const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
   if(G.carry){
@@ -553,7 +708,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
     else if(p.path.length){const[tx,ty]=p.path[0],dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx;p.y=ty;p.path.shift();G.st.steps++;G.st.wkSteps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
     G.timer-=dt;grow(dt/TIMER);if(Math.floor(G.timer*4)!==Math.floor((G.timer+dt)*4))hudLive();if(G.timer<=0){G.timer=0;endWeek();}
-    draw();}
+    draw();}else if(G&&clipBusy())draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
@@ -590,7 +745,7 @@ function intro(){modal(`<h2>Greenhouse in 3D: heat only</h2><p>One spring, ${WEE
   $('go').onclick=()=>{closeModal();newGame(num('seed',1));size();render();};}
 addEventListener('resize',()=>{if(G){size();draw();}});
 if(!gl){document.getElementById('mbox').innerHTML='<h2>3D isn’t available</h2><p>This browser has 3D graphics (WebGL) turned off or unavailable.</p>';document.getElementById('modal').hidden=false;}
-else{initGL();buildScene();intro();}
+else{initGL();buildScene();initClip();intro();}
 window.__G=()=>G;
 </script>
 </body>
