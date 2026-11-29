@@ -430,7 +430,7 @@ function buildScene(){
   p.add(cyl(.5,.5,.04,16,true),MM(TR(0,2.14,0)),hat,.1);p.add(cyl(.22,.18,.2,12,true),MM(TR(0,2.16,0)),hat,.1);
   PERSON=p.up();
   CUBE=new Mesh().add(GEO.box,I4(),[1,1,1]).up();
-  PIN=new Mesh().add(GEO.sph,I4(),hx('#d23b2e'),.7).up();
+  PIN=new Mesh().add(GEO.sph2,I4(),hx('#d23b2e'),.7).up();
 }
 
 // ---- camera: fixed, framed so the whole house fits; from the side on wide screens, from the door end on tall ones ----
@@ -445,7 +445,7 @@ function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=s
   const fit=d=>{const e=[tgt[0]+dir[0]*d,tgt[1]+dir[1]*d,tgt[2]+dir[2]*d],vp=mul(persp(fov,VW/VH,1,400),look(e,tgt,[0,1,0]));
     return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&Math.abs(q[0]/q[3])<.95&&q[1]/q[3]>-.95&&q[1]/q[3]<.82;});};
   let lo=5,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
-  EYE=[tgt[0]+dir[0]*hi,tgt[1]+dir[1]*hi,tgt[2]+dir[2]*hi];OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));
+  EYE=[tgt[0]+dir[0]*hi,tgt[1]+dir[1]*hi,tgt[2]+dir[2]*hi];OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};
   gl.viewport(0,0,glc.width,glc.height);
   T=Math.max(14,Math.abs(proj(1,BH,0)[0]-proj(0,BH,0)[0])); // pixels per tile at the house centre
 }
@@ -471,7 +471,27 @@ function isoCam(){const tall=VW/VH<1.05,yaw=tall?.32:Math.PI/4,pitch=tall?.98:Ma
   EYE=tgt.map((v,i)=>v+dir[i]*80);const V=look(EYE,tgt,[0,1,0]);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2]){const v=xf(V,[x,y,z,1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
   y1+=(y1-y0)*.14;y0-=(y1-y0)*.05;let w=(x1-x0)*1.04,h=(y1-y0)*1.04;const a=VW/VH;if(w/h>a)h=w/a;else w=h*a;const cx=(x0+x1)/2,cy=(y0+y1)/2;
-  VPm=mul(ortho(cx-w/2,cx+w/2,cy-h/2,cy+h/2,1,300),V);}
+  VPm=mul(ortho(cx-w/2,cx+w/2,cy-h/2,cy+h/2,1,300),V);
+  // the same view as a very long lens from far off, which the zoom starts from
+  const tc=xf(inv(V),[cx,cy,-80,1]),far=1500;BASE={vp:VPm,eye:EYE.slice(),ortho:1,tgt:[tc[0],tc[1],tc[2]],far:[tc[0]+dir[0]*far,tc[1]+dir[1]*far,tc[2]+dir[2]*far],fov:2*Math.atan(h/2/far)};}
+// ---- zooming in on the order board ----
+let BASE=null;const ZM={t:0,want:0,last:0};
+const zoomIn=()=>{ZM.want=1;hideBub();};
+function zoomOut(){if(!ZM.want)return;ZM.want=0;hideBub();for(const o of G.inc)o.seen=1;}
+const zoomBusy=()=>ZM.t!==ZM.want||(ZM.t>0&&Math.abs((ZM.s||0)-(CLIP.want&&VW/VH>1.05?1:0))>.002);
+function camUpdate(){const ms=performance.now(),dt=ZM.last?Math.min(.1,(ms-ZM.last)/1000):0;ZM.last=ms;
+  if(ZM.t<ZM.want)ZM.t=Math.min(1,ZM.t+dt/.45);else if(ZM.t>ZM.want)ZM.t=Math.max(0,ZM.t-dt/.4);
+  if(!BASE)return;if(ZM.t<=0){VPm=BASE.vp;EYE=BASE.eye;return;}
+  // close up: square on to the cork, filling the screen with a little margin
+  const M=boardM(),c=xf(M,[0,2.35,0,1]),nr=xf(M,[0,0,1,0]),up0=xf(M,[0,1,0,0]),nl=Math.hypot(nr[0],nr[1],nr[2]),n=[nr[0]/nl,nr[1]/nl,nr[2]/nl],ul=Math.hypot(up0[0],up0[1],up0[2]),up=[up0[0]/ul,up0[1]/ul,up0[2]/ul];
+  const F=.6,tn=Math.tan(F/2),a=VW/VH,bw=3.1*1.2,bh=2.14*1.2,d=Math.max(bh/2*1.12/tn,bw/2*1.08/(tn*a));
+  // with a work order up on a wide screen, pull back and slide so the whole board sits in the left part, beside the clipboard
+  ZM.s=(ZM.s||0)+((CLIP.want&&a>1.05?1:0)-(ZM.s||0))*Math.min(1,dt*8);let dd=d;
+  if(ZM.s>.001){const d2=Math.max(bh/2*1.12/tn,bw/2*1.06/(tn*a*.56));dd=d+(d2-d)*ZM.s;const rv=xf(M,[1,0,0,0]),rl=Math.hypot(rv[0],rv[1],rv[2]),sh=ZM.s*.2*2*dd*tn*a;for(let i=0;i<3;i++)c[i]+=rv[i]/rl*sh;}
+  const ce=[c[0]+n[0]*dd,c[1]+n[1]*dd,c[2]+n[2]*dd],e=ZM.t<.5?2*ZM.t*ZM.t:1-Math.pow(-2*ZM.t+2,2)/2,L=(x,y)=>x+(y-x)*e;
+  const e0=BASE.ortho?BASE.far:BASE.eye,eye=[0,1,2].map(i=>L(e0[i],ce[i])),tgt=[0,1,2].map(i=>L(BASE.tgt[i],c[i])),upv=[0,1,2].map(i=>L(i===1?1:0,up[i]));
+  const fov=Math.exp(L(Math.log(BASE.fov),Math.log(F))),dist=Math.hypot(eye[0]-tgt[0],eye[1]-tgt[1],eye[2]-tgt[2]);
+  VPm=mul(persp(fov,a,Math.max(.2,dist*.05),dist*3+100),look(eye,tgt,upv));EYE=eye;}
 // ---- the order board ----
 // it leans back a little, like an easel, so it reads from above too
 function boardM(){return MM(TR(wx(OBD.c[0]),0,wz(OBD.c[1])),RY(OBYAW),RX(-.28),SC(1.2,1.2,1.2));}
@@ -482,12 +502,12 @@ function slipM(o){const[x,y]=SLOTXY[o.slot],sel=G.bub&&G.bub.o===o;return MM(boa
 const SW=256,SH=272,scv=document.createElement('canvas');scv.width=SW*3;scv.height=SH*2;const scx=scv.getContext('2d');let STEX=null,SLIPQ=null,slipSig='';
 function drawSlips(){const c=scx;c.setTransform(1,0,0,1,0,0);
   for(const o of G.inc){if(o.slot<0)continue;const x0=(o.slot%3)*SW,y0=Math.floor(o.slot/3)*SH,cr=CROPS[o.crop],last=o.exp-G.t<=1;
-    c.fillStyle='#fffdf4';c.fillRect(x0,y0,SW,SH);c.fillStyle=cr.col;c.fillRect(x0,y0+34,SW,10);
-    c.fillStyle='#2c2a26';c.font='800 26px system-ui';c.textAlign='center';c.fillText(cr.n,x0+SW/2,y0+28);
-    const s=o.shape,w=Math.max(...s.map(a=>a[0]))+1,h=Math.max(...s.map(a=>a[1]))+1,cs=Math.min(52,170/Math.max(w,h)),ox0=x0+(SW-w*cs)/2,oy0=y0+56+(176-h*cs)/2;
+    c.fillStyle='#fffdf4';c.fillRect(x0,y0,SW,SH);c.fillStyle=cr.col;c.fillRect(x0,y0+74,SW,8);
+    c.fillStyle='#2c2a26';let f=28;c.font=`800 ${f}px system-ui`;while(c.measureText(cr.n).width>SW-24&&f>16){f--;c.font=`800 ${f}px system-ui`;}c.textAlign='center';c.fillText(cr.n,x0+SW/2,y0+64);
+    const s=o.shape,w=Math.max(...s.map(a=>a[0]))+1,h=Math.max(...s.map(a=>a[1]))+1,cs=Math.min(46,140/Math.max(w,h)),ox0=x0+(SW-w*cs)/2,oy0=y0+92+(142-h*cs)/2;
     for(const[a,b]of s){c.fillStyle=cr.col;c.fillRect(ox0+a*cs+3,oy0+b*cs+3,cs-6,cs-6);c.strokeStyle='#2c2a26';c.lineWidth=4;c.strokeRect(ox0+a*cs+3,oy0+b*cs+3,cs-6,cs-6);}
-    c.fillStyle=last?'#c0392b':'#6b675e';c.font=`${last?800:600} 22px system-ui`;c.fillText(last?'LAST DAY':o.cust.split(' ')[0].replace(/'s$/,''),x0+SW/2,y0+SH-14);c.textAlign='left';
-    if(!o.seen){c.fillStyle='#e8b923';c.beginPath();c.arc(x0+SW-22,y0+64,14,0,7);c.fill();}
+    c.fillStyle=last?'#c0392b':'#6b675e';c.font=`${last?800:600} 22px system-ui`;{const t=last?'LAST DAY':o.cust;let g=22;c.font=`${last?800:600} ${g}px system-ui`;while(c.measureText(t).width>SW-16&&g>13){g--;c.font=`${last?800:600} ${g}px system-ui`;}c.fillText(t,x0+SW/2,y0+SH-14);}c.textAlign='left';
+    if(!o.seen){c.fillStyle='#e8b923';c.beginPath();c.arc(x0+SW-22,y0+24,13,0,7);c.fill();}
     c.strokeStyle='#d8d0bb';c.lineWidth=3;c.strokeRect(x0+1.5,y0+1.5,SW-3,SH-3);}
   gl.bindTexture(gl.TEXTURE_2D,STEX);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scv);}
 function drawBoardSlips(){drawMesh(OBMESH,boardM());if(!G.inc.length)return;
@@ -503,13 +523,15 @@ function drawBoardSlips(){drawMesh(OBMESH,boardM());if(!G.inc.length)return;
   gl.bindBuffer(gl.ARRAY_BUFFER,SLIPQ.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
   for(const o of G.inc)if(o.slot>=0){gl.uniformMatrix4fv(PUNI.m,false,slipM(o));gl.uniform4fv(PUNI.uvr,[(o.slot%3)/3,Math.floor(o.slot/3)/2,1/3,1/2]);gl.drawArrays(gl.TRIANGLES,0,6);}
   gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);}
+const inQuad=(q,sx,sy)=>{if(q.some(v=>!v))return false;let pos=0,neg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],cr=(b[0]-a[0])*(sy-a[1])-(b[1]-a[1])*(sx-a[0]);if(cr>0)pos++;else neg++;}return!pos||!neg;};
+function boardHit(sx,sy){const M=boardM();return inQuad([[-1.6,3.45],[1.6,3.45],[1.6,1.25],[-1.6,1.25]].map(([x,y])=>{const w=xf(M,[x,y,.05,1]);return proj(w[0],w[1],w[2]);}),sx,sy);}
 // which slip is under a screen point
 function slipAt(sx,sy){let hit=null;for(const o of G.inc){if(o.slot<0)continue;const M=slipM(o),q=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>{const w=xf(M,[x,y,0,1]);return proj(w[0],w[1],w[2]);});
     if(q.some(v=>!v))continue;let pos=0,neg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],cr=(b[0]-a[0])*(sy-a[1])-(b[1]-a[1])*(sx-a[0]);if(cr>0)pos++;else neg++;}if(!pos||!neg)hit=o;}return hit;}
 // ---- one frame ----
 let lastPos=null;
 function draw(){
-  if(!G||!VPm)return;const base=wxNow(),now=performance.now()/1000;
+  if(!G||!VPm)return;camUpdate();const base=wxNow(),now=performance.now()/1000;
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);
   gl.disable(gl.BLEND);gl.depthMask(true);
   drawMesh(STATIC,I4());
@@ -543,6 +565,8 @@ function draw(){
   if(G.bub&&G.bub.kind==='inc'&&G.bub.o.cells)for(const[x,y]of G.bub.o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.3,wz(y)),SC(1,.6,1)),{over:[.11,.37,.82,.25]});
   const gc=ghost();if(gc){const ok=ghostOK(),c=ok?[.18,.6,.3]:[.8,.25,.18];for(const[x,y]of gc)if(x>=0&&y>=0&&x<W&&y<H)drawMesh(CUBE,MM(TR(wx(x),BH+.35,wz(y)),SC(.92,.7,.92)),{over:[...c,.45]});}
   gl.depthMask(true);gl.disable(gl.BLEND);
+  // zoomed in, nothing in the room may stand between you and the board
+  if(ZM.t>0){gl.clear(gl.DEPTH_BUFFER_BIT);drawBoardSlips();}
   drawClip(now);ox.clearRect(0,0,VW,VH);ox.save();
   if(CLIP.poly){ox.beginPath();ox.rect(0,0,VW,VH);CLIP.poly.forEach((p,i)=>i?ox.lineTo(p[0],p[1]):ox.moveTo(p[0],p[1]));ox.closePath();ox.clip('evenodd');}
   overlay(base,now);ox.restore();
@@ -551,6 +575,9 @@ function draw(){
 // ---- the 2D layer: labels, badges, thermostat buttons, effects ----
 function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
+  if(ZM.t>0){G.zbR=null;if(ZM.want&&ZM.t>.6){ox.globalAlpha=Math.min(1,(ZM.t-.6)/.3);const a=pill('✕  Back to the greenhouse',10,10,'#2c3b31',15);G.zbR={x:a.x,y:a.y,w:a.w,h:a.h};
+      if(!G.bub){const m=G.inc.length?'Tap an order slip to read it':'No orders waiting';ox.font='700 14px system-ui';const tw=ox.measureText(m).width;pill(m,VW/2-(tw+13)/2,VH-38,'#2c3b31cc',14);}ox.globalAlpha=1;}
+    placeRot();return;}
   // zone names and temperatures, now and next week
   ZONES.forEach((Z,i)=>{const v=zoneTemp(i,base);let nv=null,nd=0;for(let k=1;k<=3;k++){const b=fcDay(today()+k);if(b==null)break;const z=zoneTemp(i,b);if(z!==v){nv=z;nd=k;break;}}
     const tall=VH>VW&&!ISO,q=tall?proj(-W/2+.6,4.4,wz(Z.y0)-.5):proj(-W/2-.3,ISO&&VH>VW?BH:0,(wz(Z.y0)+wz(Z.y1))/2);if(!q)return;const a=pill(`${ZN[i]} · ${TICON[v]} ${TEMPS[v]}`,q[0],tall?q[1]+4:ISO&&VH>VW?q[1]-fs*1.6:q[1]+fs*.5,TCOL[v],fs,tall?null:'c');
@@ -665,7 +692,7 @@ function clipHit(sx,sy){if(!CLIP.M||CLIP.t<.5||!CLIP.want)return null;const th=M
 // sheet pixels back to the screen (used by the tests)
 function clipToScreen(u,v){if(!CLIP.M)return null;const PV=mul(persp(CFOV,VW/VH,.1,30),CLIP.M),x=CB.px0+u/PW*(CB.px1-CB.px0),y=CB.py1-v/PH*(CB.py1-CB.py0),q=xf(PV,[x,y,CB.pz,1]);return[(q[0]/q[3]*.5+.5)*VW,(1-(q[1]/q[3]*.5+.5))*VH];}
 function clipTap(h){const b=CLIP.btn.find(r=>h.u>=r.x&&h.u<=r.x+r.w&&h.v>=r.y&&h.v<=r.y+r.h);if(!b)return;const o=CLIP.o,kind=CLIP.kind;
-  hideBub();if(b.id==='pick'){if(kind==='inc')take(o);else pickupPlaced(o);}render();}
+  hideBub();if(b.id==='pick'){if(kind==='inc'){take(o);zoomOut();}else pickupPlaced(o);}render();}
 
 // ---- the sheet itself ----
 let PBG=null;
@@ -755,8 +782,11 @@ const inR=(r,x,y)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
 function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
 ov.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const[sx,sy]=scr(e);
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
+  if(ZM.want){if(G.zbR&&inR(G.zbR,sx,sy)){zoomOut();draw();return;}
+    const so=slipAt(sx,sy);if(so){so.seen=1;if(G.bub&&G.bub.o===so){take(so);zoomOut();}else showBub(so,'inc');draw();return;}
+    if(!boardHit(sx,sy)){zoomOut();draw();}return;}
   for(const k in G.thR||{}){const R0=G.thR[k];if(inR(R0.up,sx,sy)){hideBub();dialTap(+k,1);return;}if(inR(R0.dn,sx,sy)){hideBub();dialTap(+k,-1);return;}}
-  {const so=slipAt(sx,sy);if(so){if(G.carry){toast('Your hands are full: set them down first');return;}so.seen=1;if(G.bub&&G.bub.o===so){hideBub();take(so);}else showBub(so,'inc');draw();return;}}
+  if(boardHit(sx,sy)){if(G.carry){toast('Your hands are full: set them down first');return;}zoomIn();draw();return;}
   const pk=pick(sx,sy);if(!pk)return;const[x,y]=pk,t=tile(x,y);
   if(G.carry){
     if(t==='B'){const gc=ghost();const onGhost=gc&&gc.some(([a,b])=>a===x&&b===y);
@@ -819,7 +849,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
     tick(dt*G.ff/DAY_S);if(G.phase==='week'){hudLive();fc();draw();}}
-  else if(G&&clipBusy())draw();
+  else if(G&&(clipBusy()||zoomBusy()))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
@@ -853,6 +883,7 @@ function intro(){modal(`<h2>Greenhouse in 3D: heat only</h2><p>One spring, March
   <div class="row"><button class="btn go" id="go">Start spring</button></div>`);
   $('go').onclick=()=>{closeModal();newGame(num('seed',1));size();render();};}
 addEventListener('resize',()=>{if(G){size();fc();draw();}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&G&&ZM.want){zoomOut();draw();}});
 if(!gl){document.getElementById('mbox').innerHTML='<h2>3D isn’t available</h2><p>This browser has 3D graphics (WebGL) turned off or unavailable.</p>';document.getElementById('modal').hidden=false;}
 else{initGL();buildScene();initClip();intro();}
 window.__G=()=>G;
