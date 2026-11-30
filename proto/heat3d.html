@@ -180,6 +180,7 @@ const OFFERS={
     yes:"Pleasure doing business! They're up. Room for eight more flats.",
     later:"No rush. I'll swing back by.",
     fail:["Shoot. I can't hold it any longer, so that lumber's going to the Hendersons.","Can't run a summer on a half-built rack, friend. Spring's not done till those shelves are up."]}};
+// (any goal's icon: an emoji, a crop name like 'marigold', or a built-in drawing: 'bench', 'shelves', 'cash'.)
 // trades: a character asks for flowers and pays in an upgrade. The order goes on the clipboard and the weather line like any
 // pickup, marked with a gold speech bubble. He takes what's staged when he comes; the full order gets the upgrade. A required
 // trade is a season goal: coming up short means the season can't be finished.
@@ -192,7 +193,7 @@ const CHARS={hank:{name:'Hank',hat:'#f2c230',shirt:'#c9473a'}};
 let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
 // each day: daylight for DAYF of it, then night; in real time a day's light lasts DAY_REAL seconds and its night NIGHT_REAL
 const DAYF=.8,DAY_REAL=num('dayreal',25),NIGHT_REAL=num('nightreal',5);
-const START_CASH=num('cash',1500),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
+const START_CASH=num('cash',1500),SPEED=num('speed',10),FF=4,ACT_T={amend:.6,take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
 const STACK_CAP=3,STAGE_TIERS=4,SHELF_N=4,START_SHELVES=2,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
@@ -390,7 +391,9 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
   let run=0;G.dial.forEach(x=>run+=DIAL[x].cost);if(run){const c=run*dd/7;G.cash-=c;G.st.run+=c;}
   {const sg=segAt(G.t),u=HV.mode===1?1:HV.mode===2?-1:0,target=Math.max(0,Math.min(2,outOf(sg)+u));G.tin+=(target-G.tin)*Math.min(1,dd*14);
     const off=Math.abs(G.tin-1),bad=off>.45;if(bad)G.st.offDays=(G.st.offDays||0)+dd;else G.st.okDays=(G.st.okDays||0)+dd;
-    for(const o of placed())o.health=Math.max(0,Math.min(100,o.health+(bad?-dd*24*(off-.3):dd*12)));
+    // plant health (0–100) reacts to inclement temperatures in the house: frost hurts fast, heat slower; comfort mends slowly
+    const rate=bad?(G.tin<1?HURT_COLD:HURT_HOT)*(off-.25):-HEAL;
+    for(const o of placed())o.health=Math.max(0,Math.min(100,o.health-dd*rate));
     // dusk: locking up for the night
     const nt=sg.phase==='night';if(nt&&!G.wasNight)toast(HV.mode===1?'🌙 Locked up for the night · heater on':HV.mode===2?'🌙 Locked up for the night · cooling on':'🌙 Locked up for the night');G.wasNight=nt;}
   if(HV.mode){G.hvAcc=(G.hvAcc||0)+HVCOST[HV.mode]*dd;while(G.hvAcc>=HVSTEP){G.hvAcc-=HVSTEP;G.cash-=HVSTEP;G.st.run+=HVSTEP;const nw=performance.now(),lf=HVF[HVF.length-1];if(!lf||nw-lf.t0>800)HVF.push({t0:nw,dz:(Math.random()-.5)*.6});}}
@@ -407,6 +410,14 @@ function newDay(d){
 const nextDelivery=()=>G.season.dels.find(dl=>dl.day>today());
 const gradeOf=s=>s>=85?'A':s>=68?'B':s>=45?'C':'X';
 const PAY={A:1.2,B:1,C:.6,X:0};
+// health per game day: lost in a frosty house (×how far off comfortable), lost in a hot one, regained in a comfortable one
+// (an unheated frosty night costs about 15; an uncooled sunny day about 21; a comfortable day mends about 3). Below LOW_HEALTH (grade C or worse) a flat pulses red,
+// and a soil amendment can be bought for it: AMEND_UP health for AMEND_CELL per cell, applied by the grower.
+const HURT_COLD=num('hurtcold',100),HURT_HOT=num('hurthot',35),HEAL=num('heal',4),LOW_HEALTH=68,AMEND_UP=25,AMEND_CELL=2;
+const amendCost=o=>Math.max(4,AMEND_CELL*o.cells.length);
+function amend(o){const cost=amendCost(o);if(G.cash<cost){toast(`A soil amendment for this flat costs ${fmt(cost)}`);return;}
+  cmd(reachOf(o.cells),'amend',()=>{if(o.state!=='placed')return;G.cash-=cost;G.st.amend=(G.st.amend||0)+cost;o.health=Math.min(100,o.health+AMEND_UP);
+    const[cx,cy]=o.cells[0],t0=performance.now();FLOATS.push({tx:cx,ty:cy,text:'−$',col:'#c8402f',t0});FLOATS.push({tx:cx,ty:cy,text:'+♥',col:'#2f9a4e',t0:t0+350});hudLive();});}
 // a ready flat pays by its grade; one that isn't ready goes for a fraction, usually below what it cost to pot
 const flatPay=f=>f.prog>=f.need?Math.round(value(f.crop)*PAY[gradeOf(f.health)]):Math.round(value(f.crop)*.5*Math.min(1,f.prog/f.need));
 const wantTxt=tr=>tr.wants.map(w=>`${w.n} ${CROPS[w.crop].n.toLowerCase()}`).join(', ');
@@ -907,7 +918,7 @@ function draw(){
   if(!POT){if(ENVM)drawMesh(ENVM,I4());drawMesh(STATIC,I4());drawMesh(RACKM,I4());drawHeater();}
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
   const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
-  const trayOf=o=>hx(CROPS[o.crop].col).map(v=>v*.32+.04);
+  const trayOf=o=>{const b=hx(CROPS[o.crop].col).map(v=>v*.32+.04);if(o.state==='placed'&&o.health<LOW_HEALTH){const k=(.55+.45*Math.sin(performance.now()/170))*.85;return b.map((v,i)=>v+([.9,.14,.1][i]-v)*k);}return b;}
   const pot1=(M,o)=>{const f=Math.min(1,(o.prog||0)/(o.need??CROPS[o.crop].need)),g=f>=1?1.1:.6+.4*f,c=hx(CROPS[o.crop].col),bl=c.map((v,i)=>[.55,.72,.42][i]+(v-[.55,.72,.42][i])*Math.min(1,.25+f*1.1));
     drawMesh(CELLM,M,{tray:trayOf(o)});drawMesh(SOILM,M);drawMesh(PLANTM,MM(M,SC(g,g,g)),{bloom:bl,leaf:leafT(o)});};
   if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}boardLayout();
@@ -1016,6 +1027,13 @@ function overlay(base,now){
   G.thinkR=null;if(!isNight()&&!POT&&soonestPot()<1){const p=G.pl,q=proj(wx(p.x),4.3,wz(p.y));if(q){const r=Math.max(17,Math.min(24,T*.55)),bx=q[0]+r*.9,by=q[1]-r*.8,bob=Math.sin(now*3)*2;
     ox.fillStyle='#fff';ox.strokeStyle='#2c3b31';ox.lineWidth=2;for(const[dx,dy,rr]of[[-r*.75,r*.95,3.5],[-r*.45,r*.55,5.5]]){ox.beginPath();ox.arc(bx+dx,by+dy+bob,rr,0,7);ox.fill();ox.stroke();}
     ox.beginPath();ox.arc(bx,by+bob,r,0,7);ox.fill();ox.stroke();wPot(ox,bx,by+bob,r*.66,2,now);G.thinkR={x:bx-r,y:by-r+bob,w:r*2,h:r*2};}}
+  // flats low on health: a red ring pulsing round the flat, and a soil-amendment button over it (by day; the house is locked at night)
+  G.amendR=[];if(!POT)for(const o of placed()){if(o.health>=LOW_HEALTH)continue;const bx=cellsBox(o.cells,BH+.05),pl=.5+.5*Math.sin(performance.now()/170);
+    ox.strokeStyle=`rgba(214,48,36,${.45+.5*pl})`;ox.lineWidth=2.5+2*pl;rr2(bx.x0-3,bx.y0-3,bx.x1-bx.x0+6,bx.y1-bx.y0+6,8);ox.stroke();
+    if(isNight())continue;const cx=o.cells.reduce((a,c)=>a+wx(c[0]),0)/o.cells.length,cz=o.cells.reduce((a,c)=>a+wz(c[1]),0)/o.cells.length,q=proj(cx,BH+1.35,cz);if(!q)continue;
+    const fs2=Math.round(Math.max(12,Math.min(15,T*.36))),txt=`🌱 ${fmt(amendCost(o))}`;ox.font=`900 ${fs2}px system-ui`;const pw=ox.measureText(txt).width+16,ph=fs2+10,px=q[0]-pw/2,py=q[1]-ph/2;
+    ox.fillStyle='#7a5232';ox.strokeStyle='#fff';ox.lineWidth=2;rr2(px,py,pw,ph,ph/2);ox.fill();ox.stroke();ox.fillStyle='#fff';ox.textAlign='center';ox.fillText(txt,q[0],py+ph*.72);ox.textAlign='left';
+    G.amendR.push({r:{x:px-4,y:py-4,w:pw+8,h:ph+8},o});}
   // flats on the benches that are grown and ready: a green check on the plant tag
   for(const o of placed()){if(o.prog<o.need)continue;const[tx,ty]=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],q=proj(wx(tx)+.34,BH+.95,wz(ty)+.34);if(!q)continue;const r=Math.max(7,Math.min(11,T*.26));
     ox.fillStyle='#fff';ox.beginPath();ox.arc(q[0],q[1],r+2,0,7);ox.fill();ox.fillStyle='#2f9a4e';ox.beginPath();ox.arc(q[0],q[1],r,0,7);ox.fill();
@@ -1648,6 +1666,7 @@ function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}
   // the bench pill sits on top of everything, so it answers first
   for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();G.openBench=null;pullFromBench(b.bench,b.crop,b.all);draw();return;}
   if(G.pillR&&inR(G.pillR,sx,sy))return;
+  for(const a of G.amendR||[])if(inR(a.r,sx,sy)){hideBub();amend(a.o);draw();return;}
   if(inR(G.stageR,sx,sy)){const[x,y]=LOAD.tiles[0];if(tile(x,y)==='L'){if(!(G.bub&&G.bub.kind==='truck'))hideBub();if(G.stack.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The staging area is empty: bring ready flats here before a truck comes');draw();return;}}
   const inC=(b,x,y)=>b&&Math.hypot(x-b.cx,y-b.cy)<=b.r;
   for(const cr of G.carryR||[])if(inR(cr.r,sx,sy)){if(G.bub&&G.bub.o===cr.o)hideBub();else showBub(cr.o,'bench');draw();return;}
@@ -1709,9 +1728,16 @@ function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.begi
   c.fillStyle='#2c3b31';for(const wx of[-8,8]){c.beginPath();c.arc(wx,5,3,0,7);c.fill();}c.restore();
   if(dot){c.fillStyle='#fff';c.beginPath();c.arc(x+w/2,y-h/2,6,0,7);c.fill();c.fillStyle='#e0772f';c.beginPath();c.arc(x+w/2,y-h/2,4.2,0,7);c.fill();}}
 // "pot by" marker: a red flower in a terracotta pot on a disc; white while there's time, amber when close, red and pulsing on the last day
+// a goal's icon, as the story data names it: a crop (its drawer icon), a built-in drawing (GOAL_ICONS), or any emoji
+const GOAL_ICONS={
+  bench:(c,x,y,r)=>{c.fillStyle='#9a6a3e';c.fillRect(x-r*.75,y-r*.05,r*.16,r*.7);c.fillRect(x+r*.59,y-r*.05,r*.16,r*.7);c.fillStyle='#c39563';for(let k=0;k<3;k++)c.fillRect(x-r*.85,y-r*.5+k*r*.17,r*1.7,r*.12);},
+  shelves:(c,x,y,r)=>{c.fillStyle='#9a6a3e';c.fillRect(x-r*.7,y-r*.75,r*.14,r*1.5);c.fillRect(x+r*.56,y-r*.75,r*.14,r*1.5);c.fillStyle='#c39563';for(let k=0;k<3;k++)c.fillRect(x-r*.75,y-r*.55+k*r*.5,r*1.5,r*.13);},
+  cash:(c,x,y,r)=>{c.fillStyle='#e0a21b';c.beginPath();c.arc(x,y,r*.7,0,7);c.fill();c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px system-ui`;c.textAlign='center';c.fillText('$',x,y+r*.34);c.textAlign='left';}};
+function goalIcon(c,ic,x,y,r){if(CROPS[ic]){drawIcon(c,ic,x,y,r*1.6);return;}if(GOAL_ICONS[ic]){GOAL_ICONS[ic](c,x,y,r);return;}
+  c.font=`${Math.round(r*1.15)}px system-ui`;c.textAlign='center';c.fillStyle='#2c3b31';c.fillText(ic,x,y+r*.42);c.textAlign='left';}
 // a season goal: a gold-ringed tile with the upgrade's icon; a green tick once done; a little arrow while the season's end is off to the right
 function wGoal(c,x,y,r,g,pin){c.fillStyle=g.done?'#e6f4ea':g.failed?'#f6dcd8':'#fff6d6';c.strokeStyle=g.done?'#24924a':g.failed?'#c9473a':'#d99a1e';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r+4,y-r);c.arcTo(x+r,y-r,x+r,y+r,4);c.arcTo(x+r,y+r,x-r,y+r,4);c.arcTo(x-r,y+r,x-r,y-r,4);c.arcTo(x-r,y-r,x+r,y-r,4);c.closePath();c.fill();c.stroke();
-  c.font=`${Math.round(r*1.15)}px system-ui`;c.textAlign='center';c.fillText(g.icon||'★',x,y+r*.42);c.textAlign='left';
+  goalIcon(c,g.icon||'★',x,y,r);
   if(g.failed){c.strokeStyle='#c9473a';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r*.7,y-r*.7);c.lineTo(x+r*.7,y+r*.7);c.moveTo(x+r*.7,y-r*.7);c.lineTo(x-r*.7,y+r*.7);c.stroke();}
   if(g.done){c.fillStyle='#24924a';c.beginPath();c.arc(x+r*.85,y-r*.85,r*.5,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.8;c.beginPath();c.moveTo(x+r*.62,y-r*.85);c.lineTo(x+r*.8,y-r*.66);c.lineTo(x+r*1.1,y-r*1.05);c.stroke();}
   if(pin){c.fillStyle='#8b8574';c.beginPath();c.moveTo(x+r+3,y-4);c.lineTo(x+r+8,y);c.lineTo(x+r+3,y+4);c.closePath();c.fill();}}
@@ -1758,7 +1784,9 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
   G.lineTrays=[];for(const tr of G.trucks){if(tr.state!=='future'||tr.vis>G.t)continue;const left=potLeft(tr);if(!isFinite(left))continue;
     const xm=Math.max(LX0,X(G.t+left)),ym=y+27;if(xm>w+20)continue;wPot(c,xm,ym,8.5,urgOf(left),now);G.lineTrays.push({x:xm,y:ym,tr});}
   // the season's goals, below the line at its end: the upgrade's icon, ticked once it's done
-  G.goalR=[];goals().forEach((g,i)=>{const xe=X(g.due),pin=xe>w-24,gx=(pin?w-24:Math.max(LX0,xe))-i*(pin?30:0);wGoal(c,gx,y+27,11,g,pin);G.goalR.push({x:gx,y:y+27,g});});
+  G.goalR=[];{const gl=goals().sort((a,b)=>a.due-b.due),n=gl.length,step=28,gx0=w-20-(n-1)*step,gy=y+27;
+    if(n){const bx=gx0-17,bw=(n-1)*step+34;c.fillStyle='rgba(251,246,232,.95)';c.beginPath();c.moveTo(bx+15,gy-15);c.arcTo(bx+bw,gy-15,bx+bw,gy+15,15);c.arcTo(bx+bw,gy+15,bx,gy+15,15);c.arcTo(bx,gy+15,bx,gy-15,15);c.arcTo(bx,gy-15,bx+bw,gy-15,15);c.closePath();c.fill();}
+    gl.forEach((g,i)=>{const gx=gx0+i*step;wGoal(c,gx,gy,11,g,false);G.goalR.push({x:gx,y:gy,g});});}
   // story beats ahead: a speech bubble above the line
   for(const b of beatsAhead()){const x=X(beatT(b));if(x<LX0-10||x>w+30)continue;const near=beatT(b)-G.t<.3;wChat(c,Math.max(LX0,x),y-27+(near?Math.sin(now*6)*1.5:0),near?10.5:9.5,beatReq(b));}
   const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;
@@ -1897,7 +1925,7 @@ function finish(){if(G.phase==='done'||STORY.open)return;
   const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+flowersOf(G.stack)+flowersOf(G.stage),trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
   const txt=[`Greenhouse prototype results: 3D, trucks`,`${SEASON.name} (${SEASON.id}) · seed ${G.seed} · ${DAYS} days of ${DAY_REAL}s light + ${NIGHT_REAL}s night`,
     `${miss.length?'NOT FINISHED, missing: '+miss.map(g=>g.text).join(', ')+(G.failed?' (played out)':''):'Season done'} · try ${G.tries} · offers ${JSON.stringify(G.offers)} · checks passed ${JSON.stringify(G.passed)}`,
-    `Money: start ${fmt(G.cash0)} → end ${fmt(G.cash)} (net ${fmt(G.cash-G.cash0)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heater-fan ${fmt(s.run)} · upgrades ${fmt(s.story||0)}`,
+    `Money: start ${fmt(G.cash0)} → end ${fmt(G.cash)} (net ${fmt(G.cash-G.cash0)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heater-fan ${fmt(s.run)} · upgrades ${fmt(s.story||0)} · soil amendments ${fmt(s.amend||0)}`,
     `Trucks: ${trucks} · filled ${s.full} · partly ${s.partial} · left empty ${s.missed} · flowers shipped ${s.shipped} of ${s.wanted} ordered (${fill}%), ${s.shippedUnready} not ready, ${s.given} extra given free`,
     `Grades shipped: A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C} · flowers potted ${s.potted} · left over at the end ${left}`,
     `Flats picked up ${s.moves}`,
