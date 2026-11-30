@@ -146,19 +146,19 @@ const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
 // (a crop's "week" of growing, in days), its weather (how likely sunny days and cold nights are from its start to its end,
 // and the fronts that roll in), when trucks come and how often trays arrive.
 const SEASONS=[
-  {id:'spring-test',name:'Spring',days:24,week:1.6,
-   weather:{sunny:[.08,.63],coldNight:[.8,.15],fronts:[{kind:'snap',at:[4,8],len:2},{kind:'wave',at:[15,19],len:2}]},
-   trucks:{first:8,gap:[2,3],peak:[14,19],peakGap:[1,2],ahead:12,
+  {id:'spring-test',name:'Spring',days:15,week:1,
+   weather:{sunny:[.08,.63],coldNight:[.8,.15],fronts:[{kind:'snap',at:[3,5],len:2},{kind:'wave',at:[9,12],len:2}]},
+   trucks:{first:5,gap:[1,2],peak:[9,12],peakGap:[1,1],ahead:8,
      // how many flowers a pickup wants: its main crop, and (sometimes) a second; sized so a two-shelf rack can stage a day or two ahead
      size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
      pools:[{until:12,crops:['pansy','pansy','snap','marigold','tomato']},{until:17,crops:['petunia','geranium','marigold','tomato','snap','pansy']},{until:99,crops:['petunia','geranium','marigold','petunia','geranium']}]},
-   trays:{every:6},
+   trays:{every:4},
    // the cash the first season starts with (later seasons start with what the last one ended with); kept lean so plugs,
    // heat and trays all compete for it
-   startCash:200,
+   startCash:300,
    // Best Homes and Gardens rates the season at its end (see magScore): profit is the operating profit that earns full marks,
    // need is the stars required to finish the season (leave it out for no requirement)
-   magazine:{profit:400,need:3},
+   magazine:{profit:350,need:3},
    // the season's map: fixed weather, pickups and tray deliveries, so every play of this season (and every retry) is the same,
    // and it can be tuned by hand for difficulty. (The weather/trucks/trays settings above only make random seasons, for ?seed=.)
    // weather: one entry per day: m mild, s sunny, C cold snap, H heat wave; * means a frosty night.
@@ -166,17 +166,17 @@ const SEASONS=[
    // trays: the day trays arrive, and how many of each shape.
    map:{
      // a calm spring: frosty nights early on to learn the heater, a few sunny days late, no fronts
-     weather:'m* m* m m* m m m* m m m m s m m m m s m m s m m s m',
+     weather:'m* m* m m* m m m s m m s m m s m',
      trucks:[
-       {day:8, cust:'Mrs. Albright',wants:[['pansy',4]]},
+       {day:6, cust:'Mrs. Albright',wants:[['pansy',4]]},
        // Hank's trade: shows up once he's asked (see his story beat); pays in a bench, not cash
-       {day:12,cust:'Hank',who:'hank',trade:'bench3',wants:[['marigold',6]]},
-       {day:15,cust:"Rosa's Café",wants:[['petunia',4]]},
-       {day:18,cust:'Mrs. Albright',wants:[['marigold',5]]},
-       {day:21,cust:"St. Mark's Plant Sale",wants:[['geranium',4]]},
-       {day:23,cust:"Rosa's Café",wants:[['pansy',5]]}],
+       {day:8, cust:'Hank',who:'hank',trade:'bench3',wants:[['marigold',6]]},
+       {day:10,cust:"Rosa's Café",wants:[['petunia',4]]},
+       {day:11,cust:'Mrs. Albright',wants:[['marigold',5]]},
+       {day:13,cust:"St. Mark's Plant Sale",wants:[['geranium',4]]},
+       {day:14,cust:"Rosa's Café",wants:[['pansy',5]]}],
      // tight on purpose: about 35 cells for 28 flowers, in awkward shapes, so some orders go out with extras or need a bought pack
-     trays:[{day:0,add:{duo:1,tri:1,vee:1,T:1,P:1}},{day:8,add:{L:1,P:1,tri:1}},{day:16,add:{T:1,duo:1}}]},
+     trays:[{day:0,add:{duo:1,tri:1,vee:1,T:1,P:1}},{day:5,add:{L:1,P:1,tri:1}},{day:9,add:{T:1,duo:1}}]},
    // story beats: a speech bubble rides the weather line to each one; reaching it stops the clock and the character talks.
    // day + at (a fraction of the day; daylight runs 0 to .8). unless: flags that skip it. ask: a choice; each option can cost cash,
    // run effects (see EFFECTS) and set a flag. Flags and upgrades carry into the next season.
@@ -184,7 +184,7 @@ const SEASONS=[
      {id:'hank-hello',day:1,at:.12,who:'hank',opens:'bench3',lines:[
        "Well hey there! Good job getting your greenhouse going!",
        "Say, I've got lumber for another bench, and my wife's been after me for marigolds for the porch.",
-       "Grow me six marigolds by Spring 13 and the bench is yours. I'll swing by and pick 'em up."]}
+       "Grow me six marigolds by Spring 9 and the bench is yours. I'll swing by and pick 'em up."]}
      // a check beat tests conditions (see VARS), e.g.:
      // {id:'plant-sale',day:18,who:'hank',final:true,check:[{v:'shipped',min:30}],goal:{icon:'💐',text:'30 flowers shipped'},
      //  lines:["Plant sale's tomorrow. How'd you do?"],pass:["Look at that! You're all set."],fail:["Oof, not enough to go around."]}
@@ -205,23 +205,23 @@ const SEASONS=[
      {who:'hank',lines:["Summer's a whole other animal, though. Sunny days'll cook that greenhouse if you let 'em."]},
      {who:'narrator',lines:["You sweep out the benches, count what's left of the trays, and take a long Sunday off."]}]}},
   // a short test summer, so there's something past spring's end: no frost, sunny days that need cooling, a heat wave, more orders
-  {id:'summer-test',name:'Summer',days:24,week:1.6,
-   weather:{sunny:[.5,.7],coldNight:[0,0],fronts:[{kind:'wave',at:[9,12],len:2}]},
-   trucks:{first:7,gap:[2,3],peak:[14,19],peakGap:[1,2],ahead:12,size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
+  {id:'summer-test',name:'Summer',days:15,week:1,
+   weather:{sunny:[.5,.7],coldNight:[0,0],fronts:[{kind:'wave',at:[5,8],len:2}]},
+   trucks:{first:5,gap:[1,2],peak:[9,12],peakGap:[1,1],ahead:8,size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
      pools:[{until:99,crops:['petunia','geranium','marigold','tomato']}]},
-   trays:{every:8},
+   trays:{every:5},
    magazine:{profit:500,need:3},
    map:{
-     weather:'m s s m s m s s m s H H s m s s m s m s s m m s',
+     weather:'m s s m s H H s m s s m s m s',
      trucks:[
-       {day:8, cust:"Rosa's Café",wants:[['tomato',4]]},
-       {day:10,cust:'Hendricks Landscaping',wants:[['petunia',5]]},
-       {day:13,cust:'Mrs. Albright',wants:[['geranium',4]]},
-       {day:16,cust:"St. Mark's Plant Sale",wants:[['petunia',4],['marigold',3]]},
-       {day:19,cust:"Rosa's Café",wants:[['geranium',5]]},
-       {day:21,cust:'Hendricks Landscaping',wants:[['tomato',5]]},
-       {day:23,cust:'Mrs. Albright',wants:[['marigold',4]]}],
-     trays:[{day:0,add:{tri:1,sq:1,P:1,T:1,duo:1}},{day:8,add:{L:1,P:1,vee:1,tri:1}},{day:16,add:{T:1,P:1}}]},
+       {day:6, cust:"Rosa's Café",wants:[['tomato',4]]},
+       {day:7, cust:'Hendricks Landscaping',wants:[['petunia',5]]},
+       {day:9, cust:'Mrs. Albright',wants:[['geranium',4]]},
+       {day:10,cust:"St. Mark's Plant Sale",wants:[['petunia',4],['marigold',3]]},
+       {day:12,cust:"Rosa's Café",wants:[['geranium',5]]},
+       {day:13,cust:'Hendricks Landscaping',wants:[['tomato',5]]},
+       {day:14,cust:'Mrs. Albright',wants:[['marigold',4]]}],
+     trays:[{day:0,add:{tri:1,sq:1,P:1,T:1,duo:1}},{day:5,add:{L:1,P:1,vee:1,tri:1}},{day:10,add:{T:1,P:1}}]},
    story:[],
    before:{title:'Summer',sub:'Chapter 2 · Hot days',bg:['#fff1c9','#ffe0b8'],beats:[
      {who:'narrator',lines:["Summer comes in hot. No frost to worry about now, but the sunny days will cook the house if you let them.",
@@ -397,6 +397,8 @@ function makeSeason(seed){const SD=SEASON;if(SD.map&&!Q.has('seed'))return mapSe
   return{days,sp,wd,alt,trucks,dels};
 }
 // the stretch of day or night at a time, whether it's night now, and what that means outside: 0 cold, 1 mild, 2 hot (a sunny day cooks the house)
+// is the grower in the middle of something (walking to a job, or doing it)? Dusk waits for it
+const growerBusy=()=>{const p=G.pl;return!!(p.job||p.work>0);};
 const segAt=d=>{const sp=G.season.sp;return sp.find(s=>d>=s.d0&&d<s.d1)||sp[sp.length-1];};
 const isNight=()=>!!G&&segAt(G.t).phase==='night';
 const outOf=s=>s.phase==='day'?(s.type==='cold'?0:s.type==='sunny'?2:1):(s.cold?0:1);
@@ -457,7 +459,11 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
     const rate=bad?(G.tin<1?HURT_COLD:HURT_HOT)*(off-.25):-HEAL;
     for(const o of placed()){o.health=Math.max(0,Math.min(100,o.health-dd*rate));o.trend=rate>0?-1:o.health<100?1:0;o.cause=rate>0?(G.tin<1?'cold':'hot'):null;}
     // dusk: locking up for the night
-    const nt=sg.phase==='night';if(nt&&!G.wasNight)toast(HV.mode===1?'🌙 Locked up for the night · heater on':HV.mode===2?'🌙 Locked up for the night · cooling on':'🌙 Locked up for the night');G.wasNight=nt;}
+    const nt=sg.phase==='night';
+    // at night the grower locks up and goes home (out the door); in the morning they're back at the door
+    if(nt&&!G.wasNight){const p=G.pl,path=pathTo([[DOOR.x,DOOR.y-1]]);p.job=null;p.work=0;p.path=path||[];p.leaving=1;}
+    if(!nt&&G.wasNight){const p=G.pl;p.away=0;p.leaving=0;p.x=DOOR.x;p.y=DOOR.y-1;p.path=[];}
+    if(nt&&!G.wasNight)toast(HV.mode===1?'🌙 Locked up for the night · heater on':HV.mode===2?'🌙 Locked up for the night · cooling on':'🌙 Locked up for the night');G.wasNight=nt;}
   if(HV.mode){G.hvAcc=(G.hvAcc||0)+HVCOST[HV.mode]*dd;while(G.hvAcc>=HVSTEP){G.hvAcc-=HVSTEP;G.cash-=HVSTEP;G.st.run+=HVSTEP;const nw=performance.now(),lf=HVF[HVF.length-1];if(!lf||nw-lf.t0>800)HVF.push({t0:nw,dz:(Math.random()-.5)*.6});}}
   if(!G.truck){const tr=G.trucks.find(t=>t.state==='future'&&G.t>=t.arr);if(tr)arrive(tr);}
   if(G.t>=DAYS&&!G.truck)finish();
@@ -1007,9 +1013,9 @@ function draw(){
   // the grower faces the way they walk, bobbing a little; carried flats ride in front of them in the order's shape
   const p=G.pl,px=wx(p.x),pz=wz(p.y);if(lastPos){const dx=px-lastPos[0],dz=pz-lastPos[1];if(Math.hypot(dx,dz)>.001)p.face=Math.atan2(dx,dz);}lastPos=[px,pz];
   const face=p.face||Math.PI,bob=p.path.length?Math.abs(Math.sin(now*12))*.06:0;
-  drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));
+  if(!p.away)drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));
   // the stack in the grower's arms, each flat in its own shape, the top one as it would be set down
-  G.stack.forEach((o,i)=>{const sh=i===G.stack.length-1&&G.carry?G.carry.shape:o.shape,[w,h]=dims(sh),st=stageOf(o),sc=.38;
+  if(!p.away)G.stack.forEach((o,i)=>{const sh=i===G.stack.length-1&&G.carry?G.carry.shape:o.shape,[w,h]=dims(sh),st=stageOf(o),sc=.38;
     for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;pot1(MM(TR(px,2.15+bob+i*.5,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),o);}});
   // flats waiting on the load-out cart
   const stOf=stageOf;
@@ -1955,11 +1961,15 @@ let last=performance.now();
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
   if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!STORY.open&&!SCENE.open&&!POT&&!TUNE.open){const p=G.pl;
     if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
+    else if(p.leaving&&!p.path.length){p.away=1;p.leaving=0;}
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05&&!G.truck.loaded0){G.truck.loaded0=1;handOver(true);}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05){const tr=G.truck;tr.pat-=dt;if(!truckHope(tr))tr.pat=Math.min(tr.pat,TRUCK_GIVEUP);if(tr.pat<=0)leaveTruck(tr,'timeout');}
-    {let st=G.truck?dt*TRUCK_SLOW*dayRate():dt*G.ff*dayRate();const nb=nextBeat();if(nb&&G.t+st>=beatT(nb)){tick(Math.max(0,beatT(nb)-G.t));openBeat(nb);}else tick(st);}if(G.phase==='week'){hudLive();fc();draw();}}
+    {let st=G.truck?dt*TRUCK_SLOW*dayRate():dt*G.ff*dayRate();
+      // dusk waits for the grower to finish what they're doing: the clock holds just before night until then
+      {const sg=segAt(G.t);if(sg.phase==='day'&&G.t+st>=sg.d1&&growerBusy())st=Math.max(0,sg.d1-1e-4-G.t);}
+      const nb=nextBeat();if(nb&&G.t+st>=beatT(nb)){tick(Math.max(0,beatT(nb)-G.t));openBeat(nb);}else tick(st);}if(G.phase==='week'){hudLive();fc();draw();}}
   else if(G&&(POT||TUNE.open||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
