@@ -294,12 +294,11 @@ const rot=s=>norm(s.map(([x,y])=>[-y,x]));
 const dims=s=>[Math.max(...s.map(a=>a[0]))+1,Math.max(...s.map(a=>a[1]))+1];
 
 // ============ map: 3 zones, each with two 4×4 benches and a thermostat on the wall; an Incoming bench by the door ============
-// ?view=iso: an isometric camera over a squeezed range (no side aisles, no aisles between rows, a smaller headhouse)
-const VIEW=Q.get('view')||'cozy',COZY=VIEW==='cozy',SIDE=VIEW==='side'||COZY,ISO=VIEW==='iso'||SIDE; // ?view=side: the squeezed layout, seen across from one long wall
-const W=ISO?12:13,H=ISO?19:25;
-const ZONES=[0,1,2].map(z=>ISO?{y0:1+4*z,y1:4+4*z}:{y0:1+6*z,y1:6+6*z});
+// one view: the cozy view (Josh, Nov 30: settled on it; the iso, side and classic views are gone)
+const W=12,H=19;
+const ZONES=[0,1,2].map(z=>({y0:1+4*z,y1:4+4*z}));
 // bench slots: every place a bench can stand, nearest the potting bench first (the order they're built in, and their numbers)
-const BENCH_SLOTS=[];ZONES.map((z,zi)=>[z,zi]).reverse().forEach(([z,zi])=>{for(const x0 of ISO?[1,6]:[2,7])BENCH_SLOTS.push({id:BENCH_SLOTS.length,zone:zi,x0,y0:ISO?z.y0:z.y0+1,w:4,h:4});});
+const BENCH_SLOTS=[];ZONES.map((z,zi)=>[z,zi]).reverse().forEach(([z,zi])=>{for(const x0 of[1,6])BENCH_SLOTS.push({id:BENCH_SLOTS.length,zone:zi,x0,y0:z.y0,w:4,h:4});});
 // the benches built so far (the house starts with two; more come through the story)
 const START_BENCHES=num('benches',2);let BENCHES=BENCH_SLOTS.slice(0,START_BENCHES);
 function setBenches(n){BENCHES=BENCH_SLOTS.slice(0,Math.max(1,Math.min(BENCH_SLOTS.length,n)));}
@@ -307,15 +306,15 @@ const THERMO=[]; // no thermostats for now
 // a big thermometer per house: liquid low for Cold, middle for Warm, high for Hot
 let THM=[];const TLEV=[.2,.52,.86],TUBE0=1.05,TUBEH=2.5,THS=1.5;
 const thM=t=>MM(TR(t.x,0,t.z),RY(t.yaw),SC(THS,THS,THS));
-const INC=ISO?{x0:1,y0:14,w:4,h:3}:{x0:2,y0:20,w:4,h:3},DOOR={x:ISO?5:6,y:H-1};
+const INC={x0:1,y0:14,w:4,h:3},DOOR={x:5,y:H-1};
 // the order board: a freestanding corkboard in the headhouse that turns to face whichever camera is in use
-const OBD=ISO?{x0:6,y0:14,c:[7,15]}:{x0:8,y0:20,c:[9,21]};OBD.tiles=[]; // the order board is gone: orders come up at the potting bench
+const OBD={x0:6,y0:14,c:[7,15]};OBD.tiles=[]; // the order board is gone: orders come up at the potting bench
 let OBYAW=0; // the board turns to face the camera
 // the load-out cart: stage flats here ahead of a truck
-const LOAD=ISO?{tiles:[[10,14],[10,15],[10,16],[10,17]]}:{tiles:[[7,23],[8,23],[9,23],[10,23],[11,23]]};
+const LOAD={tiles:[[10,14],[10,15],[10,16],[10,17]]};
 // the truck parks just outside the door
 // where the pickup parks, from the door: in the cozy view just in front of the potting bench, mostly in view (?pdx= ?pdz= to try others)
-const PARK={dx:num('pdx',COZY?-3:1),dz:num('pdz',COZY?1.2:2.1)},SIDEPARK=null;
+const PARK={dx:num('pdx',-3),dz:num('pdz',1.2)},SIDEPARK=null;
 // the pickup's spot along its drive (tvx: 0 parked, negative arriving, positive leaving): its centre, and the matrix it's drawn with (it faces the way it drives)
 function truckAt(tvx){if(SIDEPARK){const x=SIDEPARK.x,z=SIDEPARK.z+tvx;return{x,z,M:MM(TR(x,0,z),RY(-Math.PI/2)),side:1};}
   const x=wx(DOOR.x)+PARK.dx+tvx,z=H/2+PARK.dz;return{x,z,M:TR(x,0,z),side:0};}
@@ -334,7 +333,7 @@ const walk=(x,y)=>{const t=tile(x,y);return t==='.'||t==='D';};
 // each house is walled off from the next (and the last from the headhouse), with one doorway on the middle aisle
 const PARTS=[]; // one open greenhouse: no walls between houses for now
 // doorways through each partition: the middle aisle, and in the squeezed layout the thermostat aisle too
-const DOORX=ISO?[DOOR.x,W-2]:[DOOR.x];
+const DOORX=[DOOR.x,W-2];
 const wallBetween=(x,y,nx,ny)=>ny!==y&&PARTS.includes(Math.min(y,ny))&&!DOORX.includes(x);
 const benchAt=(x,y)=>BENCHES.find(b=>x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h);
 const zoneOfY=y=>ZONES.findIndex(z=>y>=z.y0&&y<=z.y1);
@@ -748,10 +747,10 @@ function buildScene(){
   kw(-W/2+.15,-H/2,-W/2+.15,H/2);kw(W/2-.15,-H/2,W/2-.15,H/2);kw(-W/2,-H/2+.15,W/2,-H/2+.15);
   kw(-W/2,H/2-.15,wx(DOOR.x)-.5,H/2-.15);kw(wx(DOOR.x)+.5,H/2-.15,W/2,H/2-.15);
   // in the isometric view the two walls nearest the camera (and the partitions) stay knee-high, cut away so you see in
-  for(let z=-H/2;z<=H/2+.01;z+=2.5)for(const x of[-W/2+.15,W/2-.15])if(!ISO||x>0)s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
-  for(const x of[-W/2+.15,W/2-.15])if(!ISO||x>0)s.add(GEO.box,MM(TR(x,4.4,0),SC(.18,.18,H)),post,.3);
-  for(let x=-W/2;x<=W/2+.01;x+=2.6)for(const z of[-H/2+.15,H/2-.15])if((z<0||Math.abs(x-wx(DOOR.x))>.9)&&(!ISO||SIDE||z<0))s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
-  for(const z of[-H/2+.15,H/2-.15])if(!ISO||SIDE||z<0)s.add(GEO.box,MM(TR(0,4.4,z),SC(W,.18,.18)),post,.3);
+  for(let z=-H/2;z<=H/2+.01;z+=2.5)for(const x of[-W/2+.15,W/2-.15])if(x>0)s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
+  for(const x of[-W/2+.15,W/2-.15])if(x>0)s.add(GEO.box,MM(TR(x,4.4,0),SC(.18,.18,H)),post,.3);
+  for(let x=-W/2;x<=W/2+.01;x+=2.6)for(const z of[-H/2+.15,H/2-.15])if((z<0||Math.abs(x-wx(DOOR.x))>.9))s.add(GEO.box,MM(TR(x,2.2,z),SC(.16,4.4,.16)),post,.3);
+  for(const z of[-H/2+.15,H/2-.15])s.add(GEO.box,MM(TR(0,4.4,z),SC(W,.18,.18)),post,.3);
   const dx0=wx(DOOR.x)-.5,dx1=wx(DOOR.x)+.5,bounds=[-H/2+.15];
   bounds.push(H/2-.15);
   // each bay's roof line: a gable on the far wall only, so nothing crosses the benches
@@ -818,21 +817,12 @@ function buildScene(){
     THBACK=b.up();TUBEM=new Mesh().add(cyl(1,1,1,16,true),I4(),[1,1,1],.6).up();}
 }
 
-// ---- camera: fixed, framed so the whole house fits; from the side on wide screens, from the door end on tall ones ----
+// ---- camera: the cozy view, from the front corner (tuned with 🎥) ----
 let CAM=null;
 function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=st.clientHeight;DPR=Math.min(2,devicePixelRatio||1);
   for(const c of[glc,ov]){c.width=Math.round(VW*DPR);c.height=Math.round(VH*DPR);c.style.width=VW+'px';c.style.height=VH+'px';}
   ox.setTransform(DPR,0,0,DPR,0,0);
-  if(ISO){isoCam();OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));THM.forEach(t=>t.yaw=Math.atan2(EYE[0]-t.x,EYE[2]-t.z));gl.viewport(0,0,glc.width,glc.height);T=Math.max(14,Math.hypot(proj(1,BH,0)[0]-proj(0,BH,0)[0],proj(1,BH,0)[1]-proj(0,BH,0)[1]));return;}
-  const portrait=VW/VH<1.05,pitch=portrait?1.02:.9,fov=.55,tgt=[0,1.2,portrait?.6:0];
-  const dir=portrait?[0,Math.sin(pitch),Math.cos(pitch)]:[-Math.cos(pitch),Math.sin(pitch),0];
-  const corners=[];for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2+PARK.dz+1.2])corners.push([x,y,z]);
-  const fit=d=>{const e=[tgt[0]+dir[0]*d,tgt[1]+dir[1]*d,tgt[2]+dir[2]*d],vp=mul(persp(fov,VW/VH,1,400),look(e,tgt,[0,1,0]));
-    return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&Math.abs(q[0]/q[3])<.95&&q[1]/q[3]>-.95&&q[1]/q[3]<.82;});};
-  let lo=5,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
-  EYE=[tgt[0]+dir[0]*hi,tgt[1]+dir[1]*hi,tgt[2]+dir[2]*hi];OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));THM.forEach(t=>t.yaw=Math.atan2(EYE[0]-t.x,EYE[2]-t.z));VPm=mul(persp(fov,VW/VH,1,400),look(EYE,tgt,[0,1,0]));BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};
-  gl.viewport(0,0,glc.width,glc.height);
-  T=Math.max(14,Math.abs(proj(1,BH,0)[0]-proj(0,BH,0)[0])); // pixels per tile at the house centre
+  isoCam();OBYAW=Math.atan2(EYE[0]-wx(OBD.c[0]),EYE[2]-wz(OBD.c[1]));THM.forEach(t=>t.yaw=Math.atan2(EYE[0]-t.x,EYE[2]-t.z));gl.viewport(0,0,glc.width,glc.height);T=Math.max(14,Math.hypot(proj(1,BH,0)[0]-proj(0,BH,0)[0],proj(1,BH,0)[1]-proj(0,BH,0)[1]));
 }
 // screen point to the tile under it: first the tops of benches and tables, then the floor
 function pick(sx,sy){const iv=inv(VPm),nx=sx/VW*2-1,ny=1-sy/VH*2;const a=xf(iv,[nx,ny,-1,1]),b=xf(iv,[nx,ny,1,1]);
@@ -858,35 +848,25 @@ function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of ce
 
 // isometric: parallel projection, turned 45° and tipped about 35° down, looking in from the door corner; framed to fit with room above for the thermostats
 const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1];
-// ?iyaw= ?ipitch= (degrees) and ?ifov= (degrees; 0 or absent = flat parallel view) try other angles on the iso layout
-// side view: standing back from the near long wall, looking across and down; ?spitch= ?sfov= ?syaw= (degrees) to try variations
-let SIDEZ=num('sz',H/2-5),SPAN=null;const SIDECLOSE=!Q.has('sfull')&&!COZY; // ?view=cozy: the whole house from the front corner, a wide lens, framed on the benches
+// ?syaw= ?spitch= ?sfov= ?sroll= (degrees), ?szoom= ?spx= ?spz= try other camera settings
 // the cozy view's camera, as Josh set it with the tuner (on a 390×632 phone screen)
-const CAM0=COZY?{yaw:54,pitch:44,fov:65,roll:-5,zoom:1.33,px:-1.4,pz:3.1}:{yaw:0,pitch:50,fov:45,roll:0,zoom:1,px:0,pz:0};
+const CAM0={yaw:54,pitch:44,fov:65,roll:-5,zoom:1.33,px:-1.4,pz:3.1};
 const CAMP={yaw:num('syaw',CAM0.yaw),pitch:num('spitch',CAM0.pitch),fov:num('sfov',CAM0.fov),roll:num('sroll',CAM0.roll),zoom:num('szoom',CAM0.zoom),px:num('spx',CAM0.px),pz:num('spz',CAM0.pz)};
-function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,yaw=CAMP.yaw*D2R,dir=[-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)],tgt=[0,BH*.6,SIDECLOSE?SIDEZ:0];
-  // ?scont: frame only what you play with (benches, the potting bench, the cart), letting the glass corners run off screen
-  const cont=[];if(Q.has('scont')||COZY){const add=(x0,y0,w,h)=>{for(const[x,y]of[[x0,y0],[x0+w,y0],[x0,y0+h],[x0+w,y0+h]])for(const yy of[BH*.5,BH+.7])cont.push([x-W/2,yy,y-H/2]);};
+function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,yaw=CAMP.yaw*D2R,dir=[-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)],tgt=[0,BH*.6,0];
+  // framed on what you play with (bench slots, the potting bench, the rack), letting the glass corners run off screen
+  const cont=[];{const add=(x0,y0,w,h)=>{for(const[x,y]of[[x0,y0],[x0+w,y0],[x0,y0+h],[x0+w,y0+h]])for(const yy of[BH*.5,BH+.7])cont.push([x-W/2,yy,y-H/2]);};
     for(const b of BENCH_SLOTS)add(b.x0,b.y0,b.w,b.h);add(INC.x0,INC.y0,INC.w,INC.h);for(const[x,y]of LOAD.tiles)add(x,y,1,1);}
-  const corners=cont.length?cont:[];if(!cont.length)for(const x of[-W/2,W/2])for(const y of[0,4.6])for(const z of SIDECLOSE?[tgt[2]-2,tgt[2]+2]:[-H/2,H/2+(Q.has('struck')?PARK.dz+1.2:.3)])corners.push([x,y,z]);
-  const RL=RZ(CAMP.roll*D2R),fit=d=>{const e=tgt.map((v,i)=>v+dir[i]*d),vp=mul(persp(fov,VW/VH,1,400),mul(RL,look(e,tgt,[0,1,0])));return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&(SIDECLOSE||Math.abs(q[0]/q[3])<num('sfit',.97))&&q[1]/q[3]>-.9&&q[1]/q[3]<.86;});};
+  const corners=cont;
+  const RL=RZ(CAMP.roll*D2R),fit=d=>{const e=tgt.map((v,i)=>v+dir[i]*d),vp=mul(persp(fov,VW/VH,1,400),mul(RL,look(e,tgt,[0,1,0])));return corners.every(c=>{const q=xf(vp,[...c,1]);return q[3]>0&&Math.abs(q[0]/q[3])<num('sfit',.97)&&q[1]/q[3]>-.9&&q[1]/q[3]<.86;});};
   let lo=3,hi=300;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fit(m))hi=m;else lo=m;}
   EYE=tgt.map((v,i)=>v+dir[i]*hi);VPm=mul(persp(fov,VW/VH,1,400),mul(RL,look(EYE,tgt,[0,1,0])));
-  // the whole-house views sit in the middle of the screen top to bottom (the fit is usually limited by the screen's width)
+  // the view sits in the middle of the screen top to bottom (the fit is usually limited by the screen's width)
   // then the tuner's zoom (closer or farther than that fit) and pan (sliding the point looked at across the floor)
-  if(!SIDECLOSE){let y0=1,y1=-1;for(const c of corners){const q=xf(VPm,[...c,1]);y0=Math.min(y0,q[1]/q[3]);y1=Math.max(y1,q[1]/q[3]);}const Tm=I4();Tm[13]=-(y0+y1)/2;
+  {let y0=1,y1=-1;for(const c of corners){const q=xf(VPm,[...c,1]);y0=Math.min(y0,q[1]/q[3]);y1=Math.max(y1,q[1]/q[3]);}const Tm=I4();Tm[13]=-(y0+y1)/2;
     const t2=[tgt[0]+CAMP.px,tgt[1],tgt[2]+CAMP.pz],d2=hi/Math.max(.1,CAMP.zoom);EYE=t2.map((v,i)=>v+dir[i]*d2);
     VPm=mul(Tm,mul(persp(fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(RL,look(EYE,t2,[0,1,0]))));}
   BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};}
-function isoCam(){if(SIDE){sideCam();return;}const tall=VW/VH<1.05,D2R=Math.PI/180,yaw=Q.has(tall?'iyawt':'iyaw')?num(tall?'iyawt':'iyaw',0)*D2R:tall?.32:Math.PI/4,pitch=Q.has(tall?'ipitcht':'ipitch')?num(tall?'ipitcht':'ipitch',0)*D2R:tall?.98:Math.atan(1/Math.SQRT2),dir=[-Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)],tgt=[0,1.2,0];
-  EYE=tgt.map((v,i)=>v+dir[i]*80);const V=look(EYE,tgt,[0,1,0]);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
-  for(const x of[-W/2,W/2])for(const y of[0,5.5])for(const z of[-H/2,H/2+PARK.dz+1.2]){const v=xf(V,[x,y,z,1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
-  y1+=(y1-y0)*.14;y0-=(y1-y0)*.05;let w=(x1-x0)*1.04,h=(y1-y0)*1.04;const a=VW/VH;if(w/h>a)h=w/a;else w=h*a;const cx=(x0+x1)/2,cy=(y0+y1)/2;
-  VPm=mul(ortho(cx-w/2,cx+w/2,cy-h/2,cy+h/2,1,300),V);
-  const fov=num('ifov',0)*D2R;if(fov>0){const c=xf(inv(V),[cx,cy,-80,1]),ctr=[c[0],c[1],c[2]],dd=(h*1.06/2)/Math.tan(fov/2);
-    EYE=ctr.map((v,i)=>v+dir[i]*dd);VPm=mul(persp(fov,a,Math.max(1,dd*.3),dd*3),look(EYE,ctr,[0,1,0]));BASE={vp:VPm,eye:EYE.slice(),tgt:ctr,fov,ortho:0};return;}
-  // the same view as a very long lens from far off, which the zoom starts from
-  const tc=xf(inv(V),[cx,cy,-80,1]),far=1500;BASE={vp:VPm,eye:EYE.slice(),ortho:1,tgt:[tc[0],tc[1],tc[2]],far:[tc[0]+dir[0]*far,tc[1]+dir[1]*far,tc[2]+dir[2]*far],fov:2*Math.atan(h/2/far)};}
+function isoCam(){sideCam();}
 // ---- zooming in on the order board ----
 let BASE=null;const ZM={t:0,want:0,last:0};
 const zoomIn=()=>{ZM.want=1;hideBub();};
@@ -1723,12 +1703,12 @@ function initPotUI(){
   addEventListener('wheel',e=>{if(POT)POT.viewTo=Math.max(0,Math.min(1,POT.viewTo+e.deltaY*.0015));},{passive:true});}
 
 
-// ============ camera tuner (cozy and whole-house side views): sliders, drag to pan, pinch to zoom, settings to copy ============
+// ============ camera tuner: sliders, drag to pan, pinch to zoom, settings to copy ============
 const TUNE={open:false,ptrs:new Map(),pan:null,pinch:null};
 const TROWS=[['yaw','Turn',0,90,1,'°'],['pitch','Down',10,85,1,'°'],['fov','Lens',8,110,1,'°'],['roll','Tilt',-60,60,1,'°'],['zoom','Zoom',.4,3,.01,'×']];
-const tuneOn=()=>SIDE&&!SIDECLOSE;
+const tuneOn=()=>true;
 function camRefresh(){isoCam();const a=proj(1,BH,0),b=proj(0,BH,0);if(a&&b)T=Math.max(14,Math.hypot(a[0]-b[0],a[1]-b[1]));tuneOut();draw();}
-function tuneSettings(){const r=v=>Math.round(v*100)/100;return`view=cozy&syaw=${r(CAMP.yaw)}&spitch=${r(CAMP.pitch)}&sfov=${r(CAMP.fov)}&sroll=${r(CAMP.roll)}&szoom=${r(CAMP.zoom)}&spx=${r(CAMP.px)}&spz=${r(CAMP.pz)}`;}
+function tuneSettings(){const r=v=>Math.round(v*100)/100;return`syaw=${r(CAMP.yaw)}&spitch=${r(CAMP.pitch)}&sfov=${r(CAMP.fov)}&sroll=${r(CAMP.roll)}&szoom=${r(CAMP.zoom)}&spx=${r(CAMP.px)}&spz=${r(CAMP.pz)}`;}
 function tuneOut(){if(!TUNE.open)return;$('tuneo').textContent=`${tuneSettings()} · screen ${Math.round(VW)}×${Math.round(VH)}`;
   for(const[k]of TROWS){const i=$('tr_'+k),v=$('tv_'+k);if(i&&document.activeElement!==i)i.value=CAMP[k];if(v)v.textContent=(k==='zoom'?CAMP[k].toFixed(2):Math.round(CAMP[k]))+TROWS.find(r=>r[0]===k)[5];}}
 function initTune(){if(!tuneOn())return;$('tuneb').hidden=false;
@@ -1845,11 +1825,7 @@ function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}
   if(t==='I'){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   hideBub();if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){G.pl.path=path;G.pl.job=null;}}draw();
 }
-ov.addEventListener('pointerdown',e=>{if(TUNE.open&&!POT){tuneDown(e);return;}if(SIDE&&SIDECLOSE&&!POT&&G&&G.phase==='week'){SPAN={x0:e.clientX,y0:e.clientY,z0:SIDEZ,e,moved:0};return;}boardDown(e);});
-addEventListener('pointermove',e=>{if(!SPAN)return;const dx=e.clientX-SPAN.x0;if(!SPAN.moved&&Math.hypot(dx,e.clientY-SPAN.y0)>8)SPAN.moved=1;
-  if(SPAN.moved){SIDEZ=Math.max(-H/2+3.5,Math.min(H/2+1.5,SPAN.z0-dx/T));sideCam();draw();}});
-addEventListener('pointerup',e=>{const sp=SPAN;SPAN=null;if(sp&&!sp.moved)boardDown(sp.e);});
-addEventListener('pointercancel',()=>{SPAN=null;});
+ov.addEventListener('pointerdown',e=>{if(TUNE.open&&!POT){tuneDown(e);return;}boardDown(e);});
 $('rotb').addEventListener('click',e=>{e.stopPropagation();rotateCarry();});
 
 // ============ HUD and the timeline ============
