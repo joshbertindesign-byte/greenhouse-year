@@ -127,7 +127,7 @@ button{font:inherit;cursor:pointer}
 <div id="app">
   <div id="hud"></div>
   <canvas id="tl"></canvas>
-  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunespr">Grower: 2D</button><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
+  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunespr">Grower</button><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
 <div id="drawer"><div id="handle">⟩</div><div id="chips"></div></div>
 <div id="pclip"><div class="pboard"><div class="pclamp"></div><div id="ptabs"></div><canvas id="slipc"></canvas><div class="pflip"><b data-flip="-1">◀</b><span id="pN"></span><b data-flip="1">▶</b></div></div></div></div><img id="plugG" alt=""><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
 </div>
@@ -967,7 +967,9 @@ let lastPos=null,TINTV=[1,1,1,0];
 // The sheet: 4 columns × 4 rows of 128×256 frames, the figure facing right with its feet at the bottom middle of each frame.
 // Rows: 0 idle (2 frames), 1 walk (4), 2 carry (4: walking with a flat held out; frame 1 also standing), 3 work (2).
 // A real sheet in the same layout can replace makeGrowerSheet() (load an image into the texture instead).
-const SPRITE={on:Q.get('sprite')!=='0',prog:null,tex:null,buf:null,loc:{},uni:{},shadow:null,FW:128,FH:256,COLS:4,ROWS:4,H:4.2};
+// two ways to stand it in the scene (🎥 panel): 'up' (default): drawn straight up on screen from where its feet are, sized by distance and hidden only by what's in front of its feet,
+// so it never leans at the screen's edges, isn't squashed by looking down, and can't be sliced by the rack or a wall just behind it; 'board': a flat board standing in the house, turned to the camera
+const SPRITE={on:Q.get('sprite')!=='0',mode:Q.get('sprite')==='board'?'board':'up',prog:null,tex:null,buf:null,loc:{},uni:{},shadow:null,FW:128,FH:256,COLS:4,ROWS:4,H:4.2};
 function makeGrowerSheet(){const{FW,FH,COLS,ROWS}=SPRITE,cv=document.createElement('canvas');cv.width=FW*COLS;cv.height=FH*ROWS;const c=cv.getContext('2d');
   const C={skin:'#eab98e',shirt:'#4f8a63',shirtD:'#3b6a4b',pants:'#6e5842',pantsD:'#55432f',boot:'#3b2d23',hat:'#e3c068',band:'#9a5f3b',hair:'#5a3d2b',apron:'#caa36b',ink:'#2b2420'};
   const line=(a,b,x,y)=>{c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.stroke();};
@@ -1002,11 +1004,12 @@ function makeGrowerSheet(){const{FW,FH,COLS,ROWS}=SPRITE,cv=document.createEleme
   return cv;}
 function spriteInit(){const S=SPRITE,sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;};
   S.prog=gl.createProgram();
-  gl.attachShader(S.prog,sh(gl.VERTEX_SHADER,`attribute vec2 q;uniform mat4 vp,m;uniform vec4 fr;uniform float fl;varying vec2 vUV;
-    void main(){float u=q.x+.5;if(fl>.5)u=1.-u;vUV=fr.xy+vec2(u,1.-q.y)*fr.zw;gl_Position=vp*m*vec4(q,0.,1.);}`));
+  gl.attachShader(S.prog,sh(gl.VERTEX_SHADER,`attribute vec2 q;uniform mat4 vp,m;uniform vec4 fr,up;uniform vec2 sz;uniform float fl;varying vec2 vUV;
+    void main(){float u=q.x+.5;if(fl>.5)u=1.-u;vUV=fr.xy+vec2(u,1.-q.y)*fr.zw;
+      if(up.w>.5)gl_Position=vec4(up.x+q.x*sz.x,up.y+q.y*sz.y,up.z,1.);else gl_Position=vp*m*vec4(q,0.,1.);}`));
   gl.attachShader(S.prog,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D tex;uniform vec4 tint;varying vec2 vUV;
     void main(){vec4 c=texture2D(tex,vUV);if(c.a<.5)discard;vec3 col=c.rgb*mix(vec3(1.),tint.rgb,tint.a)*.96;gl_FragColor=vec4(pow(col,vec3(.93)),1.);}`));
-  gl.linkProgram(S.prog);S.loc.q=gl.getAttribLocation(S.prog,'q');for(const u of['vp','m','fr','fl','tex','tint'])S.uni[u]=gl.getUniformLocation(S.prog,u);
+  gl.linkProgram(S.prog);S.loc.q=gl.getAttribLocation(S.prog,'q');for(const u of['vp','m','fr','fl','tex','tint','up','sz'])S.uni[u]=gl.getUniformLocation(S.prog,u);
   S.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,0,.5,0,.5,1,-.5,0,.5,1,-.5,1]),gl.STATIC_DRAW);
   S.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeGrowerSheet());gl.generateMipmap(gl.TEXTURE_2D);
@@ -1025,7 +1028,15 @@ function drawGrowerSprite(p,px,pz,now){const S=SPRITE;if(!S.prog)spriteInit();
   drawMesh(S.shadow,MM(TR(px,.03,pz),SC(.62,1,.42)),{over:[0,0,0,.26]});
   gl.depthMask(true);gl.disable(gl.BLEND);
   const H=S.H,W=H*S.FW/S.FH,M=MM(TR(px,0,pz),RY(ang),SC(W,H,1));
-  gl.useProgram(S.prog);gl.uniformMatrix4fv(S.uni.vp,false,VPm);gl.uniformMatrix4fv(S.uni.m,false,M);
+  // upright: the feet's point on screen; the height a figure H tall would have there, measured square-on to the camera (so not squashed by looking down);
+  // the whole figure at the depth of a point a little in front of the feet (so it doesn't sink into the floor)
+  let upv=[0,0,0,0],szv=[0,0];
+  if(S.mode==='up'){const dx=px-EYE[0],dy=-EYE[1],dz=pz-EYE[2],dl=Math.hypot(dx,dy,dz),d=[dx/dl,dy/dl,dz/dl];
+    let r=[-d[2],0,d[0]];const rl=Math.hypot(r[0],r[2]);r=[r[0]/rl,0,r[2]/rl];const u=[r[1]*d[2]-r[2]*d[1],r[2]*d[0]-r[0]*d[2],r[0]*d[1]-r[1]*d[0]];
+    const cl=pt=>{const c=xf(VPm,[...pt,1]);return[c[0]/c[3],c[1]/c[3],c[2]/c[3]];},f=cl([px,0,pz]),t=cl([px+u[0]*H,u[1]*H,pz+u[2]*H]);
+    const hpx=Math.hypot((t[0]-f[0])*VW,(t[1]-f[1])*VH)/2,fd=cl([px-d[0]*.45,0,pz-d[2]*.45]);
+    upv=[f[0],f[1],fd[2],1];szv=[hpx*S.FW/S.FH*2/VW,hpx*2/VH];}
+  gl.useProgram(S.prog);gl.uniformMatrix4fv(S.uni.vp,false,VPm);gl.uniformMatrix4fv(S.uni.m,false,M);gl.uniform4fv(S.uni.up,upv);gl.uniform2fv(S.uni.sz,szv);
   gl.uniform4fv(S.uni.fr,[col/S.COLS,row/S.ROWS,1/S.COLS,1/S.ROWS]);gl.uniform1f(S.uni.fl,flip);gl.uniform4fv(S.uni.tint,TINTV);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.uniform1i(S.uni.tex,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,S.buf);gl.enableVertexAttribArray(S.loc.q);gl.vertexAttribPointer(S.loc.q,2,gl.FLOAT,false,0,0);
@@ -1790,8 +1801,8 @@ function initTune(){if(!tuneOn())return;$('tuneb').hidden=false;
   $('tuneb').onclick=()=>{TUNE.open=!TUNE.open;$('tune').hidden=!TUNE.open;if(TUNE.open)hideBub();tuneOut();};
   $('tuneclose').onclick=()=>{TUNE.open=false;$('tune').hidden=true;};
   $('tunereset').onclick=()=>{Object.assign(CAMP,CAM0);camRefresh();};
-  const sprLbl=()=>{$('tunespr').textContent='Grower: '+(SPRITE.on?'2D':'3D');};sprLbl();
-  $('tunespr').onclick=()=>{SPRITE.on=!SPRITE.on;sprLbl();draw();};
+  const sprLbl=()=>{$('tunespr').textContent=!SPRITE.on?'3D figure':SPRITE.mode==='up'?'2D upright':'2D board';};sprLbl();
+  $('tunespr').onclick=()=>{if(!SPRITE.on){SPRITE.on=true;SPRITE.mode='up';}else if(SPRITE.mode==='up')SPRITE.mode='board';else SPRITE.on=false;sprLbl();draw();};
   $('tunecopy').onclick=async()=>{const t=$('tuneo').textContent;try{await navigator.clipboard.writeText(t);toast('Camera settings copied');}catch(_){const r=document.createRange();r.selectNodeContents($('tuneo'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('Selected: copy it from there');}};
   addEventListener('pointermove',tuneMove);addEventListener('pointerup',tuneUp);addEventListener('pointercancel',tuneUp);
   ov.addEventListener('wheel',e=>{if(!TUNE.open)return;e.preventDefault();CAMP.zoom=Math.max(.4,Math.min(3,CAMP.zoom*Math.exp(-e.deltaY*.0015)));camRefresh();},{passive:false});}
