@@ -141,6 +141,9 @@ const SEASONS=[
      size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
      pools:[{until:12,crops:['pansy','pansy','snap','marigold','tomato']},{until:17,crops:['petunia','geranium','marigold','tomato','snap','pansy']},{until:99,crops:['petunia','geranium','marigold','petunia','geranium']}]},
    trays:{every:6},
+   // the cash the first season starts with (later seasons start with what the last one ended with); kept lean so plugs,
+   // heat and trays all compete for it
+   startCash:200,
    // the season's map: fixed weather, pickups and tray deliveries, so every play of this season (and every retry) is the same,
    // and it can be tuned by hand for difficulty. (The weather/trucks/trays settings above only make random seasons, for ?seed=.)
    // weather: one entry per day: m mild, s sunny, C cold snap, H heat wave; * means a frosty night.
@@ -157,7 +160,8 @@ const SEASONS=[
        {day:18,cust:'Mrs. Albright',wants:[['marigold',5]]},
        {day:21,cust:"St. Mark's Plant Sale",wants:[['geranium',4]]},
        {day:23,cust:"Rosa's Café",wants:[['pansy',5]]}],
-     trays:[{day:0,add:{duo:1,tri:2,vee:1,sq:1,L:1}},{day:8,add:{tri:1,sq:1,P:1,duo:1}},{day:16,add:{tri:1,vee:1,sq:1}}]},
+     // tight on purpose: about 35 cells for 28 flowers, in awkward shapes, so some orders go out with extras or need a bought pack
+     trays:[{day:0,add:{duo:1,tri:1,vee:1,T:1,P:1}},{day:8,add:{L:1,P:1,tri:1}},{day:16,add:{T:1,duo:1}}]},
    // story beats: a speech bubble rides the weather line to each one; reaching it stops the clock and the character talks.
    // day + at (a fraction of the day; daylight runs 0 to .8). unless: flags that skip it. ask: a choice; each option can cost cash,
    // run effects (see EFFECTS) and set a flag. Flags and upgrades carry into the next season.
@@ -345,7 +349,8 @@ function newGame(seed,si=0,keep={}){
   SEASON=SEASONS[si]||SEASONS[0];DAYS=SEASON.days;WEEK=SEASON.week;
   const S=makeSeason(seed);
   setBenches(keep.benches??START_BENCHES);buildScene();
-  G={seed,si,t:0,tin:1,dark:0,cash:keep.cash??START_CASH,cash0:keep.cash??START_CASH,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],passed:{},failed:null,trades:{...(keep.trades||{})},offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+  const c0=keep.cash??(Q.has('cash')?START_CASH:SEASON.startCash??START_CASH);
+  G={seed,si,t:0,tin:1,dark:0,cash:c0,cash0:c0,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],passed:{},failed:null,trades:{...(keep.trades||{})},offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
     potSel:{id:-1,tr:null,crop:'pansy',shape:'sq',lines:[]},boardList:[],filedList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,given:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
@@ -1736,8 +1741,8 @@ const GOAL_ICONS={
 function goalIcon(c,ic,x,y,r){if(CROPS[ic]){drawIcon(c,ic,x,y,r*1.6);return;}if(GOAL_ICONS[ic]){GOAL_ICONS[ic](c,x,y,r);return;}
   c.font=`${Math.round(r*1.15)}px system-ui`;c.textAlign='center';c.fillStyle='#2c3b31';c.fillText(ic,x,y+r*.42);c.textAlign='left';}
 // a season goal: a gold-ringed tile with the upgrade's icon; a green tick once done; a little arrow while the season's end is off to the right
-function wGoal(c,x,y,r,g,pin){c.fillStyle=g.done?'#e6f4ea':g.failed?'#f6dcd8':'#fff6d6';c.strokeStyle=g.done?'#24924a':g.failed?'#c9473a':'#d99a1e';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r+4,y-r);c.arcTo(x+r,y-r,x+r,y+r,4);c.arcTo(x+r,y+r,x-r,y+r,4);c.arcTo(x-r,y+r,x-r,y-r,4);c.arcTo(x-r,y-r,x+r,y-r,4);c.closePath();c.fill();c.stroke();
-  goalIcon(c,g.icon||'★',x,y,r);
+function wGoal(c,x,y,r,g,pin){c.fillStyle=g.hidden?'#efeadc':g.done?'#e6f4ea':g.failed?'#f6dcd8':'#fff6d6';c.strokeStyle=g.hidden?'#a39b86':g.done?'#24924a':g.failed?'#c9473a':'#d99a1e';if(g.hidden)c.setLineDash([3,2]);c.lineWidth=2.5;c.beginPath();c.moveTo(x-r+4,y-r);c.arcTo(x+r,y-r,x+r,y+r,4);c.arcTo(x+r,y+r,x-r,y+r,4);c.arcTo(x-r,y+r,x-r,y-r,4);c.arcTo(x-r,y-r,x+r,y-r,4);c.closePath();c.fill();c.stroke();
+  c.setLineDash([]);if(g.hidden){c.fillStyle='#8b8574';c.font=`900 ${Math.round(r*1.2)}px system-ui`;c.textAlign='center';c.fillText('?',x,y+r*.42);c.textAlign='left';}else goalIcon(c,g.icon||'★',x,y,r);
   if(g.failed){c.strokeStyle='#c9473a';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r*.7,y-r*.7);c.lineTo(x+r*.7,y+r*.7);c.moveTo(x+r*.7,y-r*.7);c.lineTo(x-r*.7,y+r*.7);c.stroke();}
   if(g.done){c.fillStyle='#24924a';c.beginPath();c.arc(x+r*.85,y-r*.85,r*.5,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.8;c.beginPath();c.moveTo(x+r*.62,y-r*.85);c.lineTo(x+r*.8,y-r*.66);c.lineTo(x+r*1.1,y-r*1.05);c.stroke();}
   if(pin){c.fillStyle='#8b8574';c.beginPath();c.moveTo(x+r+3,y-4);c.lineTo(x+r+8,y);c.lineTo(x+r+3,y+4);c.closePath();c.fill();}}
@@ -1764,7 +1769,7 @@ function wRibbon(c,x,y,kind){const r=10,col=kind==='snap'?WCOL.cold:WCOL.hot,R=(
 const segKind=s=>s.phase==='night'?(s.cold?'coldnight':'night'):(s.type==='cold'?'cold':s.type==='sunny'?'sunny':'mild');
 tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left;
   {const sy=e.clientY-r.top,gh=(G.goalR||[]).find(m=>Math.hypot(m.x-sx,m.y-sy)<18);if(gh){const g=gh.g,who=(CHARS[g.who]||{}).name||'';
-    toast(g.done?`${g.icon} Done: ${g.text}`:g.failed?`${g.icon} Missed: ${g.text}`:`${g.icon} Needed by ${dateOf(g.due)}: ${g.text}${who?` (${who})`:''}`);return;}}
+    toast(g.hidden?`A goal for this ${SEASON.name.toLowerCase()}: you'll hear about it on ${dateOf(g.intro)}`:g.done?`${g.icon} Done: ${g.text}`:g.failed?`${g.icon} Missed: ${g.text}`:`${g.icon} Needed by ${dateOf(g.due)}: ${g.text}${who?` (${who})`:''}`);return;}}
   let best=null,bd=24;for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(lineX(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
   const sy=e.clientY-r.top;for(const m of G.lineTrays||[]){const d=Math.hypot(m.x-sx,m.y-sy);if(d<bd){bd=d;best=m.tr;}}
   if(!best)return;best.seen=1;showBub(best,'truck');draw();fc();});
@@ -1845,6 +1850,10 @@ const beatsAhead=()=>(SEASON.story||[]).concat(G.extra||[]).filter(b=>beatOK(b)&
 const nextBeat=()=>{if(!G||G.failed)return null;const l=beatsAhead();return l.length?l.reduce((a,b)=>beatT(b)<beatT(a)?b:a):null;};
 // the season's goals: every required offer that's been made, and every final check beat; each sits at its deadline on the line
 function goals(){const st=SEASON.story||[],out=[];
+  // goals the story hasn't introduced yet: a "?" tile, so the year's requirements are all in the row from day 1
+  for(const b of st){const id=b.opens;if(!id||G.trades[id]||G.offers[id])continue;const T=TRADES[id]||OFFERS[id];if(!T||!T.required)continue;
+    const tr=TRADES[id]&&G.trucks.find(t=>t.trade===id),fb=OFFERS[id]&&st.find(x=>x.final&&x.ask&&x.ask.offer===id);
+    out.push({id,icon:'?',text:T.goal,who:T.who,due:tr?tr.arr:fb?beatT(fb):DAYS,intro:beatT(b),hidden:true,done:false,failed:false});}
   for(const id of Object.keys(G.offers)){const O=OFFERS[id];if(!O.required)continue;const fb=st.find(b=>b.final&&b.ask&&b.ask.offer===id);
     out.push({id,icon:O.icon,text:O.goal,who:O.who,due:fb?beatT(fb):DAYS,done:G.offers[id]==='bought',failed:!!(G.failed&&G.failed.id===id)});}
   for(const id of Object.keys(G.trades)){const T=TRADES[id];if(!T.required)continue;const tr=G.trucks.find(t=>t.trade===id);
@@ -1942,7 +1951,7 @@ function finish(){if(G.phase==='done'||STORY.open)return;
     <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
     <div class="row"><button class="btn go" id="copy">Copy results</button>${SEASONS[G.si+1]?`<button class="btn" id="next">Next: ${SEASONS[G.si+1].name}</button>`:''}<button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
-  $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1,{shelves:G.shelves,benches:BENCHES.length,flags:G.flags,offers:G.offers,trades:G.trades});size();render();};render();}
+  $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1,{cash:Math.round(G.cash),shelves:G.shelves,benches:BENCHES.length,flags:G.flags,offers:G.offers,trades:G.trades});size();render();};render();}
 // the start: just a big Go button over the greenhouse (the how-to text is set aside while testing)
 function intro(){modal(`<button id="go">Go</button>`);$('modal').classList.add('start');
   $('go').onclick=()=>{closeModal();$('modal').classList.remove('start');newGame(num('seed',1));size();render();};}
