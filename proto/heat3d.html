@@ -43,6 +43,19 @@ button{font:inherit;cursor:pointer}
 #modal.start #go{font:900 44px system-ui,sans-serif;color:#123b20;background:#5cc27c;border:4px solid #2c3b31;border-radius:999px;padding:26px 74px;box-shadow:0 8px 0 #2a7a45;cursor:pointer;letter-spacing:.02em}
 #modal.start #go:active{transform:translateY(6px);box-shadow:0 2px 0 #2a7a45}
 #modal[hidden]{display:none}
+#story{position:fixed;inset:0;z-index:25;background:rgba(30,40,34,.25);display:flex;align-items:flex-end;justify-content:center;padding:14px 12px 22px}
+#story[hidden]{display:none}
+#sbox{position:relative;width:min(440px,100%);min-height:132px;background:#fffdf6;border:3px solid #2c3b31;border-radius:18px;padding:12px 14px 12px 104px;box-shadow:0 6px 0 #2c3b3144;color:#2c3b31;animation:sIn .28s ease-out}
+@keyframes sIn{from{transform:translateY(40px);opacity:0}}
+#sfig{position:absolute;left:8px;bottom:6px;width:86px;height:148px}#sfig svg{width:100%;height:100%;overflow:visible}
+.sfig .bob{animation:sBob 1.2s ease-in-out infinite}.sfig .arm{transform-origin:32px 40px;animation:sWave .9s ease-in-out infinite}
+@keyframes sBob{50%{transform:translateY(-2px)}}@keyframes sWave{50%{transform:rotate(-26deg)}}
+#sname{display:inline-block;background:#2c3b31;color:#fff;border-radius:999px;padding:2px 11px;font:800 13px system-ui,sans-serif}
+#stext{margin:7px 0 0;font:600 17px/1.38 system-ui,sans-serif;min-height:3.9em}
+#sbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:flex-end}#sbtns:empty{display:none}
+#sbtns button{font:800 15px system-ui,sans-serif;border:3px solid #2c3b31;border-radius:999px;padding:8px 15px;background:#fff;color:#2c3b31;cursor:pointer}
+#sbtns button.yes{background:#5cc27c;color:#123b20;box-shadow:0 4px 0 #2a7a45}#sbtns button:active{transform:translateY(3px);box-shadow:none}#sbtns button:disabled{opacity:.5}
+#stap{position:absolute;right:12px;bottom:6px;font:800 11px system-ui,sans-serif;color:#8b8574}#stap[hidden]{display:none}
 #mbox{background:var(--paper);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px}
 #mbox h2{margin:0 0 8px;font-size:20px}
 #mbox ul{padding-left:18px;margin:6px 0}
@@ -107,6 +120,7 @@ button{font:inherit;cursor:pointer}
 </div>
 <div id="toast"></div>
 <div id="modal" hidden><div id="mbox"></div></div>
+<div id="story" hidden><div id="sbox"><div id="sfig"></div><span id="sname"></span><p id="stext"></p><div id="sbtns"></div><span id="stap">tap ▸</span></div></div>
 <script>
 'use strict';
 // ============ settings ============
@@ -121,13 +135,29 @@ const SEASONS=[
   {id:'spring-test',name:'Spring',days:24,week:1.6,
    weather:{sunny:[.08,.63],coldNight:[.8,.15],fronts:[{kind:'snap',at:[4,8],len:2},{kind:'wave',at:[15,19],len:2}]},
    trucks:{first:8,gap:[2,3],peak:[14,19],peakGap:[1,2],ahead:12,
+     // how many flowers a pickup wants: its main crop, and (sometimes) a second; sized so a two-shelf rack can stage a day or two ahead
+     size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
      pools:[{until:12,crops:['pansy','pansy','snap','marigold','tomato']},{until:17,crops:['petunia','geranium','marigold','tomato','snap','pansy']},{until:99,crops:['petunia','geranium','marigold','petunia','geranium']}]},
-   trays:{every:6}}];
+   trays:{every:6},
+   // story beats: a speech bubble rides the weather line to each one; reaching it stops the clock and the character talks.
+   // day + at (a fraction of the day; daylight runs 0 to .8). unless: flags that skip it. ask: a choice; each option can cost cash,
+   // run effects (see EFFECTS) and set a flag. Flags and upgrades carry into the next season.
+   story:[
+     {id:'lumber-offer',day:2,at:.12,who:'hank',lines:[
+       "Well hey there! Good job getting your greenhouse going!",
+       "Say, I've got some lumber I can let go cheap. Enough for two more shelves on that staging rack of yours.",
+       "Yours before spring's out, for $500. Have a think, and I'll swing back by."]},
+     {id:'lumber-ask',day:5,at:.12,who:'hank',unless:['lumber'],lines:["Me again! About that lumber..."],
+      ask:{q:"Two more shelves for your staging rack. $500 and I'll put 'em up today. Deal?",
+        options:[{label:'Deal',cost:500,effects:{shelves:2},flag:'lumber',say:"Pleasure doing business! They're up. Room for eight more flats."},
+                 {label:'Not now',say:"Fair enough! Holler if you change your mind."}]}}]}];
+// the people who drop by
+const CHARS={hank:{name:'Hank',hat:'#f2c230',shirt:'#c9473a'}};
 let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
 // each day: daylight for DAYF of it, then night; in real time a day's light lasts DAY_REAL seconds and its night NIGHT_REAL
 const DAYF=.8,DAY_REAL=num('dayreal',25),NIGHT_REAL=num('nightreal',5);
 const START_CASH=num('cash',1500),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
-const STACK_CAP=3,STAGE_CAP=16,STAGE_TIERS=4,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
+const STACK_CAP=3,STAGE_TIERS=4,SHELF_N=4,START_SHELVES=2,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
 const dateOf=d=>SEASON.name+' '+(Math.floor(d)+1);
@@ -249,8 +279,8 @@ function makeSeason(seed){const SD=SEASON,r=rng(seed*7919+13),D=SD.days,W=SD.wea
   // trucks: from the first day anything can be grown in time, more often at the peak; each is booked a while ahead
   const T=SD.trucks,trucks=[];let id=1;
   for(let d=T.first+Math.floor(r()*2);d<D;){const peak=d>=T.peak[0]&&d<=T.peak[1],pool=(T.pools.find(p=>d<p.until)||T.pools[T.pools.length-1]).crops.filter(k=>CROPS[k].need*SD.week+1<=d);
-    if(pool.length){const k1=pickR(r,pool),wants=[{crop:k1,n:3+Math.floor(r()*(peak?6:4)),got:0}];
-      if(r()<.45){const p2=pool.filter(k=>k!==k1);if(p2.length)wants.push({crop:pickR(r,p2),n:2+Math.floor(r()*4),got:0});}
+    if(pool.length){const Z=T.size,rn=([a,b])=>a+Math.floor(r()*(b-a+1)),k1=pickR(r,pool),wants=[{crop:k1,n:rn(peak?Z.peakMain:Z.main),got:0}];
+      if(r()<Z.secondP){const p2=pool.filter(k=>k!==k1);if(p2.length)wants.push({crop:pickR(r,p2),n:rn(Z.second),got:0});}
       trucks.push({id:id++,day:d,arr:d+.3,cust:pickR(r,CUST),wants,state:'future',seen:0,vis:d-T.ahead,paid:0});}
     const g=peak?T.peakGap:T.gap;d+=g[0]+Math.floor(r()*(g[1]-g[0]+1));}
   // trays arrive every few days: always enough cells, with some to spare, for every pickup booked by the next delivery
@@ -265,14 +295,14 @@ const isNight=()=>!!G&&segAt(G.t).phase==='night';
 const outOf=s=>s.phase==='day'?(s.type==='cold'?0:s.type==='sunny'?2:1):(s.cold?0:1);
 // how many game days pass per real second right now (daylight is slower than night)
 const dayRate=()=>isNight()?(1-DAYF)/NIGHT_REAL:DAYF/DAY_REAL;
-function newGame(seed,si=0){
+function newGame(seed,si=0,keep={}){
   SEASON=SEASONS[si]||SEASONS[0];DAYS=SEASON.days;WEEK=SEASON.week;
   const S=makeSeason(seed);
-  G={seed,si,t:0,tin:1,dark:0,cash:START_CASH,phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+  G={seed,si,t:0,tin:1,dark:0,cash:keep.cash??START_CASH,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
     potSel:{id:-1,tr:null,crop:'pansy',shape:'sq',lines:[]},boardList:[],filedList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,given:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
-  newDay(0);render();
+  newDay(0);buildRack();render();
 }
 const today=()=>Math.min(DAYS-1,Math.floor(G.t));
 const wxNow=()=>G.season.wd[today()];
@@ -410,7 +440,8 @@ function pullFromBench(bid,k,all){if(room()<1){toast(`Your arms are full (${STAC
 // the load-out cart: drop what you're carrying, or take flats back (the waiting truck's first)
 const LOAD_NEAR=()=>nearOf(LOAD.tiles);
 const STAGE_Y=[.38,.98,1.58,2.18]; // shelf heights
-function stageDrop(){if(!G.stack.length)return;cmd(LOAD_NEAR(),'stage',()=>{while(G.stack.length&&G.stage.length<STAGE_CAP){const f=G.stack.pop();f.state='staged';G.stage.push(f);}syncCarry();if(G.truck&&G.truck.loaded0)handOver(true);if(G.stack.length)toast('The staging area is full');});}
+const shelves=()=>G&&G.shelves!=null?G.shelves:START_SHELVES,stageCap=()=>shelves()*SHELF_N;
+function stageDrop(){if(!G.stack.length)return;cmd(LOAD_NEAR(),'stage',()=>{while(G.stack.length&&G.stage.length<stageCap()){const f=G.stack.pop();f.state='staged';G.stage.push(f);}syncCarry();if(G.truck&&G.truck.loaded0)handOver(true);if(G.stack.length)toast('The staging area is full');});}
 function stageFetch(then){cmd(LOAD_NEAR(),'fetch',()=>{const want=f=>G.truck&&remaining(G.truck,f.crop)>0;
   G.stage.sort((a,b)=>want(a)-want(b));while(G.stage.length&&room()>0&&(!G.truck||!then||want(G.stage[G.stage.length-1]))){const f=G.stage.pop();f.state='held';G.stack.push(f);}syncCarry();if(then)then();});}
 // hand flats to the truck from anywhere in your stack: for each crop it takes the flats that cover what it still needs with the fewest extra flowers;
@@ -538,7 +569,17 @@ function benchInto(s,cx0,cz0,w,h,col){
   const gc=col.map(v=>v*.5);for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(cx0-w/2+i,BH+.017,cz0),SC(.05,.014,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,cz0-h/2+j),SC(w,.014,.05)),gc);
   const rc=col.map(v=>v*.42);for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2-.03),BH+.03,cz0),SC(.1,.06,h+.04)),rc);s.add(GEO.box,MM(TR(cx0,BH+.03,cz0+e*(h/2-.03)),SC(w+.04,.06,.1)),rc);}}
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
+let STATIC,RACKM,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
+// the staging rack: its frame stands full height from the start, but only the shelves you have are built (more come with upgrades)
+function buildRack(){const s=new Mesh();
+  {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
+      w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,wd=hx('#b5824f'),wdD=hx('#7d5228'),top=STAGE_Y[STAGE_TIERS-1]+.5,along=h>w,L=along?h:w,D=along?w:h,wallSide=along?(cx>0?1:-1):(cz>0?1:-1),
+      // u runs the length of the rack, v its depth (+v toward the wall); works for a rack on either wall
+      P=(u,y,v)=>along?TR(cx+v,y,cz+u):TR(cx+u,y,cz+v),S=(su,sy,sv)=>along?SC(sv,sy,su):SC(su,sy,sv);
+    for(let k=0;k<shelves();k++){const y=STAGE_Y[k];s.add(GEO.box,MM(P(0,y-.05,0),S(L-.12,.1,D-.08)),wd,.08);s.add(GEO.box,MM(P(0,y+.03,-wallSide*(D/2-.06)),S(L-.12,.08,.05)),wdD);}
+    s.add(GEO.box,MM(P(0,top/2,wallSide*(D/2-.04)),S(L-.12,top,.05)),hx('#9b6d40'),.05);                    // back boards against the wall
+    for(let i=0;i<=L;i++)for(const sz of[-1,1])s.add(GEO.box,MM(P(-L/2+.06+i*(L-.12)/L,top/2,sz*(D/2-.06)),S(.11,top,.11)),wdD);}
+  RACKM=s.up();}
 function buildScene(){
   const s=new Mesh(),wood=BENCHWOOD,post=hx('#e9ece6'),wall=hx('#c9cfc4'),floor=FLOORC;
   s.add(GEO.box,MM(TR(0,-.05,0),SC(W,.1,H)),floor);
@@ -569,15 +610,7 @@ function buildScene(){
   {const b=new Mesh();const M=I4(),wood=hx('#6e4f33');for(const lx of[-1.42,1.42]){b.add(GEO.box,MM(M,TR(lx,1.7,0),SC(.12,3.4,.12)),wood);b.add(GEO.box,MM(M,TR(lx,.03,0),SC(.14,.06,.9)),wood);}
     b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
     for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
-  // the staging area: a big four-shelf wooden rack against the front wall by the door
-  {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
-      w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,wd=hx('#b5824f'),wdD=hx('#7d5228'),top=STAGE_Y[STAGE_TIERS-1]+.5,along=h>w,L=along?h:w,D=along?w:h,wallSide=along?(cx>0?1:-1):(cz>0?1:-1),
-      // u runs the length of the rack, v its depth (+v toward the wall); works for a rack on either wall
-      P=(u,y,v)=>along?TR(cx+v,y,cz+u):TR(cx+u,y,cz+v),S=(su,sy,sv)=>along?SC(sv,sy,su):SC(su,sy,sv);
-    for(let k=0;k<STAGE_TIERS;k++){const y=STAGE_Y[k];s.add(GEO.box,MM(P(0,y-.05,0),S(L-.12,.1,D-.08)),wd,.08);s.add(GEO.box,MM(P(0,y+.03,-wallSide*(D/2-.06)),S(L-.12,.08,.05)),wdD);}
-    s.add(GEO.box,MM(P(0,top/2,wallSide*(D/2-.04)),S(L-.12,top,.05)),hx('#9b6d40'),.05);                    // back boards against the wall
-    for(let i=0;i<=L;i++)for(const sz of[-1,1])s.add(GEO.box,MM(P(-L/2+.06+i*(L-.12)/L,top/2,sz*(D/2-.06)),S(.11,top,.11)),wdD);}
-  STATIC=s.up();buildHeater();
+  STATIC=s.up();buildHeater();buildRack();
   // the customer's pickup: a barn-red pickup, cab at the front (+x), an open wooden bed at the back that the flats ride in
   {const t=new Mesh(),dark=hx('#1f2326'),red=hx('#c9473a'),redD=hx('#a8392e'),chrome=hx('#d4d8da'),glass=hx('#a9cfe0'),wood=hx('#8a6438');
     t.add(GEO.box,MM(TR(0,.5,0),SC(4.4,.24,1.7)),dark);
@@ -798,7 +831,7 @@ function draw(){
     const tcol=G.tin<1?HVTINT[2]:HVTINT[1],ta=POT?0:TINT*Math.min(1,Math.abs(G.tin-1)),nm=[.38,.42,.62],dm=[1,.9,.8];
     gl.uniform4fv(UNI.tint,[0,1,2].map(i=>(1+(tcol[i]-1)*ta)*(1+(nm[i]-1)*dk)*(1+(dm[i]-1)*du)).concat([1]));}
   gl.disable(gl.BLEND);gl.depthMask(true);
-  if(!POT){drawMesh(STATIC,I4());drawHeater();}
+  if(!POT){drawMesh(STATIC,I4());drawMesh(RACKM,I4());drawHeater();}
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
   const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
   const trayOf=o=>hx(CROPS[o.crop].col).map(v=>v*.32+.04);
@@ -822,9 +855,9 @@ function draw(){
     for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;pot1(MM(TR(px,2.15+bob+i*.5,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),o);}});
   // flats waiting on the load-out cart
   const stOf=stageOf;
-  {const t=LOAD.tiles,xs=t.map(c=>c[0]),ys=t.map(c=>c[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,along=h>=w,L=Math.max(w,h),per=Math.ceil(STAGE_CAP/STAGE_TIERS);
+  {const t=LOAD.tiles,xs=t.map(c=>c[0]),ys=t.map(c=>c[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,along=h>=w,L=Math.max(w,h),per=SHELF_N;
     const fr=-(along?(cx>0?1:-1):(cz>0?1:-1))*.12; // nudge flats toward the open face of the rack
-    G.stage.forEach((f,i)=>{const tier=STAGE_TIERS-1-Math.floor(i/per),k=i%per,off=(k-(per-1)/2)*L/per,sc=.34,sh=f.shape,[sw,shh]=dims(sh);
+    G.stage.forEach((f,i)=>{const tier=shelves()-1-Math.floor(i/per),k=i%per,off=(k-(per-1)/2)*L/per,sc=.34,sh=f.shape,[sw,shh]=dims(sh);
       for(const[a,b]of sh){const la=(a-(sw-1)/2)*sc,lb=(b-(shh-1)/2)*sc;pot1(MM(TR(cx+(along?fr+la:off+la),STAGE_Y[Math.max(0,tier)],cz+(along?off+lb:fr+lb)),SC(sc,sc,sc)),f);}});}
   // the truck drives in, waits at the door, and drives off
   if(!POT){const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
@@ -859,7 +892,7 @@ function overlay(base,now){
       const by={};for(const f of G.stage){const e=by[f.crop]=by[f.crop]||{n:0,ready:0};e.n++;if(f.prog>=f.need)e.ready++;}const ks=Object.keys(by),h=Math.max(26,Math.min(38,T*.8)),iw=h*1.9,w=ks.length*iw+12,x=q[0]-w/2,y=q[1]-h-fs*1.6;
       ox.fillStyle='#fffdf6';ox.strokeStyle='#5f6f66';ox.lineWidth=2;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();ox.beginPath();ox.moveTo(q[0]-5,y+h-1);ox.lineTo(q[0],y+h+7);ox.lineTo(q[0]+5,y+h-1);ox.closePath();ox.fill();
       ks.forEach((k,i)=>{const ix=x+6+i*iw;drawIcon(ox,k,ix+h/2,y+h/2,h*.78);ox.fillStyle=by[k].ready<by[k].n?'#b07d12':'#2c3b31';ox.font=`900 ${Math.round(h*.44)}px system-ui`;ox.fillText('×'+by[k].n,ix+h*.95,y+h*.66);});
-      const pr=pill(`Staging ${G.stage.length}/${STAGE_CAP}`,q[0],y+h+9,'#5f6f66',Math.round(fs*.65),'c');G.stageR={x:Math.min(x,pr.x),y,w:Math.max(x+w,pr.x+pr.w)-Math.min(x,pr.x),h:pr.y+pr.h-y};}}
+      const pr=pill(`Staging ${G.stage.length}/${stageCap()}`,q[0],y+h+9,'#5f6f66',Math.round(fs*.65),'c');G.stageR={x:Math.min(x,pr.x),y,w:Math.max(x+w,pr.x+pr.w)-Math.min(x,pr.x),h:pr.y+pr.h-y};}}
   const br=Math.max(10,Math.min(19,T*.36));
   // bench signs: a little wooden sign in front of each bench with its number, glowing gold when it has flats on it;
   // tap it for a tall pill beside the bench, its tail pointing at the bench, counting each flower (tap one to pull it)
@@ -1603,6 +1636,10 @@ function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.begi
   c.fillStyle='#2c3b31';for(const wx of[-8,8]){c.beginPath();c.arc(wx,5,3,0,7);c.fill();}c.restore();
   if(dot){c.fillStyle='#fff';c.beginPath();c.arc(x+w/2,y-h/2,6,0,7);c.fill();c.fillStyle='#e0772f';c.beginPath();c.arc(x+w/2,y-h/2,4.2,0,7);c.fill();}}
 // "pot by" marker: a red flower in a terracotta pot on a disc; white while there's time, amber when close, red and pulsing on the last day
+// a speech bubble: someone has something to say at this point in the season
+function wChat(c,x,y,r){const w=r*2.3,h=r*1.7;c.fillStyle='#fffdf6';c.strokeStyle='#2c3b31';c.lineWidth=2;
+  c.beginPath();c.moveTo(x-w/2+h/2,y-h/2);c.arcTo(x+w/2,y-h/2,x+w/2,y+h/2,h/2);c.arcTo(x+w/2,y+h/2,x-w/2,y+h/2,h/2);c.lineTo(x-r*.15,y+h/2);c.lineTo(x-r*.55,y+h/2+r*.55);c.lineTo(x-r*.6,y+h/2);c.arcTo(x-w/2,y+h/2,x-w/2,y-h/2,h/2);c.arcTo(x-w/2,y-h/2,x+w/2,y-h/2,h/2);c.closePath();c.fill();c.stroke();
+  c.fillStyle='#2c3b31';for(const k of[-1,0,1]){c.beginPath();c.arc(x+k*r*.55,y,r*.17,0,7);c.fill();}}
 function wPot(c,x,y,r,urg,now){const pulse=urg===2?.5+.5*Math.sin(now*7):0;
   if(urg===2){c.fillStyle=`rgba(216,67,47,${.22+.3*pulse})`;c.beginPath();c.arc(x,y,r*1.45+pulse*2.5,0,7);c.fill();}
   c.fillStyle='#fff';c.beginPath();c.arc(x,y,r+2.5,0,7);c.fill();c.fillStyle=urg===2?'#d8432f':urg===1?'#f0b429':'#fff3df';c.beginPath();c.arc(x,y,r,0,7);c.fill();
@@ -1639,6 +1676,8 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
   // pot-by markers below the line: a potted flower at each pickup's last moment to pot
   G.lineTrays=[];for(const tr of G.trucks){if(tr.state!=='future'||tr.vis>G.t)continue;const left=potLeft(tr);if(!isFinite(left))continue;
     const xm=Math.max(LX0,X(G.t+left)),ym=y+27;if(xm>w+20)continue;wPot(c,xm,ym,8.5,urgOf(left),now);G.lineTrays.push({x:xm,y:ym,tr});}
+  // story beats ahead: a speech bubble above the line
+  for(const b of beatsAhead()){const x=X(beatT(b));if(x<LX0-10||x>w+30)continue;const near=beatT(b)-G.t<.3;wChat(c,Math.max(LX0,x),y-27+(near?Math.sin(now*6)*1.5:0),near?10.5:9.5);}
   const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;
   for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const x=X(tr.arr);if(x<LX0-20||x>w+30)continue;const near=tr.arr-G.t<.3||tr.state==='here',yy=y-27+(near?Math.sin(now*9)*1.5:0);
     if(tr===selT){c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(x,yy+10);c.lineTo(x,y+12);c.stroke();c.setLineDash([]);}
@@ -1650,18 +1689,45 @@ function render(){if(!G)return;hud();fc();draw();}
 // ============ loop ============
 let last=performance.now();
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
-  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!POT&&!TUNE.open){const p=G.pl;
+  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!STORY.open&&!POT&&!TUNE.open){const p=G.pl;
     if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05&&!G.truck.loaded0){G.truck.loaded0=1;handOver(true);}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05){G.truck.pat-=dt;if(G.truck.pat<=0)leaveTruck(G.truck,'timeout');}
-    tick(G.truck?dt*TRUCK_SLOW*dayRate():dt*G.ff*dayRate());if(G.phase==='week'){hudLive();fc();draw();}}
+    {let st=G.truck?dt*TRUCK_SLOW*dayRate():dt*G.ff*dayRate();const nb=nextBeat();if(nb&&G.t+st>=beatT(nb)){tick(Math.max(0,beatT(nb)-G.t));openBeat(nb);}else tick(st);}if(G.phase==='week'){hudLive();fc();draw();}}
   else if(G&&(POT||TUNE.open||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
 // ============ modals ============
+// ============ story ============
+// what an option can do; new upgrades add an entry here
+const EFFECTS={shelves:n=>{G.shelves=Math.min(STAGE_TIERS,shelves()+n);buildRack();},cash:n=>{G.cash+=n;}};
+const STORY={open:false,b:null,i:0,step:'lines',typing:0,full:''};
+const beatT=b=>b.day+(b.at||0);
+const beatOK=b=>!G.beats[b.id]&&!(b.unless||[]).some(f=>G.flags[f])&&(b.needs||[]).every(f=>G.flags[f]);
+const beatsAhead=()=>(SEASON.story||[]).filter(b=>beatOK(b)&&beatT(b)>=G.t-1e-6);
+const nextBeat=()=>{if(!G)return null;const l=beatsAhead();return l.length?l.reduce((a,b)=>beatT(b)<beatT(a)?b:a):null;};
+function stickman(ch){return `<svg class="sfig" viewBox="0 0 64 110" aria-hidden="true"><g fill="none" stroke="#2c3b31" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <g class="bob"><circle cx="32" cy="20" r="10" fill="#fffdf6"/><path d="M20 16 Q32 2 44 16 Z" fill="${ch.hat}"/><path d="M17 16 H47"/>
+  <circle cx="28.5" cy="21" r=".9" fill="#2c3b31"/><circle cx="35.5" cy="21" r=".9" fill="#2c3b31"/><path d="M28 25.5 Q32 28.5 36 25.5"/>
+  <path d="M32 30 V68" stroke="${ch.shirt}" stroke-width="4.5"/><path d="M32 40 L19 58"/><g class="arm"><path d="M32 40 L47 26"/></g></g>
+  <path d="M32 68 L21 100 M32 68 L43 100"/></g></svg>`;}
+function openBeat(b){G.beats[b.id]=1;const ch=CHARS[b.who]||{name:b.who,hat:'#999',shirt:'#666'};Object.assign(STORY,{open:true,b,i:0,step:'lines'});
+  $('sfig').innerHTML=stickman(ch);$('sname').textContent=ch.name;$('story').hidden=false;sayLine(b.lines[0]);}
+function sayLine(txt,btns){STORY.full=txt;const el=$('stext'),bx=$('sbtns');bx.innerHTML='';$('stap').hidden=!!btns;let n=0;clearInterval(STORY.typing);
+  const done=()=>{clearInterval(STORY.typing);STORY.typing=0;el.textContent=txt;if(btns)btns(bx);};
+  STORY.finish=done;STORY.typing=setInterval(()=>{n+=2;el.textContent=txt.slice(0,n);if(n>=txt.length)done();},22);}
+function storyTap(){if(!STORY.open)return;if(STORY.typing){STORY.finish();return;}const b=STORY.b;
+  if(STORY.step==='lines'){if(STORY.i<b.lines.length-1){STORY.i++;sayLine(b.lines[STORY.i]);return;}
+    if(b.ask){STORY.step='ask';sayLine(b.ask.q,bx=>{for(const o of b.ask.options){const btn=document.createElement('button'),short=(o.cost||0)-G.cash;
+      btn.textContent=o.cost?`${o.label} (${fmt(o.cost)})`:o.label;if(o.cost)btn.className='yes';if(short>0){btn.disabled=true;btn.textContent+=` · need ${fmt(short)} more`;}
+      btn.onclick=e=>{e.stopPropagation();choose(o);};bx.appendChild(btn);}});return;}}
+  if(STORY.step==='ask')return;closeStory();}
+function choose(o){if(o.cost){G.cash-=o.cost;G.st.story=(G.st.story||0)+o.cost;}for(const k in o.effects||{})EFFECTS[k]&&EFFECTS[k](o.effects[k]);if(o.flag)G.flags[o.flag]=1;
+  STORY.step='said';if(o.say)sayLine(o.say);else closeStory();hudLive();render();}
+function closeStory(){STORY.open=false;clearInterval(STORY.typing);STORY.typing=0;$('story').hidden=true;render();}
 function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
 function closeModal(){$('modal').hidden=true;}
 let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
@@ -1678,12 +1744,12 @@ function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
     <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
     <div class="row"><button class="btn go" id="copy">Copy results</button>${SEASONS[G.si+1]?`<button class="btn" id="next">Next: ${SEASONS[G.si+1].name}</button>`:''}<button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
-  $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1);size();render();};render();}
+  $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1,{shelves:G.shelves,flags:G.flags});size();render();};render();}
 // the start: just a big Go button over the greenhouse (the how-to text is set aside while testing)
 function intro(){modal(`<button id="go">Go</button>`);$('modal').classList.add('start');
   $('go').onclick=()=>{closeModal();$('modal').classList.remove('start');newGame(num('seed',1));size();render();};}
 addEventListener('resize',()=>{if(G){size();if(POT){const pt=VW/VH<.85;if(pt!==PL.portrait){PL=potLayout(pt);buildPotMeshes();}potFits();potSlip();}fc();draw();}});
-initPotUI();initTune();
+initPotUI();initTune();$('story').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();storyTap();});
 if(!gl){document.getElementById('mbox').innerHTML='<h2>3D isn’t available</h2><p>This browser has 3D graphics (WebGL) turned off or unavailable.</p>';document.getElementById('modal').hidden=false;}
 else{initGL();buildScene();initClip();intro();}
 window.__G=()=>G;
