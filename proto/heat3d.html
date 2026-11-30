@@ -71,6 +71,11 @@ button{font:inherit;cursor:pointer}
 #pclip .pboard{background:#8a5a2b;border:3px solid #2c3b31;border-radius:14px;padding:20px 9px 40px;box-shadow:0 6px 0 rgba(0,0,0,.2);position:relative}
 #pclip .pclamp{position:absolute;left:50%;top:-8px;width:86px;height:22px;margin-left:-43px;background:linear-gradient(#d8dbd9,#9aa09d);border:2.5px solid #2c3b31;border-radius:7px}
 #stage #slipc{position:static;display:block;border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+#ptabs{display:flex;gap:4px;margin:-4px 0 5px;flex-wrap:wrap;max-width:226px}
+#ptabs .ptab{height:24px;min-width:30px;border-radius:8px 8px 3px 3px;border:2px solid #2c3b31;display:flex;align-items:center;justify-content:center;padding:0 4px;opacity:.8}
+#ptabs .ptab img{width:17px;height:17px;pointer-events:none}
+#ptabs .ptab.sel{opacity:1;transform:translateY(-3px);box-shadow:0 0 0 2px #fff}
+#ptabs .ptab.u2{animation:tabp .7s ease-in-out infinite alternate}@keyframes tabp{to{filter:brightness(1.25)}}
 #pclip .pflip{display:none;justify-content:space-between;align-items:center;color:#fff;font-weight:900;font-size:12px;margin-top:6px}
 #pclip .pflip b{background:#1d5fd1;border:2px solid #2c3b31;border-radius:8px;padding:2px 10px;font-size:14px}
 #pclip.big .pflip{display:flex}
@@ -94,7 +99,7 @@ button{font:inherit;cursor:pointer}
   <canvas id="tl"></canvas>
   <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
 <div id="drawer"><div id="handle">⟩</div><div id="chips"></div></div>
-<div id="pclip"><div class="pboard"><div class="pclamp"></div><canvas id="slipc"></canvas><div class="pflip"><b data-flip="-1">◀</b><span id="pN"></span><b data-flip="1">▶</b></div></div></div></div><img id="plugG" alt=""><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
+<div id="pclip"><div class="pboard"><div class="pclamp"></div><div id="ptabs"></div><canvas id="slipc"></canvas><div class="pflip"><b data-flip="-1">◀</b><span id="pN"></span><b data-flip="1">▶</b></div></div></div></div><img id="plugG" alt=""><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
 </div>
 <div id="toast"></div>
 <div id="modal" hidden><div id="mbox"></div></div>
@@ -690,6 +695,11 @@ const slipTilt=o=>((o.id*37)%9-4)*.018;
 // the board is for planning only: a pickup is on it while it still needs potting (plants in trouble get a red ! on the bench; the next truck is announced at the dock)
 function needsYou(tr){if(tr.state==='here')return false;return cov(tr).some(v=>v.open>0);}
 // most urgent first: the truck at the door, then the nearest pot-by date (or arrival)
+const potLeft=tr=>{let u=Infinity;if(tr.state!=='future')return u;for(const v of cov(tr))if(v.open>0)u=Math.min(u,v.lastPot);return u-G.t;};
+// the urgency of potting time left: 2 its last day (red), 1 close (amber), 0 there's time
+const urgOf=left=>left<1?2:left<2?1:0,URGC=['#4f9b5d','#e0a21b','#d8432f'];
+// the soonest pot-by among every pickup booked (days left), for the potting bench's call
+const soonestPot=()=>{let u=Infinity;for(const t of G.trucks)if(t.state==='future'&&t.vis<=G.t)u=Math.min(u,potLeft(t));return u;};
 function urgency(tr){if(tr.state==='here')return -1;let u=tr.arr;for(const v of cov(tr))if(v.open>0)u=Math.min(u,v.lastPot);return u;}
 const FILED={id:0,slot:5,filed:1};
 function boardLayout(){const vis=G.trucks.filter(t=>t.state!=='gone'&&t.vis<=G.t);
@@ -801,6 +811,7 @@ function draw(){
   // each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   drawHeaterGlow();
+  if(!POT&&!isNight()){const lf=soonestPot();if(lf<1){const pl=.5+.5*Math.sin(performance.now()/180);for(let x=INC.x0;x<INC.x0+INC.w;x++)for(let y=INC.y0;y<INC.y0+INC.h;y++)drawMesh(CUBE,MM(TR(wx(x),BH+.06,wz(y)),SC(.98,.04,.98)),{over:[1,.55+.15*pl,.12,.22+.25*pl]});}}
   for(const o of placed())if(G.bub&&G.bub.kind==='bench'&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});
   const gc=ghost();if(gc){const ok=ghostOK(),c=ok?[.18,.6,.3]:[.8,.25,.18];for(const[x,y]of gc)if(x>=0&&y>=0&&x<W&&y<H)drawMesh(CUBE,MM(TR(wx(x),BH+.35,wz(y)),SC(.92,.7,.92)),{over:[...c,.45]});}
   gl.depthMask(true);gl.disable(gl.BLEND);
@@ -867,6 +878,10 @@ function overlay(base,now){
     ox.globalAlpha=Math.min(1,a*8)*(1-a*a);ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=5;ox.strokeStyle='#fff';ox.strokeText(f.text,c[0],c[1]);ox.fillStyle='#24924a';ox.fillText(f.text,c[0],c[1]);ox.textAlign='left';ox.globalAlpha=1;}}
   if(G.dark>.5){const q=proj(HVPX-.1,HVPY+1.75,HVPZ);if(q){const a=(G.dark-.5)*2,lx=q[0],ly=q[1];ox.globalAlpha=a;ox.strokeStyle='#ffd54a';ox.lineWidth=3;ox.beginPath();ox.arc(lx,ly-7,6,Math.PI,0);ox.stroke();
     ox.fillStyle='#ffd54a';rr2(lx-9,ly-7,18,15,3);ox.fill();ox.fillStyle='#2c3b31';ox.fillRect(lx-1.5,ly-2,3,6);ox.globalAlpha=1;}}
+  // the grower's thought: a seed tray when a pickup is on its last day to pot
+  G.thinkR=null;if(!isNight()&&!POT&&soonestPot()<1){const p=G.pl,q=proj(wx(p.x),4.3,wz(p.y));if(q){const r=Math.max(17,Math.min(24,T*.55)),bx=q[0]+r*.9,by=q[1]-r*.8,bob=Math.sin(now*3)*2;
+    ox.fillStyle='#fff';ox.strokeStyle='#2c3b31';ox.lineWidth=2;for(const[dx,dy,rr]of[[-r*.75,r*.95,3.5],[-r*.45,r*.55,5.5]]){ox.beginPath();ox.arc(bx+dx,by+dy+bob,rr,0,7);ox.fill();ox.stroke();}
+    ox.beginPath();ox.arc(bx,by+bob,r,0,7);ox.fill();ox.stroke();wTray(ox,bx,by+bob+1,r*.42,2,now);G.thinkR={x:bx-r,y:by-r+bob,w:r*2,h:r*2};}}
   // −$ rising off the heater-fan while it runs: up and away, fading, a little sideways drift
   {const nw=performance.now();for(let i=HVF.length-1;i>=0;i--){const f=HVF[i],a=(nw-f.t0)/2600;if(a>=1){HVF.splice(i,1);continue;}
     const e=1-(1-a)*(1-a),c=proj(HVX-HVD-.15,HVY+HVH/2+.15+e*1.9,HVZ+f.dz+e*f.dz*.6);if(!c)continue;const sz=Math.round(Math.max(15,Math.min(24,T*.55)));
@@ -1275,7 +1290,7 @@ function drawPotTray(t,x,y,z,s,opt={}){const sh=trayShape(t),[w,h]=dims(sh),now=
 // an outline around a group of tiles on a bench, raised to sit on top of the flat (so neighbours read as separate flats)
 function tileOutline(cells,col,y,inset=.07,map=(a,b)=>[wx(a),wz(b)]){const set=new Set(cells.map(c=>c+''));for(const[x,yy]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(!set.has([x+dx,yy+dy]+'')){const[X,Z]=map(x,yy);
   drawMesh(CUBE,MM(TR(X+dx*(.5-inset),y,Z+dy*(.5-inset)),SC(dx?.09:1-inset*2+.09,.06,dy?.09:1-inset*2+.09)),{over:[...col,1]});}}
-function drawPot(now,pot1){const ms=performance.now();drawMesh(PBENCHM,I4());
+function drawPot(now,pot1){const ms=performance.now();if(ms-(POT.slipT||0)>150){POT.slipT=ms;potSlip();}drawMesh(PBENCHM,I4());
   drawMesh(BENCHM,I4());
   for(const o of placed()){for(const[x,y]of o.cells){const[X,Z]=potXZ(x,y);pot1(TR(X,BH,Z),o);}
     if(o.fresh)tileOutline(o.cells,[.18,.45,.95],BH+.52,.07,potXZ);else tileOutline(o.cells,hx(CROPS[o.crop].col),BH+.33,.06,potXZ);}
@@ -1302,7 +1317,7 @@ function potOverlay(now){ox.clearRect(0,0,VW,VH);
 // ---- the clipboard: the pickup you're potting for, a pip per plant ----
 function potSlip(){if(!POT)return;const c=$('slipc'),x=c.getContext('2d'),tr=potTruck(),W2=226,pr=7,sp=17,per=Math.floor((W2-44)/sp),dpr=Math.min(3,devicePixelRatio||1);
   const cv=tr?cov(tr):[],rows=tr?tr.wants.map(w=>{const v=cv.find(v=>v.crop===w.crop)||{n:w.n,open:0,short:0},covd=w.n-v.open-v.short,m=onMatOf(w.crop);return{k:w.crop,n:w.n-v.short,covd,m,short:0,lastPot:v.lastPot};}).filter(r=>r.n>0):[];
-  const rowsOf=r=>Math.ceil(Math.max(r.n,r.covd+r.m)/per)||1,H2=tr?62+rows.reduce((a,r)=>a+rowsOf(r)*22+8,0)+4:96;
+  const rowsOf=r=>Math.ceil(Math.max(r.n,r.covd+r.m)/per)||1,sunsOf=r=>r.covd<r.n,H2=tr?62+rows.reduce((a,r)=>a+rowsOf(r)*22+8+(sunsOf(r)?16:0),0)+4:96;
   c.width=W2*dpr;c.height=H2*dpr;c.style.width=W2+'px';c.style.height=H2+'px';x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fffdf6';x.fillRect(0,0,W2,H2);
   if(!tr){x.fillStyle='#2c3b31';x.font='900 15px system-ui';x.fillText('No pickups to pot for',8,24);x.fillStyle='#6b7a70';x.font='700 12px system-ui';x.fillText('Anything you pot now is extra,',8,48);x.fillText('for whoever wants it later.',8,64);$('pN').textContent='';return;}
   x.fillStyle='#2c3b31';x.font='900 15px system-ui';x.fillText(tr.cust,8,22,W2-56);x.fillStyle='#6b7a70';x.font='800 12px system-ui';x.fillText(`pickup ${dateOf(tr.day)} · pot by ${dateOf(Math.floor(Math.min(...rows.map(r=>r.lastPot))))}`,8,40,W2-50);
@@ -1315,7 +1330,12 @@ function potSlip(){if(!POT)return;const c=$('slipc'),x=c.getContext('2d'),tr=pot
       else if(j<r.n){x.fillStyle='#fff';x.beginPath();x.arc(px,py,pr,0,7);x.fill();x.strokeStyle=j>=r.n-r.short?'#c8402f':'#2c3b31';x.lineWidth=2;x.stroke();}
       else{x.save();x.translate(px,py);x.rotate(.785);x.fillStyle='#e0a21b';x.fillRect(-5.5,-5.5,11,11);x.strokeStyle='#2c3b31';x.lineWidth=1.8;x.strokeRect(-5.5,-5.5,11,11);x.restore();}}
     if(any&&r.m){if(have>r.n)mood=Math.max(mood,2);else if(have<r.n)mood=Math.min(mood,0);}
-    y+=rowsOf(r)*22+8;}
+    // days left to pot this crop: a sun each, burning out one a morning; the last turns amber, then red on its final day
+    if(sunsOf(r)){const left=r.lastPot-G.t,n=Math.min(8,Math.max(1,Math.ceil(left))),u=urgOf(left),yy=y+rowsOf(r)*22+3,pl=.5+.5*Math.sin(performance.now()/140);
+      for(let j=0;j<n;j++){const sx=44+j*15,last=j===n-1,col=last&&u===2?`rgba(216,67,47,${.6+.4*pl})`:last&&u===1?'#e0a21b':'#f2c230';
+        x.fillStyle=col;x.beginPath();x.arc(sx,yy,4.2,0,7);x.fill();x.strokeStyle=col;x.lineWidth=1.4;for(let k=0;k<8;k++){const a=k*Math.PI/4;x.beginPath();x.moveTo(sx+Math.cos(a)*5.6,yy+Math.sin(a)*5.6);x.lineTo(sx+Math.cos(a)*7.4,yy+Math.sin(a)*7.4);x.stroke();}}
+      x.fillStyle=u===2?'#d8432f':'#6b7a70';x.font='800 10px system-ui';x.fillText(u===2?'last day to pot':n===1?'1 day to pot':`${n} days to pot`,44+n*15+4,yy+4);}
+    y+=rowsOf(r)*22+8+(sunsOf(r)?16:0);}
   drawFace(x,W2-24,26,17,any?mood:1);
   if(rows.every(r=>r.covd>=r.n)){x.save();x.translate(W2-62,H2-20);x.rotate(-.2);x.strokeStyle='#2f8a4e';x.lineWidth=2.5;x.strokeRect(-40,-12,80,24);x.fillStyle='#2f8a4e';x.font='900 16px system-ui';x.textAlign='center';x.fillText('POTTED',0,6);x.restore();x.textAlign='left';}
   const l=potList(),i=l.findIndex(t=>t.id===tr.id);$('pN').textContent=`${i+1} of ${l.length}`;}
@@ -1328,7 +1348,9 @@ function potChips(){if(!POT)return;if(!PICONS){PICONS={};for(const k of Object.k
   const tr=potTruck(),cv=tr?cov(tr):[],want=new Set(cv.filter(v=>v.open-onMatOf(v.crop)>0).map(v=>v.crop));
   $('chips').innerHTML=Object.keys(CROPS).map(k=>`<div class="chip${want.has(k)?' want':''}" data-crop="${k}"><img src="${PICONS[k]}" alt="" draggable="false"><em>${fmt(plugCost(k))}</em></div>`).join('');}
 function potHud(){if(!POT)return;$('cash').textContent=fmt(G.cash);const fr=G.orders.some(o=>o.fresh),onm=POT.mat.some(Boolean);
-  $('pdone').textContent=onm?'Done potting':fr?'Done potting':'Close';potSlip();potChips();}
+  $('pdone').textContent=onm?'Done potting':fr?'Done potting':'Close';potSlip();potChips();potTabs();}
+function potTabs(){if(!POT)return;const l=potList();$('ptabs').innerHTML=l.length>1?l.map(t=>{const left=potLeft(t),u=isFinite(left)?urgOf(left):0,k=(cov(t).find(v=>v.open>0)||t.wants[0]).crop;
+  return`<div class="ptab${t.id===POT.sel?' sel':''} u${u}" data-tab="${t.id}" style="background:${isFinite(left)?URGC[u]:'#8a948c'}"><img src="${PICONS?PICONS[k]:''}" alt=""></div>`;}).join(''):'';}
 let pclipBig=false;function setPClip(b){pclipBig=b;$('pclip').classList.toggle('big',b);}
 // ---- input while potting ----
 const LIFTP=e=>e.pointerType==='mouse'?0:46;
@@ -1378,7 +1400,7 @@ function initPotUI(){
     POT.drag={type:'plug',crop:k,lift:LIFTP(e)};POT.lastPlug=POT.drag;const g=$('plugG');g.src=PICONS[k];g.style.display='block';g.style.transform=`translate(${e.clientX-28}px,${e.clientY-POT.drag.lift-28}px)`;
     try{ch.releasePointerCapture(e.pointerId);}catch(_){}});
   $('handle').addEventListener('pointerdown',e=>{e.stopPropagation();$('drawer').classList.toggle('shut');});
-  $('pclip').addEventListener('pointerdown',e=>{if(!POT)return;const a=e.target.closest('[data-flip]');if(a&&pclipBig){const l=potList();if(l.length){const i=l.findIndex(t=>t.id===POT.sel);POT.sel=l[((i<0?0:i)+ +a.dataset.flip+l.length)%l.length].id;potHud();}return;}setPClip(!pclipBig);});
+  $('pclip').addEventListener('pointerdown',e=>{if(!POT)return;const tb=e.target.closest('[data-tab]');if(tb){POT.sel=+tb.dataset.tab;potHud();return;}const a=e.target.closest('[data-flip]');if(a&&pclipBig){const l=potList();if(l.length){const i=l.findIndex(t=>t.id===POT.sel);POT.sel=l[((i<0?0:i)+ +a.dataset.flip+l.length)%l.length].id;potHud();}return;}setPClip(!pclipBig);});
   $('pdone').addEventListener('click',()=>{if(!POT)return;const fr=G.orders.some(o=>o.fresh);dip(()=>{if(!POT)return;closePot();if(fr)toast('Done potting: those flats are set now');});});
   addEventListener('pointermove',e=>{if(POT)potMove(e);});addEventListener('pointerup',e=>{if(POT)potUpEv(e,false);});addEventListener('pointercancel',e=>{if(POT)potUpEv(e,true);});
   addEventListener('wheel',e=>{if(POT)POT.viewTo=Math.max(0,Math.min(1,POT.viewTo+e.deltaY*.0015));},{passive:true});}
@@ -1481,6 +1503,7 @@ function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.cli
 function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}const[sx,sy]=scr(e);
   if(isNight()){const hb=hvHit(sx,sy);if(hb!=null)HV.shake=performance.now();if(!G.nightTold||performance.now()-G.nightTold>1500){toast('🌙 Locked up till morning');G.nightTold=performance.now();}draw();return;}
   {const hb=hvHit(sx,sy);if(hb!=null){hvPress(hb);return;}}
+  if(G.thinkR&&inR(G.thinkR,sx,sy)){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   // the bench pill sits on top of everything, so it answers first
   for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();G.openBench=null;pullFromBench(b.bench,b.crop,b.all);draw();return;}
@@ -1540,12 +1563,19 @@ function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.begi
   const s=r/12;c.save();c.translate(x,y+s);c.scale(s,s);c.fillStyle='#fff';R(-13,-8,15,12,2);c.fill();c.fillStyle='#2c3b31';c.beginPath();c.moveTo(3,-5);c.lineTo(9,-5);c.lineTo(13,0);c.lineTo(13,4);c.lineTo(3,4);c.closePath();c.fill();
   c.fillStyle='#bfe3ff';c.beginPath();c.moveTo(5,-3.4);c.lineTo(8.4,-3.4);c.lineTo(10.8,-.4);c.lineTo(5,-.4);c.closePath();c.fill();c.fillStyle='#2c3b31';for(const wx of[-8,8]){c.beginPath();c.arc(wx,5.5,3,0,7);c.fill();}c.restore();
   if(dot){c.fillStyle='#fff';c.beginPath();c.arc(x+w/2,y-h/2,6,0,7);c.fill();c.fillStyle='#e0772f';c.beginPath();c.arc(x+w/2,y-h/2,4.2,0,7);c.fill();}}
+function wTray(c,x,y,r,urg,now){const pulse=urg===2?.5+.5*Math.sin(now*7):0;
+  if(urg){c.fillStyle=urg===2?`rgba(216,67,47,${.25+.3*pulse})`:'rgba(224,162,27,.3)';c.beginPath();c.arc(x,y,r*1.75+pulse*2,0,7);c.fill();}
+  const R=(x0,y0,ww,hh,rad)=>{c.beginPath();c.moveTo(x0+rad,y0);c.arcTo(x0+ww,y0,x0+ww,y0+hh,rad);c.arcTo(x0+ww,y0+hh,x0,y0+hh,rad);c.arcTo(x0,y0+hh,x0,y0,rad);c.arcTo(x0,y0,x0+ww,y0,rad);c.closePath();};
+  c.fillStyle=urg?URGC[urg]:'#fff';R(x-r*1.25-2,y-r*.75-2,r*2.5+4,r*1.5+4,r*.5);c.fill();c.fillStyle='#7b5230';R(x-r*1.25,y-r*.75,r*2.5,r*1.5,r*.4);c.fill();
+  c.strokeStyle='#5cc27c';c.lineWidth=Math.max(1.6,r*.28);c.lineCap='round';for(const k of[-1,0,1]){const sx=x+k*r*.72;c.beginPath();c.moveTo(sx,y+r*.2);c.lineTo(sx,y-r*.55);c.stroke();
+    c.fillStyle='#5cc27c';c.beginPath();c.ellipse(sx+r*.2,y-r*.55,r*.24,r*.14,-.5,0,7);c.fill();}}
 function wRibbon(c,x,y,kind){const r=10,col=kind==='snap'?WCOL.cold:WCOL.hot,R=(x0,y0,ww,hh,rad)=>{c.beginPath();c.moveTo(x0+rad,y0);c.arcTo(x0+ww,y0,x0+ww,y0+hh,rad);c.arcTo(x0+ww,y0+hh,x0,y0+hh,rad);c.arcTo(x0,y0+hh,x0,y0,rad);c.arcTo(x0,y0,x0+ww,y0,rad);c.closePath();};
   c.fillStyle='#fff';R(x-r*3.2-2,y-r*.75-2,r*6.4+4,r*1.5+4,r*.7);c.fill();c.fillStyle=col;R(x-r*3.2,y-r*.75,r*6.4,r*1.5,r*.6);c.fill();
   c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px system-ui`;c.textAlign='center';c.fillText(kind==='snap'?'COLD SNAP':'HEAT WAVE',x,y+r*.34);c.textAlign='left';}
 const segKind=s=>s.phase==='night'?(s.cold?'coldnight':'night'):(s.type==='cold'?'cold':s.type==='sunny'?'sunny':'mild');
 tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left;
   let best=null,bd=24;for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(lineX(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
+  const sy=e.clientY-r.top;for(const m of G.lineTrays||[]){const d=Math.hypot(m.x-sx,m.y-sy);if(d<bd){bd=d;best=m.tr;}}
   if(!best)return;best.seen=1;showBub(best,'truck');draw();fc();});
 function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(2,devicePixelRatio||1);
   if(tl.width!==Math.round(w*dp)||tl.height!==Math.round(h*dp)){tl.width=Math.round(w*dp);tl.height=Math.round(h*dp);}
@@ -1559,12 +1589,17 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
     wIcon(c,segKind(s),x,y+(on?Math.sin(now*4)*1.5:0),on?16:(s.phase==='night'?11:13));}
   for(const s of G.season.sp){if(!s.front||s.phase!=='day'||G.season.sp.some(o=>o.phase==='day'&&o.i===s.i-1&&o.front===s.front))continue;
     if(X(s.d0)>w+60||X(s.d0+2)<LX0)continue;wRibbon(c,Math.min(w-48,Math.max(LX0+52,X(s.d0)+(w-LX0)*.15)),y-27,s.front);}
+  // pot-by markers below the line, each joined to its truck by a faint dotted line
+  G.lineTrays=[];for(const tr of G.trucks){if(tr.state!=='future'||tr.vis>G.t)continue;const left=potLeft(tr);if(!isFinite(left))continue;
+    const xm=Math.max(LX0,X(G.t+left)),xt=X(tr.arr),ym=y+15;if(xm>w+20)continue;
+    c.strokeStyle='rgba(44,59,49,.28)';c.lineWidth=1.5;c.setLineDash([2,3]);c.beginPath();c.moveTo(xm,ym-6);c.quadraticCurveTo((xm+xt)/2,y+4,Math.min(xt,w+10),y-17);c.stroke();c.setLineDash([]);
+    wTray(c,xm,ym,6.5,urgOf(left),now);G.lineTrays.push({x:xm,y:ym,tr});}
   const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;
   for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const x=X(tr.arr);if(x<LX0-20||x>w+30)continue;const near=tr.arr-G.t<.3||tr.state==='here',yy=y-27+(near?Math.sin(now*9)*1.5:0);
     if(tr===selT){c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(x,yy+10);c.lineTo(x,y+12);c.stroke();c.setLineDash([]);}
     wTruck(c,Math.max(LX0,x),yy,near?10.5:9.5,needsYou(tr));}
   c.fillStyle='#2c3b31';c.beginPath();c.moveTo(LX0-7,y-20);c.lineTo(LX0+7,y-20);c.lineTo(LX0,y-11);c.closePath();c.fill();
-  c.font='800 10px system-ui';c.textAlign='center';c.fillText('today',LX0,y+24);c.textAlign='left';}
+  c.font='800 10px system-ui';c.textAlign='right';c.fillText('today',LX0-9,y+4);c.textAlign='left';}
 function render(){if(!G)return;hud();fc();draw();}
 
 // ============ loop ============
