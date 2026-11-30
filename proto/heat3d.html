@@ -82,6 +82,7 @@ button{font:inherit;cursor:pointer}
 #pfade{position:absolute;inset:0;background:#e0e8dc;opacity:0;pointer-events:none;z-index:20}
 #pfoot{position:absolute;left:10px;bottom:12px;width:calc(100% - 262px);min-width:124px;max-width:420px;display:flex;flex-direction:column;gap:6px;z-index:7}
 #pdone{font:inherit;font-weight:900;font-size:17px;padding:12px 8px;border-radius:14px;border:3px solid var(--ink,#2c3b31);background:#5cc27c;color:#123b20;box-shadow:0 5px 0 #2a7a45;cursor:pointer;white-space:nowrap}
+#potui.clipup #drawer,#potui.clipup #phint,#potui.clipup #plugG{opacity:0;pointer-events:none;transition:opacity .15s}
 #phint{font-weight:800;font-size:11px;line-height:1.25;color:#2c3b31;background:rgba(255,250,240,.9);border:2px solid #2c3b31;border-radius:10px;padding:3px 8px;align-self:flex-start}
 #drawer{position:absolute;right:0;top:10px;display:flex;align-items:flex-start;z-index:8;transition:transform .25s}
 #drawer.shut{transform:translateX(calc(100% - 24px))}
@@ -94,7 +95,7 @@ button{font:inherit;cursor:pointer}
 .chip.want{box-shadow:0 0 0 3px #ffd54a,0 0 12px 3px rgba(255,200,40,.85);animation:cglow 1.2s ease-in-out infinite alternate}
 @keyframes cglow{to{box-shadow:0 0 0 3px #ffd54a,0 0 4px 1px rgba(255,200,40,.5)}}
 #plugG{position:fixed;left:0;top:0;width:56px;height:56px;pointer-events:none;display:none;z-index:40;filter:drop-shadow(0 6px 4px rgba(0,0,0,.35))}
-#pclip{position:absolute;right:-16px;bottom:-34px;z-index:9;transform:rotate(-6deg);transform-origin:100% 100%;transition:all .3s cubic-bezier(.3,1.3,.5,1);cursor:pointer}
+#pclip{position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;z-index:9;transform:rotate(-6deg);transform-origin:100% 100%;transition:all .3s cubic-bezier(.3,1.3,.5,1);cursor:pointer}
 #pclip.big{right:50%;bottom:50%;transform:translate(50%,50%) rotate(-1deg) scale(1.25)}
 #pclip .pboard{background:#8a5a2b;border:3px solid #2c3b31;border-radius:14px;padding:20px 9px 40px;box-shadow:0 6px 0 rgba(0,0,0,.2);position:relative}
 #pclip .pclamp{position:absolute;left:50%;top:-8px;width:86px;height:22px;margin-left:-43px;background:linear-gradient(#d8dbd9,#9aa09d);border:2.5px solid #2c3b31;border-radius:7px}
@@ -988,7 +989,7 @@ function draw(){
   const pot1=(M,o)=>{const f=Math.min(1,(o.prog||0)/(o.need??CROPS[o.crop].need)),g=f>=1?1.1:.6+.4*f,c=hx(CROPS[o.crop].col),bl=c.map((v,i)=>[.55,.72,.42][i]+(v-[.55,.72,.42][i])*Math.min(1,.25+f*1.1));
     drawMesh(CELLM,M,{tray:trayOf(o)});drawMesh(SOILM,M);drawMesh(PLANTM,MM(M,SC(g,g,g)),{bloom:bl,leaf:leafT(o)});};
   if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}boardLayout();
-  if(POT){drawPot(now,pot1);potOverlay(now);return;}
+  if(POT){drawPot(now,pot1);drawPSlip();potOverlay(now);return;}
   for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)pot1(TR(wx(x),BH,wz(y)),o);}
   // each order reads as one group: a line in the crop's colour around its outline on the bench, and one plant tag in a corner
   for(const o of placed()){const col=hx(crop(o).col),ov={over:[...col,1]};
@@ -1551,7 +1552,7 @@ function drawPot(now,pot1){const ms=performance.now();if(ms-(POT.slipT||0)>150){
     // the bench cells it will land on light up gold; the tray itself stays in your hand (red if it can't go where you are)
     if(d.spot){const gl2=.82+.18*Math.sin(now*6);for(const[x,y]of d.spot.cells){const[X,Z]=potXZ(x,y);drawMesh(CUBE,MM(TR(X,BH+.012,Z),SC(.96,.02,.96)),{over:[.98,.62*gl2+.08,0,1]});}}
     drawPotTray(d.spot?{...d.tray,rel:d.spot.rel}:d.tray,d.at[0],d.at[1]+Math.sin(now*5.5)*.05,d.at[2],d.spot?.98:PL.ms,d.bad?{over:[.85,.15,.1,.45]}:{});}}
-function potOverlay(now){ox.clearRect(0,0,VW,VH);
+function potOverlay(now){ox.clearRect(0,0,VW,VH);if(PS.t>.15)return;
   for(const b of BENCHES){const g=PL.grid[b.id],q=proj(g.ox+2,BH-.2,g.oz+4.25+PL.zoff);if(!q)continue;const r=11;
     ox.fillStyle='#8a5a2b';ox.strokeStyle='#2c3b31';ox.lineWidth=2.5;rr2(q[0]-r*1.05,q[1]-r*.95,r*2.1,r*1.9,5);ox.fill();ox.stroke();
     ox.fillStyle='#fff6dc';ox.font=`900 ${Math.round(r*1.3)}px system-ui`;ox.textAlign='center';ox.fillText(String(b.id+1),q[0],q[1]+r*.48);ox.textAlign='left';}
@@ -1596,11 +1597,52 @@ function potHud(){if(!POT)return;$('cash').textContent=fmt(G.cash);const fr=G.or
   $('pdone').textContent=onm?'Done potting':fr?'Done potting':'Close';potSlip();potChips();potTabs();}
 function potTabs(){if(!POT)return;const l=potList();$('ptabs').innerHTML=l.length>1?l.map(t=>{const left=potLeft(t),u=isFinite(left)?urgOf(left):0,k=(cov(t).find(v=>v.open>0)||t.wants[0]).crop;
   return`<div class="ptab${t.id===POT.sel?' sel':''} u${u}${t.trade?' trade':''}" data-tab="${t.id}" style="background:${isFinite(left)?URGC[u]:'#8a948c'}"><img src="${PICONS?PICONS[k]:''}" alt=""></div>`;}).join(''):'';}
-let pclipBig=false;function setPClip(b){pclipBig=b;$('pclip').classList.toggle('big',b);}
+let pclipBig=false;function setPClip(b){pclipBig=b;$('pclip').classList.toggle('big',b);PS.drawn=0;$('potui').classList.toggle('clipup',b);}
+// ---- the potting clipboard, on the same 3D board as the greenhouse's clipboard: tucked into the bottom-right corner, tilted,
+// and brought up to the middle when tapped. Its sheet carries the order tabs, the order slip, and (when up) ◀ n/m ▶ to flip.
+const PPW=480,PPH=620,ppcv=document.createElement('canvas');ppcv.width=PPW;ppcv.height=PPH;const ppx=ppcv.getContext('2d');
+const PS={t:0,last:0,drawn:0,M:null,tex:null,hits:[]};
+function psLayout(big){const Hb=Math.min(VH*.8,VW*.9*1.36),Hr=Math.max(250,Math.min(340,VH*.44)),Wr=Hr/1.36;
+  return big?{Hp:Hb,cx:VW/2,cy:VH/2,rz:.02}:{Hp:Hr,cx:VW-Wr*.4,cy:VH-Hr*.3,rz:.1};}
+function psMatrix(){const e=easeO(PS.t),a=psLayout(false),b=psLayout(true),L={Hp:a.Hp+(b.Hp-a.Hp)*e,cx:a.cx+(b.cx-a.cx)*e,cy:a.cy+(b.cy-a.cy)*e,rz:a.rz+(b.rz-a.rz)*e};
+  const d=3,ppu=VH/(2*d*Math.tan(CFOV/2)),sc=L.Hp/ppu/1.36;return MM(TR((L.cx-VW/2)/ppu,(VH/2-L.cy)/ppu,-d),RZ(L.rz),RX(-.1),SC(sc,sc,sc));}
+// the sheet: tabs along the top (one per order, coloured by urgency; a gold speech bubble on a trade), the slip below, and the flip row
+function psPaper(){const c=ppx,l=potList(),k=PPW/226;c.setTransform(1,0,0,1,0,0);c.fillStyle='#fffdf6';c.fillRect(0,0,PPW,PPH);PS.hits=[];let y=14;
+  if(l.length>1){const tw=Math.min(64,(PPW-28)/l.length-6);l.forEach((t,i)=>{const left=potLeft(t),u=isFinite(left)?urgOf(left):0,sel=t.id===POT.sel,x=14+i*(tw+6),th=sel?50:42,ty=y+(sel?0:8);
+      c.fillStyle=isFinite(left)?URGC[u]:'#8a948c';c.strokeStyle='#2c3b31';c.lineWidth=3;c.beginPath();c.moveTo(x+10,ty);c.arcTo(x+tw,ty,x+tw,ty+th,10);c.lineTo(x+tw,ty+th);c.lineTo(x,ty+th);c.arcTo(x,ty,x+tw,ty,10);c.closePath();c.fill();c.stroke();
+      const kk=(cov(t).find(v=>v.open>0)||t.wants[0]).crop;drawIcon(c,kk,x+tw/2,ty+th/2,Math.min(30,tw*.6));if(t.trade)wChat(c,x+tw-4,ty+2,7,true);PS.hits.push({x,y:ty,w:tw,h:th,tab:t.id});});y+=58;}
+  const sc=$('slipc');if(sc&&sc.width){const w=PPW-20,h=sc.height*(w/sc.width);c.drawImage(sc,10,y,w,Math.min(h,PPH-y-(pclipBig&&l.length>1?70:10)));y+=h+10;}
+  if(pclipBig&&l.length>1){const i=Math.max(0,l.findIndex(t=>t.id===POT.sel)),fy=PPH-58;c.fillStyle='#1d5fd1';c.strokeStyle='#2c3b31';c.lineWidth=3;
+    for(const[fx,dir]of[[18,-1],[PPW-98,1]]){c.beginPath();c.roundRect?c.roundRect(fx,fy,80,44,12):c.rect(fx,fy,80,44);c.fill();c.stroke();c.fillStyle='#fff';c.font='900 26px system-ui';c.textAlign='center';c.fillText(dir<0?'◀':'▶',fx+40,fy+31);c.fillStyle='#1d5fd1';PS.hits.push({x:fx,y:fy,w:80,h:44,flip:dir});}
+    c.fillStyle='#2c3b31';c.font='800 22px system-ui';c.textAlign='center';c.fillText(`${i+1} of ${l.length}`,PPW/2,fy+30);c.textAlign='left';}
+  else if(!pclipBig){c.fillStyle='#8b8574';c.font='700 18px system-ui';c.textAlign='center';c.fillText('tap to read',PPW/2,PPH-16);c.textAlign='left';}}
+function drawPSlip(){if(!BOARD)return;const ms=performance.now(),dt=PS.last?Math.min(.1,(ms-PS.last)/1000):0;PS.last=ms;const want=pclipBig?1:0;
+  if(PS.t<want)PS.t=Math.min(1,PS.t+dt/.28);else if(PS.t>want)PS.t=Math.max(0,PS.t-dt/.22);
+  if(!PS.tex){PS.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,PS.tex);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);}
+  if(ms-PS.drawn>200){psPaper();PS.drawn=ms;gl.bindTexture(gl.TEXTURE_2D,PS.tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,ppcv);}
+  const M=psMatrix(),cVP=persp(CFOV,VW/VH,.1,30);PS.M=M;
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,cVP);gl.uniform3fv(UNI.eye,[0,0,0]);gl.uniform4fv(UNI.tint,[1,1,1,0]);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawMesh(CUBE,MM(M,TR(.05,-.06,-.12),SC(1.06,1.4,.01)),{over:[0,0,0,.22]});gl.depthMask(true);gl.disable(gl.BLEND);
+  drawMesh(BOARD,M);
+  for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
+  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,cVP);gl.uniformMatrix4fv(PUNI.m,false,M);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,PS.tex);gl.uniform1i(PUNI.tex,0);gl.uniform4fv(PUNI.uvr,[0,0,1,1]);
+  gl.bindBuffer(gl.ARRAY_BUFFER,PAPER.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,PAPER.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.TRIANGLES,0,PAPER.count);gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);
+  gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);}
+// a tap on the clipboard: tucked, it comes up; up, a tab picks that order and the arrows flip; a tap off it puts it back
+function pslipTap(sx,sy){if(!PS.M)return false;const th=Math.tan(CFOV/2),a=VW/VH,nx=sx/VW*2-1,ny=1-sy/VH*2,Mi=inv(PS.M),o=xf(Mi,[0,0,0,1]),d=xf(Mi,[nx*th*a,ny*th,-1,0]);
+  if(Math.abs(d[2])<1e-9)return false;const t=(CB.pz-o[2])/d[2];if(t<0)return false;const x=o[0]+d[0]*t,y=o[1]+d[1]*t;if(Math.abs(x)>.5||y<-.68||y>.68)return false;
+  const u=(x-CB.px0)/(CB.px1-CB.px0)*PPW,v=(CB.py1-y)/(CB.py1-CB.py0)*PPH;
+  if(pclipBig){const h=PS.hits.find(h=>u>=h.x-6&&u<=h.x+h.w+6&&v>=h.y-6&&v<=h.y+h.h+6);
+    if(h&&h.tab!=null){POT.sel=h.tab;potHud();PS.drawn=0;return true;}
+    if(h&&h.flip){const l=potList();if(l.length){const i=l.findIndex(t=>t.id===POT.sel);POT.sel=l[((i<0?0:i)+h.flip+l.length)%l.length].id;potHud();PS.drawn=0;}return true;}
+    setPClip(false);return true;}
+  setPClip(true);return true;}
 // ---- input while potting ----
 const POTHOVER=num('hover',24);   // px the held tray sits above the gold cells (?hover= to try others)
 const LIFTP=e=>e.pointerType==='mouse'?0:46;
-function potDown(e){const[sx,sy]=scr(e);if(pclipBig){setPClip(false);return;}const P=POT,p=onPlaneY(sx,sy,BH);
+function potDown(e){const[sx,sy]=scr(e);if(pslipTap(sx,sy))return;if(pclipBig){setPClip(false);return;}const P=POT,p=onPlaneY(sx,sy,BH);
   for(const q of PL.piles)if(inPR(p,q.x,q.z,PL.ts*1.75,PL.ts*1.75)){if(!G.trays[q.k]){buyTrays(q.k);potHud();return;}
     P.drag={type:'tray',from:'pile',tray:{shape:q.k,plants:SHAPES[q.k].map(()=>null),pt:SHAPES[q.k].map(()=>0)},lift:LIFTP(e)};P.drag.at=onPlaneY(sx,sy-P.drag.lift,BH+1.3);return;}
   for(let i=0;i<3;i++){const t=P.mat[i];if(t&&inPR(p,PL.slots[i],0,PL.slotW/2,PL.mat.d/2)){P.press={kind:'mat',slot:i,x0:sx,y0:sy,lift:LIFTP(e)};return;}}
