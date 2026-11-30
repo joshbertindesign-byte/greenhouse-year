@@ -682,6 +682,7 @@ function drawMesh(me,m,o={}){
 
 // a bench: a slatted top on legs with a grid of cell lines, and a dark rail around the top so benches standing end to end read as separate ones
 // (cx, cz: the middle of its top; w×h cells); used by the greenhouse and by the potting view's copy of the benches
+const SIGN_Y=BH+.6,SIGN_W=1.3,SIGN_H=.86;
 const BENCHWOOD=hx('#c39563'),FLOORC=hx('#cbbd9e'),INCWOOD=hx('#8f6b45');
 // a bench: legs, a frame, and a top of slats (three to a cell) with shadowed gaps; the cell grid is drawn light over the slats
 function benchInto(s,cx0,cz0,w,h,col,solid){
@@ -693,7 +694,7 @@ function benchInto(s,cx0,cz0,w,h,col,solid){
   const gc=col.map(v=>v*(solid?.5:.74));for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(cx0-w/2+i,BH+.017,cz0),SC(.035,.012,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,cz0-h/2+j),SC(w,.012,.035)),gc);
   const rc=col.map(v=>v*.42);for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2-.03),BH+.03,cz0),SC(.1,.06,h+.04)),rc);s.add(GEO.box,MM(TR(cx0,BH+.03,cz0+e*(h/2-.03)),SC(w+.04,.06,.1)),rc);}}
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,RACKM,ENVM,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
+let STATIC,RACKM,ENVM,SIGNM,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
 // the staging rack: its frame stands full height from the start, but only the shelves you have are built (more come with upgrades)
 function buildRack(){const s=new Mesh();
   {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
@@ -758,6 +759,8 @@ function buildScene(){
     b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
     for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
   STATIC=s.up();buildHeater();buildRack();if(!ENVM)buildEnv();
+  {const m=new Mesh();m.add(GEO.box,MM(TR(0,SIGN_Y/2,-.03),SC(.09,SIGN_Y,.09)),hx('#6b4423'));m.add(GEO.box,MM(TR(0,SIGN_Y,-.035),SC(SIGN_W+.08,SIGN_H+.08,.04)),hx('#5c3d22'));
+    m.add(GEO.box,MM(TR(0,SIGN_Y,0),SC(SIGN_W,SIGN_H,.06)),hx('#d3a068'),.06);SIGNM=m.up();}
   // the customer's pickup: a barn-red pickup, cab at the front (+x), an open wooden bed at the back that the flats ride in
   {const t=new Mesh(),dark=hx('#1f2326'),red=hx('#c9473a'),redD=hx('#a8392e'),chrome=hx('#d4d8da'),glass=hx('#a9cfe0'),wood=hx('#8a6438');
     t.add(GEO.box,MM(TR(0,.5,0),SC(4.4,.24,1.7)),dark);
@@ -978,7 +981,7 @@ function draw(){
     const tcol=G.tin<1?HVTINT[2]:HVTINT[1],ta=POT?0:TINT*Math.min(1,Math.abs(G.tin-1)),nm=[.38,.42,.62],dm=[1,.9,.8];
     gl.uniform4fv(UNI.tint,[0,1,2].map(i=>(1+(tcol[i]-1)*ta)*(1+(nm[i]-1)*dk)*(1+(dm[i]-1)*du)).concat([1]));}
   gl.disable(gl.BLEND);gl.depthMask(true);
-  if(!POT){if(ENVM)drawMesh(ENVM,I4());drawMesh(STATIC,I4());drawMesh(RACKM,I4());drawHeater();}
+  if(!POT){if(ENVM)drawMesh(ENVM,I4());drawMesh(STATIC,I4());drawMesh(RACKM,I4());drawHeater();G.signSpots=signSpots();for(const sp of G.signSpots)drawMesh(SIGNM,MM(TR(sp.ex,0,sp.ez),RY(sp.ang)));}
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
   const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
   const trayOf=o=>{const b=hx(CROPS[o.crop].col).map(v=>v*.32+.04);if(o.state==='placed'&&o.health<LOW_HEALTH){const k=(.55+.45*Math.sin(performance.now()/170))*.85;return b.map((v,i)=>v+([.9,.14,.1][i]-v)*k);}return b;}
@@ -1032,7 +1035,11 @@ function draw(){
 function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // the potting bench, the load-out cart, and the board's ! while there's a pickup you haven't looked at
-  {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);}}
+  G.potBadgeR=null;{const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);
+    // how many orders are waiting to be potted, due or not: a round badge after the label, coloured by the most urgent one
+    const n=POT?0:potList().length;if(n){const tw=ox.measureText('Potting bench').width,r=Math.max(10,Math.min(13,fs*.62)),bx=q[0]+tw+r+5,by=q[1]-fs*.3,u=urgOf(soonestPot()),pl=u===2?.5+.5*Math.sin(now*7):0;
+      ox.fillStyle=URGC[u];ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.beginPath();ox.arc(bx,by,r+pl*2,0,7);ox.fill();ox.stroke();
+      ox.fillStyle='#fff';ox.font=`900 ${Math.round(r*1.25)}px system-ui`;ox.textAlign='center';ox.fillText(String(n),bx,by+r*.45);ox.textAlign='left';G.potBadgeR={x:bx-r-6,y:by-r-6,w:2*r+12,h:2*r+12};}}}
   G.stageR=null;{const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=onScr(proj((wx(a[0])+wx(b[0]))/2,STAGE_Y[STAGE_TIERS-1]+.5,(wz(a[1])+wz(b[1]))/2));
     if(q&&!G.stage.length)G.stageR=pill('Staging',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');
     else if(q){// a bubble over the cart: each crop on it, how many, and how many of those are ready
@@ -1114,28 +1121,32 @@ function overlay(base,now){
 // ---- bench signs and their pills ----
 const INK2='#2c3b31',CREAM='#fffaf0';
 function circ(x,y,r){ox.beginPath();ox.arc(x,y,r,0,7);}
+// where each bench's sign stands: on a side that faces the camera (so you see its painted face), by an aisle, lowest on screen;
+// two benches facing across one aisle would put their signs side by side, so the second takes another side
+function signSpots(){const out=[],taken=[];
+  for(const b of BENCHES){const cx=wx(b.x0)+(b.w-1)/2,cz=wz(b.y0)+(b.h-1)/2;let fr=null;
+    for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const ex=cx+dx*(b.w/2+.2),ez=cz+dz*(b.h/2+.2),q=proj(ex,SIGN_Y,ez);if(!q)continue;
+      let aisle=0;for(let k=0;k<(dx?b.h:b.w);k++){const tx=dx?(dx>0?b.x0+b.w:b.x0-1):b.x0+k,ty=dz?(dz>0?b.y0+b.h:b.y0-1):b.y0+k;if(tile(tx,ty)==='.')aisle++;}
+      const clash=taken.some(t=>Math.hypot(t[0]-q[0],t[1]-q[1])<44),faces=(EYE[0]-ex)*dx+(EYE[2]-ez)*dz>0;const sc=(faces?2e5:0)+(aisle?1e5:0)+(clash?0:5e4)+q[1];if(!fr||sc>fr.sc)fr={b,q,ex,ez,dx,dz,sc,ang:Math.atan2(dx,dz)};}
+    if(fr){taken.push(fr.q);out.push(fr);}}
+  return out;}
 function drawBenchSigns(items,ft,now){let open=null;const taken=[];
   if(G.openBench!=null&&!(items.find(it=>it.b.id===G.openBench)||{ks:[]}).ks.length)G.openBench=null;
-  for(const it of items){const b=it.b,cx=wx(b.x0)+(b.w-1)/2,cz=wz(b.y0)+(b.h-1)/2;
-    // the bench's front: the aisle side lowest on screen (nearest you), where you'd walk up to it
-    let fr=null;for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const ex=cx+dx*(b.w/2+.05),ez=cz+dz*(b.h/2+.05),q=proj(ex,BH*.8,ez);if(!q)continue;
-      let aisle=0;for(let k=0;k<(dx?b.h:b.w);k++){const tx=dx?(dx>0?b.x0+b.w:b.x0-1):b.x0+k,ty=dz?(dz>0?b.y0+b.h:b.y0-1):b.y0+k;if(tile(tx,ty)==='.')aisle++;}
-      // two benches facing across one aisle would put their signs side by side: the second takes another side
-      const clash=taken.some(t=>Math.hypot(t[0]-q[0],t[1]-q[1])<44);const sc=(aisle?1e5:0)+(clash?0:5e4)+q[1];if(!fr||sc>fr.sc)fr={q,ex,ez,dx,dz,sc};}if(!fr)continue;taken.push(fr.q);
-    const foot=proj(fr.ex,0,fr.ez),side=proj(fr.ex+(fr.dz?1:0),BH*.8,fr.ez+(fr.dx?1:0)),u=side?Math.hypot(side[0]-fr.q[0],side[1]-fr.q[1]):30;
-    const sw=Math.max(26,Math.min(46,u*.95)),sh=sw*.68,x=fr.q[0]-sw/2,y=fr.q[1]-sh*.5,has=it.ks.length>0,want=has&&ft&&it.ks.some(k=>remaining(ft,k)>0),isOpen=G.openBench===b.id;
-    // the post
-    if(foot){ox.fillStyle='#6b4423';ox.strokeStyle=INK2;ox.lineWidth=1.6;const pw=Math.max(3,sw*.12);ox.beginPath();ox.rect(fr.q[0]-pw/2,y+sh-2,pw,Math.max(4,foot[1]-(y+sh)+2));ox.fill();ox.stroke();}
-    // the glow: gold when there's something to look at, brighter while its pill is open
-    if(has){const g=isOpen?1:.55+.45*Math.sin(now*2.4+it.no);ox.save();ox.shadowColor=want?`rgba(60,140,255,${.6+.4*g})`:`rgba(255,196,40,${.55+.45*g})`;ox.shadowBlur=10+10*g;ox.fillStyle=want?'#cfe2ff':'#ffe28a';rr2(x-3,y-3,sw+6,sh+6,7);ox.fill();ox.restore();}
-    // the plank, with its grain, nails and painted number
-    ox.fillStyle='rgba(0,0,0,.2)';rr2(x+1.5,y+3,sw,sh,5);ox.fill();
-    const gr=ox.createLinearGradient(0,y,0,y+sh);gr.addColorStop(0,has?'#d9a066':'#bfa185');gr.addColorStop(1,has?'#b47a42':'#9c8268');ox.fillStyle=gr;rr2(x,y,sw,sh,5);ox.fill();
-    ox.strokeStyle='rgba(90,55,25,.35)';ox.lineWidth=1;for(const f of[.3,.62]){ox.beginPath();ox.moveTo(x+4,y+sh*f);ox.bezierCurveTo(x+sw*.35,y+sh*f-2,x+sw*.6,y+sh*f+2,x+sw-4,y+sh*f);ox.stroke();}
-    ox.strokeStyle=INK2;ox.lineWidth=2.4;rr2(x,y,sw,sh,5);ox.stroke();
-    ox.fillStyle='#5a4632';for(const nx of[x+sw*.13,x+sw*.87]){circ(nx,y+sh*.22,1.6);ox.fill();}
-    ox.fillStyle=has?'#fff6dc':'#e9dccb';ox.strokeStyle=INK2;ox.lineWidth=3;ox.font=`900 ${Math.round(sh*.78)}px system-ui`;ox.textAlign='center';ox.lineJoin='round';ox.strokeText(String(it.no),fr.q[0],y+sh*.8);ox.fillText(String(it.no),fr.q[0],y+sh*.8);ox.textAlign='left';
-    if(has)G.signR.push({bench:b.id,r:{x:x-8,y:y-8,w:sw+16,h:sh+16}});
+  for(const it of items){const b=it.b,cx=wx(b.x0)+(b.w-1)/2,cz=wz(b.y0)+(b.h-1)/2,sp=(G.signSpots||[]).find(p=>p.b===b);if(!sp)continue;
+    const has=it.ks.length>0,want=has&&ft&&it.ks.some(k=>remaining(ft,k)>0),isOpen=G.openBench===b.id;
+    // the plank's front face, on screen: its centre, and half-width and half-height directions (right made to run left to right)
+    const nx=sp.dx,nz=sp.dz,P=[sp.ex+nx*.035,SIGN_Y,sp.ez+nz*.035];let rx=nz,rz=-nx;
+    const C=proj(P[0],P[1],P[2]);let R=proj(P[0]+rx*SIGN_W/2,P[1],P[2]+rz*SIGN_W/2);if(!C||!R)continue;
+    if(R[0]<C[0]){rx=-rx;rz=-rz;R=proj(P[0]+rx*SIGN_W/2,P[1],P[2]+rz*SIGN_W/2);}const U=proj(P[0],P[1]+SIGN_H/2,P[2]);if(!U)continue;
+    const ax=R[0]-C[0],ay=R[1]-C[1],bx=C[0]-U[0],by=C[1]-U[1],corner=(u,v)=>[C[0]+u*ax+v*bx,C[1]+u*ay+v*by],quad=()=>{ox.beginPath();for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const p=corner(u*1.06,v*1.1);ox.lineTo(p[0],p[1]);}ox.closePath();};
+    // the glow: a gold outline on a sign you can tap (a bench with flats on it), brighter while its pill is open; blue if it holds what the next pickup wants
+    if(has){const g=isOpen?1:.55+.45*Math.sin(now*2.4+it.no);ox.save();ox.shadowColor=want?`rgba(60,140,255,${.7+.3*g})`:`rgba(255,196,40,${.7+.3*g})`;ox.shadowBlur=8+12*g;
+      ox.strokeStyle=want?'#7fb2ff':'#ffd54a';ox.lineWidth=3+1.5*g;ox.lineJoin='round';quad();ox.stroke();ox.restore();}
+    // the number, painted on the plank (drawn in the plank's own slant)
+    ox.save();ox.setTransform(DPR*ax/50,DPR*ay/50,DPR*bx/50,DPR*by/50,DPR*C[0],DPR*C[1]);ox.font='900 70px system-ui';ox.textAlign='center';ox.lineJoin='round';
+    ox.lineWidth=9;ox.strokeStyle='#3b2a1a';ox.strokeText(String(it.no),0,25);ox.fillStyle=has?'#fff6dc':'#e9dccb';ox.fillText(String(it.no),0,25);ox.restore();
+    if(has){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const p=corner(u,v);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);}
+      G.signR.push({bench:b.id,r:{x:x0-10,y:y0-10,w:x1-x0+20,h:y1-y0+20}});}
     if(isOpen){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const sx of[-1,1])for(const sz of[-1,1]){const q=proj(cx+sx*b.w/2,BH,cz+sz*b.h/2);if(q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}}open={it,x0,x1,y0,y1};}}
   if(open)drawBenchPill(open,ft,now);}
 // the pill: one row per flower, top to bottom, beside the bench with a speech-bubble tail pointing at it
@@ -1724,6 +1735,7 @@ function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.cli
 function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}const[sx,sy]=scr(e);
   if(isNight()){const hb=hvHit(sx,sy);if(hb!=null)HV.shake=performance.now();if(!G.nightTold||performance.now()-G.nightTold>1500){toast('🌙 Locked up till morning');G.nightTold=performance.now();}draw();return;}
   {const hb=hvHit(sx,sy);if(hb!=null){hideBub();HV.want=hb;const ty=Math.round(HVPZ+H/2-.5),goals=[[W-2,ty],[W-2,ty-1],[W-2,ty+1]].filter(([x,y])=>walk(x,y));cmd(goals,'dial',()=>{HV.want=null;if(!isNight())hvPress(hb);});draw();return;}}
+  if(G.potBadgeR&&inR(G.potBadgeR,sx,sy)){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   if(G.thinkR&&inR(G.thinkR,sx,sy)){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   // the bench pill sits on top of everything, so it answers first
