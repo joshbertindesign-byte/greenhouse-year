@@ -43,6 +43,11 @@ button{font:inherit;cursor:pointer}
 #modal.start #go{font:900 44px system-ui,sans-serif;color:#123b20;background:#5cc27c;border:4px solid #2c3b31;border-radius:999px;padding:26px 74px;box-shadow:0 8px 0 #2a7a45;cursor:pointer;letter-spacing:.02em}
 #modal.start #go:active{transform:translateY(6px);box-shadow:0 2px 0 #2a7a45}
 #modal[hidden]{display:none}
+.mag{background:#fffaf0;border:2px solid #2c3b31;border-radius:12px;padding:10px 12px 8px;margin:0 0 12px;text-align:center}
+.mag .mt{font:700 23px Georgia,'Times New Roman',serif;color:#7a2e2e;letter-spacing:.01em}.mag .mt i{font-weight:400}
+.mag .ms{font:700 11px system-ui,sans-serif;color:#8b8574;text-transform:uppercase;letter-spacing:.09em;margin-top:1px}
+.mag .mstars{margin:4px 0 0;font-size:36px;line-height:1.1}.mag .mstars span{color:#ddd6c4}.mag .mstars span.on{color:#e0a21b;display:inline-block;animation:starIn .45s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes starIn{from{transform:scale(.1) rotate(-40deg);opacity:0}}.mag .msc{font:700 13px system-ui,sans-serif;color:#2c3b31}
 #story{position:fixed;inset:0;z-index:25;background:rgba(30,40,34,.25);display:flex;align-items:flex-end;justify-content:center;padding:14px 12px 22px}
 #story[hidden]{display:none}
 #sbox{position:relative;width:min(440px,100%);min-height:132px;background:#fffdf6;border:3px solid #2c3b31;border-radius:18px;padding:12px 14px 12px 104px;box-shadow:0 6px 0 #2c3b3144;color:#2c3b31;animation:sIn .28s ease-out}
@@ -144,6 +149,9 @@ const SEASONS=[
    // the cash the first season starts with (later seasons start with what the last one ended with); kept lean so plugs,
    // heat and trays all compete for it
    startCash:200,
+   // Best Homes and Gardens rates the season at its end (see magScore): profit is the operating profit that earns full marks,
+   // need is the stars required to finish the season (leave it out for no requirement)
+   magazine:{profit:400,need:3},
    // the season's map: fixed weather, pickups and tray deliveries, so every play of this season (and every retry) is the same,
    // and it can be tuned by hand for difficulty. (The weather/trucks/trays settings above only make random seasons, for ?seed=.)
    // weather: one entry per day: m mild, s sunny, C cold snap, H heat wave; * means a frosty night.
@@ -519,7 +527,7 @@ function bestSet(fs,rem){let best=null;const n=fs.length;for(let m=1;m<1<<n;m++)
 function handOver(quiet){const tr=G.truck;if(!tr)return;let pay=0,n=0,given=0;const mul=standMul(tr.cust);
   for(const w of tr.wants){const rem=w.n-w.got;if(rem<=0)continue;const set=bestSet(G.stage.filter(f=>f.crop===w.crop),rem);
     for(const f of set){const sz=f.shape.length,paid=Math.max(0,Math.min(sz,w.n-w.got));w.got+=sz;given+=sz-paid;n++;pay+=paid*flatPay(f)*mul;
-      G.st.shipped+=paid;if(f.prog<f.need)G.st.shippedUnready+=paid;else G.st.grades[gradeOf(f.health)]+=paid;f.state='shipped';G.stage.splice(G.stage.indexOf(f),1);}}
+      if(tr.trade)G.st.traded=(G.st.traded||0)+paid;else{G.st.shipped+=paid;if(f.prog<f.need)G.st.shippedUnready+=paid;else G.st.grades[gradeOf(f.health)]+=paid;}f.state='shipped';G.stage.splice(G.stage.indexOf(f),1);}}
   if(!n){if(!quiet)toast('Nothing it wants is staged');return;}
   if(tr.trade)pay=0;pay=Math.round(pay);G.st.given+=given;tr.paid+=pay;G.cash+=pay;G.st.rev+=pay;incomeBurst(pay,stageMid());
   if(tr.wants.every(w=>w.got>=w.n))leaveTruck(tr,'full');}
@@ -1740,6 +1748,7 @@ function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.begi
 // "pot by" marker: a red flower in a terracotta pot on a disc; white while there's time, amber when close, red and pulsing on the last day
 // a goal's icon, as the story data names it: a crop (its drawer icon), a built-in drawing (GOAL_ICONS), or any emoji
 const GOAL_ICONS={
+  star:(c,x,y,r)=>{c.fillStyle='#e0a21b';c.strokeStyle='#9a6a10';c.lineWidth=1;c.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?r*.36:r*.82;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}c.closePath();c.fill();c.stroke();},
   bench:(c,x,y,r)=>{c.fillStyle='#9a6a3e';c.fillRect(x-r*.75,y-r*.05,r*.16,r*.7);c.fillRect(x+r*.59,y-r*.05,r*.16,r*.7);c.fillStyle='#c39563';for(let k=0;k<3;k++)c.fillRect(x-r*.85,y-r*.5+k*r*.17,r*1.7,r*.12);},
   shelves:(c,x,y,r)=>{c.fillStyle='#9a6a3e';c.fillRect(x-r*.7,y-r*.75,r*.14,r*1.5);c.fillRect(x+r*.56,y-r*.75,r*.14,r*1.5);c.fillStyle='#c39563';for(let k=0;k<3;k++)c.fillRect(x-r*.75,y-r*.55+k*r*.5,r*1.5,r*.13);},
   cash:(c,x,y,r)=>{c.fillStyle='#e0a21b';c.beginPath();c.arc(x,y,r*.7,0,7);c.fill();c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px system-ui`;c.textAlign='center';c.fillText('$',x,y+r*.34);c.textAlign='left';}};
@@ -1774,7 +1783,7 @@ function wRibbon(c,x,y,kind){const r=10,col=kind==='snap'?WCOL.cold:WCOL.hot,R=(
 const segKind=s=>s.phase==='night'?(s.cold?'coldnight':'night'):(s.type==='cold'?'cold':s.type==='sunny'?'sunny':'mild');
 tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left;
   {const sy=e.clientY-r.top,gh=(G.goalR||[]).find(m=>Math.hypot(m.x-sx,m.y-sy)<18);if(gh){const g=gh.g,who=(CHARS[g.who]||{}).name||'';
-    toast(g.hidden?`A goal for this ${SEASON.name.toLowerCase()}: you'll hear about it on ${dateOf(g.intro)}`:g.done?`${g.icon} Done: ${g.text}`:g.failed?`${g.icon} Missed: ${g.text}`:`${g.icon} Needed by ${dateOf(g.due)}: ${g.text}${who?` (${who})`:''}`);return;}}
+    toast(g.mag&&!g.done&&!g.failed?`Best Homes and Gardens rates your ${SEASON.name.toLowerCase()} at its end. You need ${SEASON.magazine.need}★ to finish it.`:g.hidden?`A goal for this ${SEASON.name.toLowerCase()}: you'll hear about it on ${dateOf(g.intro)}`:g.done?`${g.icon} Done: ${g.text}`:g.failed?`${g.icon} Missed: ${g.text}`:`${g.icon} Needed by ${dateOf(g.due)}: ${g.text}${who?` (${who})`:''}`);return;}}
   let best=null,bd=24;for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(lineX(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
   const sy=e.clientY-r.top;for(const m of G.lineTrays||[]){const d=Math.hypot(m.x-sx,m.y-sy);if(d<bd){bd=d;best=m.tr;}}
   if(!best)return;best.seen=1;showBub(best,'truck');draw();fc();});
@@ -1822,6 +1831,19 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
 requestAnimationFrame(loop);
 
 // ============ modals ============
+// ============ Best Homes and Gardens ============
+// the magazine's star rating for a season, on that season alone (nothing from last year). The player sees only the stars and the score;
+// the parts stay hidden: orders filled (flowers shipped of flowers ordered, squared), customer satisfaction (the average standing of
+// the customers who came this season) and operating profit (sales less plugs, bought trays, heating and cooling, soil amendments).
+const MAG_W={fill:40,happy:30,profit:30},MAG_STARS=[20,40,58,75,90];  // the score each star needs
+function magScore(){const s=G.st,M=SEASON.magazine||{},cl=v=>Math.max(0,Math.min(1,v)),fill=s.wanted?Math.min(1,s.shipped/s.wanted):0,
+    came=[...new Set(G.trucks.filter(t=>!t.trade&&t.state==='gone').map(t=>t.cust))],avg=came.length?came.reduce((a,c)=>a+(G.cust[c]??3),0)/came.length:3,
+    profit=Math.round(s.rev-s.plugs-(s.trayBuy||0)-s.run-(s.amend||0)),
+    parts={fill:fill*fill*MAG_W.fill,happy:cl((avg-2.6)/1.2)*MAG_W.happy,profit:cl(profit/(M.profit||400))*MAG_W.profit},
+    score=Math.round(parts.fill+parts.happy+parts.profit);
+  return{score,stars:MAG_STARS.filter(t=>score>=t).length,parts,fill,avg,profit};}
+const magCard=m=>`<div class="mag"><div class="mt">Best Homes <i>&amp;</i> Gardens</div><div class="ms">${SEASON.name} issue · greenhouses to watch</div>
+  <div class="mstars">${[0,1,2,3,4].map(i=>`<span class="${i<m.stars?'on':''}" style="animation-delay:${(.3+i*.22).toFixed(2)}s">★</span>`).join('')}</div><div class="msc">Score <b>${m.score}</b></div></div>`;
 // ============ story ============
 // what an option can do; new upgrades add an entry here
 const EFFECTS={shelves:n=>{G.shelves=Math.min(STAGE_TIERS,shelves()+n);buildRack();},cash:n=>{G.cash+=n;},benches:n=>{setBenches(BENCHES.length+n);buildScene();}};
@@ -1863,6 +1885,7 @@ function goals(){const st=SEASON.story||[],out=[];
     out.push({id,icon:O.icon,text:O.goal,who:O.who,due:fb?beatT(fb):DAYS,done:G.offers[id]==='bought',failed:!!(G.failed&&G.failed.id===id)});}
   for(const id of Object.keys(G.trades)){const T=TRADES[id];if(!T.required)continue;const tr=G.trucks.find(t=>t.trade===id);
     out.push({id,icon:T.icon,text:T.goal,who:T.who,due:tr?tr.arr:DAYS,done:G.trades[id]==='done',failed:!!(G.failed&&G.failed.id===id)});}
+  {const M=SEASON.magazine;if(M&&M.need)out.push({id:'mag',icon:'star',text:`${M.need}★ from Best Homes and Gardens`,who:null,due:DAYS-.01,done:!!G.magOK,failed:G.magOK===false,mag:true});}
   for(const b of st)if(b.check&&b.final&&b.goal)out.push({id:b.id,icon:b.goal.icon,text:b.goal.text||b.check.map(condText).join(', '),who:b.who,due:beatT(b),done:!!G.passed[b.id],failed:!!(G.failed&&G.failed.id===b.id)});
   return out;}
 function stickman(ch){return `<svg class="sfig" viewBox="0 0 64 110" aria-hidden="true"><g fill="none" stroke="#2c3b31" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1934,11 +1957,13 @@ function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
 function closeModal(){$('modal').hidden=true;}
 let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
 function finish(){if(G.phase==='done'||STORY.open)return;
+  const mag=magScore(),M=SEASON.magazine||{};G.magOK=!M.need||mag.stars>=M.need;
   const miss=G.failed?[G.failed]:goals().filter(g=>!g.done);
   G.phase='done';hideBub();
   const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+flowersOf(G.stack)+flowersOf(G.stage),trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
   const txt=[`Greenhouse prototype results: 3D, trucks`,`${SEASON.name} (${SEASON.id}) · seed ${G.seed} · ${DAYS} days of ${DAY_REAL}s light + ${NIGHT_REAL}s night`,
     `${miss.length?'NOT FINISHED, missing: '+miss.map(g=>g.text).join(', ')+(G.failed?' (played out)':''):'Season done'} · try ${G.tries} · offers ${JSON.stringify(G.offers)} · checks passed ${JSON.stringify(G.passed)}`,
+    `Best Homes and Gardens: ${mag.stars}★ score ${mag.score} (orders ${mag.parts.fill.toFixed(0)}/40 at ${Math.round(mag.fill*100)}% filled · customers ${mag.parts.happy.toFixed(0)}/30 at avg standing ${mag.avg.toFixed(2)} · profit ${mag.parts.profit.toFixed(0)}/30 at ${fmt(mag.profit)} operating)${M.need?` · needed ${M.need}★`:''}`,
     `Money: start ${fmt(G.cash0)} → end ${fmt(G.cash)} (net ${fmt(G.cash-G.cash0)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heater-fan ${fmt(s.run)} · upgrades ${fmt(s.story||0)} · soil amendments ${fmt(s.amend||0)}`,
     `Trucks: ${trucks} · filled ${s.full} · partly ${s.partial} · left empty ${s.missed} · flowers shipped ${s.shipped} of ${s.wanted} ordered (${fill}%), ${s.shippedUnready} not ready, ${s.given} extra given free`,
     `Grades shipped: A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C} · flowers potted ${s.potted} · left over at the end ${left}`,
@@ -1947,13 +1972,13 @@ function finish(){if(G.phase==='done'||STORY.open)return;
     `Time: ${(tot/60).toFixed(1)} min total · walked ${s.steps} steps · jobs: ${Object.entries(s.acts).map(([k,v])=>`${k} ${v}`).join(', ')}`].join('\n');
   if(miss.length){// not finished: replay it from day 1; after playing it out, the next try starts with what you earned (never less than before)
     const nc=G.failed?Math.max(G.cash0,Math.round(G.cash)):G.cash0;
-    modal(`<h2>${SEASON.name} is over, but not finished</h2><p>You still need ${miss.map(g=>`<b>${g.icon||''} ${g.text}</b>`).join(' and ')}.</p>
+    modal(`${magCard(mag)}<h2>${SEASON.name} is over, but not finished</h2><p>You still need ${miss.map(g=>`<b>${g.mag?'':g.icon||''} ${g.text}</b>`).join(' and ')}.</p>
       <p>${G.failed?`You played it out and ended with <b>${fmt(G.cash)}</b>. `:''}Your next try starts ${SEASON.name.toLowerCase()} over from day 1, same weather and orders, with <b>${fmt(nc)}</b>.</p>
       <div class="row"><button class="btn go" id="retry">Try ${SEASON.name.toLowerCase()} again</button><button class="btn" id="copy">Copy results</button></div><textarea id="res" readonly hidden>${txt}</textarea>`);
     $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){toast('Copy failed');}};
     $('retry').onclick=()=>{closeModal();retrySeason(nc);};render();return;}
-  modal(`<h2>${SEASON.name} is over</h2><p>The house was comfortable <b>${Math.round(100*(s.okDays||0)/Math.max(1e-6,(s.okDays||0)+(s.offDays||0)))}%</b> of the time.</p><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(G.cash0)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flowers they ordered, plus ${s.given} extra.</p>
-    <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
+  modal(`${magCard(mag)}<h2>${SEASON.name} is over</h2><p>The house was comfortable <b>${Math.round(100*(s.okDays||0)/Math.max(1e-6,(s.okDays||0)+(s.offDays||0)))}%</b> of the time.</p><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(G.cash0)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flowers they ordered, plus ${s.given} extra.</p>
+    <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly hidden>${txt}</textarea>
     <div class="row"><button class="btn go" id="copy">Copy results</button>${SEASONS[G.si+1]?`<button class="btn" id="next">Next: ${SEASONS[G.si+1].name}</button>`:''}<button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
   $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1,{cash:Math.round(G.cash),shelves:G.shelves,benches:BENCHES.length,flags:G.flags,offers:G.offers,trades:G.trades});size();render();};render();}
