@@ -180,9 +180,10 @@ const INC=ISO?{x0:1,y0:14,w:4,h:3}:{x0:2,y0:20,w:4,h:3},DOOR={x:ISO?5:6,y:H-1};
 const OBD=ISO?{x0:6,y0:14,c:[7,15]}:{x0:8,y0:20,c:[9,21]};OBD.tiles=[]; // the order board is gone: orders come up at the potting bench
 let OBYAW=0; // the board turns to face the camera
 // the load-out cart: stage flats here ahead of a truck
-const LOAD=ISO?{tiles:[[10,1],[10,2]]}:{tiles:[[9,23],[10,23]]};
+const LOAD=ISO?{tiles:[[6,15],[7,15]]}:{tiles:[[9,23],[10,23]]};
 // the truck parks just outside the door
-const PARK={dx:1,dz:2.1},SIDEPARK=COZY?{x:W/2+num('psx',1.2),z:num('psz',-7.6)}:null;
+// where the pickup parks, from the door: in the cozy view just in front of the potting bench, mostly in view (?pdx= ?pdz= to try others)
+const PARK={dx:num('pdx',COZY?-3:1),dz:num('pdz',COZY?1.2:2.1)},SIDEPARK=null;
 // the pickup's spot along its drive (tvx: 0 parked, negative arriving, positive leaving): its centre, and the matrix it's drawn with (it faces the way it drives)
 function truckAt(tvx){if(SIDEPARK){const x=SIDEPARK.x,z=SIDEPARK.z+tvx;return{x,z,M:MM(TR(x,0,z),RY(-Math.PI/2)),side:1};}
   const x=wx(DOOR.x)+PARK.dx+tvx,z=H/2+PARK.dz;return{x,z,M:TR(x,0,z),side:0};}
