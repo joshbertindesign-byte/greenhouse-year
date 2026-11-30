@@ -1114,12 +1114,15 @@ function overlay(base,now){
   if(G.dark>.5){const q=proj(HVPX-.1,HVPY+1.75,HVPZ);if(q){const a=(G.dark-.5)*2,lx=q[0],ly=q[1];ox.globalAlpha=a;ox.strokeStyle='#ffd54a';ox.lineWidth=3;ox.beginPath();ox.arc(lx,ly-7,6,Math.PI,0);ox.stroke();
     ox.fillStyle='#ffd54a';rr2(lx-9,ly-7,18,15,3);ox.fill();ox.fillStyle='#2c3b31';ox.fillRect(lx-1.5,ly-2,3,6);ox.globalAlpha=1;}}
   G.thinkR=null;
-  // every flat's grade lives on its coloured plant tag (in 3D), with the letter printed small in white; what's happening to it shows
+  // every flat's grade lives on its coloured plant tag (in 3D), with the letter printed small in white (a check once it's ready); what's happening to it shows
   // on the plants: frost glinting on the leaves while the cold hurts them, heat shimmer while the heat does, sparkles while they mend
   if(!POT){const tN=performance.now()/1000,dim=1-.55*(G.dark||0);for(const o of placed()){const tg=tagSpot(o),nx=Math.sin(tg.ang),nz=Math.cos(tg.ang),P=[tg.x+nx*.012,BH+TAG_Y,tg.z+nz*.012];let rx=nz,rz=-nx;
     const C=proj(P[0],P[1],P[2]);let R=proj(P[0]+rx*TAG_W/2,P[1],P[2]+rz*TAG_W/2);if(!C||!R)continue;if(R[0]<C[0]){rx=-rx;rz=-rz;R=proj(P[0]+rx*TAG_W/2,P[1],P[2]+rz*TAG_W/2);}
     const U=proj(P[0],P[1]+TAG_H/2,P[2]);if(!U)continue;const g=gradeOf(Math.max(0,Math.min(100,o.health??100))),ax=R[0]-C[0],ay=R[1]-C[1],bx=C[0]-U[0],by=C[1]-U[1];
-    ox.save();ox.globalAlpha=dim;ox.setTransform(DPR*ax/50,DPR*ay/50,DPR*bx/50,DPR*by/50,DPR*C[0],DPR*C[1]);ox.font='900 74px system-ui';ox.textAlign='center';ox.fillStyle=g==='B'?'#5a4300':'#fff';ox.fillText(g,0,27);ox.restore();
+    ox.save();ox.globalAlpha=dim;ox.setTransform(DPR*ax/50,DPR*ay/50,DPR*bx/50,DPR*by/50,DPR*C[0],DPR*C[1]);const ink=g==='B'?'#5a4300':'#fff';
+    // a ready flat's tag shows a check in place of its letter (the tag keeps its grade colour)
+    if(o.prog>=o.need){ox.strokeStyle=ink;ox.lineWidth=15;ox.lineCap='round';ox.lineJoin='round';ox.beginPath();ox.moveTo(-26,2);ox.lineTo(-7,22);ox.lineTo(28,-22);ox.stroke();}
+    else{ox.font='900 74px system-ui';ox.textAlign='center';ox.fillStyle=ink;ox.fillText(g,0,27);}ox.restore();
     const hs=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v);};
     if(o.trend<0&&o.cause==='cold'){// frost: little four-point glints twinkling over the leaves
       for(const[cx,cy]of o.cells)for(let k=0;k<3;k++){const r1=hs(cx*3+k,cy),r2=hs(cy*5+k,cx+1),tw=.5+.5*Math.sin(tN*(2.5+r1*2)+r2*6.3);if(tw<.35)continue;
@@ -1141,10 +1144,6 @@ function overlay(base,now){
     const fs2=Math.round(Math.max(12,Math.min(15,T*.36))),txt=`🌱 ${fmt(amendCost(o))}`;ox.font=`900 ${fs2}px system-ui`;const pw=ox.measureText(txt).width+16,ph=fs2+10,px=q0[0]-th*1.1-pw-4,py=q0[1]-ph/2,q=[px+pw/2,q0[1]];
     ox.fillStyle='#7a5232';ox.strokeStyle='#fff';ox.lineWidth=2;rr2(px,py,pw,ph,ph/2);ox.fill();ox.stroke();ox.fillStyle='#fff';ox.textAlign='center';ox.fillText(txt,q[0],py+ph*.72);ox.textAlign='left';
     G.amendR.push({r:{x:px-4,y:py-4,w:pw+8,h:ph+8},o});}
-  // flats on the benches that are grown and ready: a green check on the plant tag
-  for(const o of placed()){if(o.prog<o.need)continue;const tg=tagSpot(o),q=proj(tg.x,BH+TAG_Y+TAG_H/2+.42,tg.z);if(!q)continue;const r=Math.max(7,Math.min(11,T*.26));
-    ox.fillStyle='#fff';ox.beginPath();ox.arc(q[0],q[1],r+2,0,7);ox.fill();ox.fillStyle='#2f9a4e';ox.beginPath();ox.arc(q[0],q[1],r,0,7);ox.fill();
-    ox.strokeStyle='#fff';ox.lineWidth=Math.max(2,r*.28);ox.lineCap='round';ox.lineJoin='round';ox.beginPath();ox.moveTo(q[0]-r*.45,q[1]+r*.02);ox.lineTo(q[0]-r*.1,q[1]+r*.38);ox.lineTo(q[0]+r*.5,q[1]-r*.35);ox.stroke();}
   // −$ rising off the heater-fan while it runs: up and away, fading, a little sideways drift
   {const nw=performance.now();for(let i=HVF.length-1;i>=0;i--){const f=HVF[i],a=(nw-f.t0)/2600;if(a>=1){HVF.splice(i,1);continue;}
     const e=1-(1-a)*(1-a),c=proj(HVX-HVD-.15,HVY+HVH/2+.15+e*1.9,HVZ+f.dz+e*f.dz*.6);if(!c)continue;const sz=Math.round(Math.max(15,Math.min(24,T*.55)));
