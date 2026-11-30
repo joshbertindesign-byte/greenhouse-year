@@ -198,6 +198,9 @@ let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
 // each day: daylight for DAYF of it, then night; in real time a day's light lasts DAY_REAL seconds and its night NIGHT_REAL
 const DAYF=.8,DAY_REAL=num('dayreal',25),NIGHT_REAL=num('nightreal',5);
 const START_CASH=num('cash',1500),SPEED=num('speed',10),FF=4,ACT_T={amend:.6,take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
+// how long a pickup waits at the door (real seconds, plus 1 per flower it wants, scaled by standing); if nothing it still wants is
+// ready anywhere (staged, in your arms, or ready on a bench) it gives up after TRUCK_GIVEUP seconds
+const TRUCK_WAIT=num('wait',12),TRUCK_GIVEUP=num('giveup',4);
 const STACK_CAP=3,STAGE_TIERS=4,SHELF_N=4,START_SHELVES=2,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
@@ -426,7 +429,9 @@ function amend(o){const cost=amendCost(o);if(G.cash<cost){toast(`A soil amendmen
 // a ready flat pays by its grade; one that isn't ready goes for a fraction, usually below what it cost to pot
 const flatPay=f=>f.prog>=f.need?Math.round(value(f.crop)*PAY[gradeOf(f.health)]):Math.round(value(f.crop)*.5*Math.min(1,f.prog/f.need));
 const wantTxt=tr=>tr.wants.map(w=>`${w.n} ${CROPS[w.crop].n.toLowerCase()}`).join(', ');
-function arrive(tr){tr.state='here';G.truck=tr;const tot=tr.wants.reduce((a,w)=>a+w.n,0);tr.patMax=tr.pat=(40+4*tot)*(.7+.1*(G.cust[tr.cust]??3));tr.seen=1;TV.tr=tr;TV.x=-22;TV.leaving=0;
+// is there anything this pickup still wants that you could still give it: staged, in your arms, or ready on a bench?
+const truckHope=tr=>tr.wants.some(w=>w.got<w.n&&(G.stage.some(f=>f.crop===w.crop)||G.stack.some(f=>f.crop===w.crop)||placed().some(o=>o.crop===w.crop&&o.prog>=o.need)));
+function arrive(tr){tr.state='here';G.truck=tr;const tot=tr.wants.reduce((a,w)=>a+w.n,0);tr.patMax=tr.pat=(TRUCK_WAIT+tot)*(.7+.1*(G.cust[tr.cust]??3));tr.seen=1;TV.tr=tr;TV.x=-22;TV.leaving=0;
   toast(`🛻 ${tr.cust} is here for ${wantTxt(tr)}`);}
 function leaveTruck(tr,why){if(tr.state!=='here')return;tr.state='gone';G.truck=null;TV.dir=-1;TV.leaving=1;
   if(tr.trade){if(G.bub&&G.bub.o===tr)hideBub();tradeDone(tr);return;}
@@ -1810,7 +1815,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05&&!G.truck.loaded0){G.truck.loaded0=1;handOver(true);}
-    if(G.truck&&TV.tr===G.truck&&TV.x>-.05){G.truck.pat-=dt;if(G.truck.pat<=0)leaveTruck(G.truck,'timeout');}
+    if(G.truck&&TV.tr===G.truck&&TV.x>-.05){const tr=G.truck;tr.pat-=dt;if(!truckHope(tr))tr.pat=Math.min(tr.pat,TRUCK_GIVEUP);if(tr.pat<=0)leaveTruck(tr,'timeout');}
     {let st=G.truck?dt*TRUCK_SLOW*dayRate():dt*G.ff*dayRate();const nb=nextBeat();if(nb&&G.t+st>=beatT(nb)){tick(Math.max(0,beatT(nb)-G.t));openBeat(nb);}else tick(st);}if(G.phase==='week'){hudLive();fc();draw();}}
   else if(G&&(POT||TUNE.open||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
