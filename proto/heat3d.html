@@ -455,7 +455,7 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
     const off=Math.abs(G.tin-1),bad=off>.45;if(bad)G.st.offDays=(G.st.offDays||0)+dd;else G.st.okDays=(G.st.okDays||0)+dd;
     // plant health (0–100) reacts to inclement temperatures in the house: frost hurts fast, heat slower; comfort mends slowly
     const rate=bad?(G.tin<1?HURT_COLD:HURT_HOT)*(off-.25):-HEAL;
-    for(const o of placed()){o.health=Math.max(0,Math.min(100,o.health-dd*rate));o.trend=rate>0?-1:o.health<100?1:0;}
+    for(const o of placed()){o.health=Math.max(0,Math.min(100,o.health-dd*rate));o.trend=rate>0?-1:o.health<100?1:0;o.cause=rate>0?(G.tin<1?'cold':'hot'):null;}
     // dusk: locking up for the night
     const nt=sg.phase==='night';if(nt&&!G.wasNight)toast(HV.mode===1?'🌙 Locked up for the night · heater on':HV.mode===2?'🌙 Locked up for the night · cooling on':'🌙 Locked up for the night');G.wasNight=nt;}
   if(HV.mode){G.hvAcc=(G.hvAcc||0)+HVCOST[HV.mode]*dd;while(G.hvAcc>=HVSTEP){G.hvAcc-=HVSTEP;G.cash-=HVSTEP;G.st.run+=HVSTEP;const nw=performance.now(),lf=HVF[HVF.length-1];if(!lf||nw-lf.t0>800)HVF.push({t0:nw,dz:(Math.random()-.5)*.6});}}
@@ -683,7 +683,9 @@ function drawMesh(me,m,o={}){
 
 // a bench: a slatted top on legs with a grid of cell lines, and a dark rail around the top so benches standing end to end read as separate ones
 // (cx, cz: the middle of its top; w×h cells); used by the greenhouse and by the potting view's copy of the benches
-const TAG_Y=.95,TAG_W=.68,TAG_H=.66,TAG_OFF=.25; // a flat's plant tag: centre height above the bench, size, and how far toward its cell's corner
+const TAG_Y=.95,TAG_W=.6,TAG_H=.56,TAG_OFF=.25;
+// plant tags come in coloured plastic, like real nursery tags: green A, yellow B, red C, a dull brown cull tag below that
+const TAG_COL={A:'#3fa451',B:'#e9b820',C:'#d6473a',X:'#7a5a44'}; // a flat's plant tag: centre height above the bench, size, and how far toward its cell's corner
 const SIGN_Y=BH+.6,SIGN_W=1.3,SIGN_H=.86;
 const BENCHWOOD=hx('#c39563'),FLOORC=hx('#cbbd9e'),INCWOOD=hx('#8f6b45');
 // a bench: legs, a frame, and a top of slats (three to a cell) with shadowed gaps; the cell grid is drawn light over the slats
@@ -696,7 +698,7 @@ function benchInto(s,cx0,cz0,w,h,col,solid){
   const gc=col.map(v=>v*(solid?.5:.74));for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(cx0-w/2+i,BH+.017,cz0),SC(.035,.012,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,cz0-h/2+j),SC(w,.012,.035)),gc);
   const rc=col.map(v=>v*.42);for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2-.03),BH+.03,cz0),SC(.1,.06,h+.04)),rc);s.add(GEO.box,MM(TR(cx0,BH+.03,cz0+e*(h/2-.03)),SC(w+.04,.06,.1)),rc);}}
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,RACKM,ENVM,SIGNM,TAGM,FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
+let STATIC,RACKM,ENVM,SIGNM,TAGMS={},FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
 // the staging rack: its frame stands full height from the start, but only the shelves you have are built (more come with upgrades)
 function buildRack(){const s=new Mesh();
   {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
@@ -763,7 +765,8 @@ function buildScene(){
   STATIC=s.up();buildHeater();buildRack();if(!ENVM)buildEnv();
   {const m=new Mesh();m.add(GEO.box,MM(TR(0,SIGN_Y/2,-.03),SC(.09,SIGN_Y,.09)),hx('#6b4423'));m.add(GEO.box,MM(TR(0,SIGN_Y,-.035),SC(SIGN_W+.08,SIGN_H+.08,.04)),hx('#5c3d22'));
     m.add(GEO.box,MM(TR(0,SIGN_Y,0),SC(SIGN_W,SIGN_H,.06)),hx('#d3a068'),.06);SIGNM=m.up();}
-  {const m=new Mesh(),w=hx('#f4f1e8');m.add(GEO.box,MM(TR(0,TAG_Y/2,0),SC(.05,TAG_Y,.02)),w.map(v=>v*.92),.2);m.add(GEO.box,MM(TR(0,TAG_Y,0),SC(TAG_W,TAG_H,.016)),w,.25);TAGM=m.up();}
+  for(const g in TAG_COL){const m=new Mesh(),w=hx(TAG_COL[g]);m.add(GEO.box,MM(TR(0,TAG_Y/2,0),SC(.05,TAG_Y,.02)),w.map(v=>v*.85),.2);m.add(GEO.box,MM(TR(0,TAG_Y,0),SC(TAG_W,TAG_H,.02)),w,.3);
+    m.add(GEO.box,MM(TR(0,TAG_Y+TAG_H/2+.02,0),RZ(Math.PI/4),SC(TAG_W*.5,TAG_W*.5,.02)),w,.3);TAGMS[g]=m.up();}
   // the customer's pickup: a barn-red pickup, cab at the front (+x), an open wooden bed at the back that the flats ride in
   {const t=new Mesh(),dark=hx('#1f2326'),red=hx('#c9473a'),redD=hx('#a8392e'),chrome=hx('#d4d8da'),glass=hx('#a9cfe0'),wood=hx('#8a6438');
     t.add(GEO.box,MM(TR(0,.5,0),SC(4.4,.24,1.7)),dark);
@@ -986,13 +989,15 @@ function draw(){
   gl.disable(gl.BLEND);gl.depthMask(true);
   if(!POT){if(ENVM)drawMesh(ENVM,I4());drawMesh(STATIC,I4());drawMesh(RACKM,I4());drawHeater();G.signSpots=signSpots();for(const sp of G.signSpots)drawMesh(SIGNM,MM(TR(sp.ex,0,sp.ez),RY(sp.ang)));}
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
-  const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
+  const leafT=o=>{const y=1-Math.max(0,Math.min(1,(o.health??100)/100));let t=[1+.6*y,1+.12*y,1-.85*y];
+    if(o.state==='placed'&&o.trend<0&&o.cause==='cold'){const k=.5+.12*Math.sin(performance.now()/260);t=t.map((v,i)=>v+([2.6,1.65,3.6][i]-v)*k);}return t;};
   const trayOf=o=>{const b=hx(CROPS[o.crop].col).map(v=>v*.32+.04);if(o.state==='placed'&&o.health<LOW_HEALTH){const k=(.55+.45*Math.sin(performance.now()/170))*.85;return b.map((v,i)=>v+([.9,.14,.1][i]-v)*k);}return b;}
   const pot1=(M,o)=>{const f=Math.min(1,(o.prog||0)/(o.need??CROPS[o.crop].need)),g=f>=1?1.1:.6+.4*f,c=hx(CROPS[o.crop].col),bl=c.map((v,i)=>[.55,.72,.42][i]+(v-[.55,.72,.42][i])*Math.min(1,.25+f*1.1));
-    drawMesh(CELLM,M,{tray:trayOf(o)});drawMesh(SOILM,M);drawMesh(PLANTM,MM(M,SC(g,g,g)),{bloom:bl,leaf:leafT(o)});};
+    const y=1-Math.max(0,Math.min(1,(o.health??100)/100)),wilt=Math.min(1,y*1.3+(o.state==='placed'&&o.trend<0&&o.cause==='hot'?.3+.08*Math.sin(performance.now()/400):0)),bd=bl.map((v,i)=>v+([.5,.38,.26][i]-v)*.7*y);
+    drawMesh(CELLM,M,{tray:trayOf(o)});drawMesh(SOILM,M);drawMesh(PLANTM,MM(M,SC(g*(1+.14*wilt),g*(1-.45*wilt),g*(1+.14*wilt))),{bloom:bd,leaf:leafT(o)});};
   if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}boardLayout();
   if(POT){drawPot(now,pot1);drawPSlip();potOverlay(now);return;}
-  for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)pot1(TR(wx(x),BH,wz(y)),o);const tg=tagSpot(o);drawMesh(TAGM,MM(TR(tg.x,BH,tg.z),RY(tg.ang)));}
+  for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)pot1(TR(wx(x),BH,wz(y)),o);const tg=tagSpot(o);drawMesh(TAGMS[gradeOf(Math.max(0,Math.min(100,o.health??100)))],MM(TR(tg.x,BH,tg.z),RY(tg.ang)));}
   // each order reads as one group: a line in the crop's colour around its outline on the bench, and one plant tag in a corner
   for(const o of placed()){const col=hx(crop(o).col),ov={over:[...col,1]};
     if(!o.fresh)tileOutline(o.cells,col,BH+.33,.06);
@@ -1109,19 +1114,25 @@ function overlay(base,now){
   if(G.dark>.5){const q=proj(HVPX-.1,HVPY+1.75,HVPZ);if(q){const a=(G.dark-.5)*2,lx=q[0],ly=q[1];ox.globalAlpha=a;ox.strokeStyle='#ffd54a';ox.lineWidth=3;ox.beginPath();ox.arc(lx,ly-7,6,Math.PI,0);ox.stroke();
     ox.fillStyle='#ffd54a';rr2(lx-9,ly-7,18,15,3);ox.fill();ox.fillStyle='#2c3b31';ox.fillRect(lx-1.5,ly-2,3,6);ox.globalAlpha=1;}}
   G.thinkR=null;
-  // every flat's health, live: its plant tag (in 3D) shows the grade it would sell at, painted on: a green A, a yellow B, a red C
-  // (a red X below that), with a red ▼ pulsing beside it while the house is hurting the flat and a green ▲ while it mends
-  if(!POT)for(const o of placed()){const tg=tagSpot(o),nx=Math.sin(tg.ang),nz=Math.cos(tg.ang),P=[tg.x+nx*.01,BH+TAG_Y,tg.z+nz*.01];let rx=nz,rz=-nx;
+  // every flat's grade lives on its coloured plant tag (in 3D), with the letter printed small in white; what's happening to it shows
+  // on the plants: frost glinting on the leaves while the cold hurts them, heat shimmer while the heat does, sparkles while they mend
+  if(!POT){const tN=performance.now()/1000,dim=1-.55*(G.dark||0);for(const o of placed()){const tg=tagSpot(o),nx=Math.sin(tg.ang),nz=Math.cos(tg.ang),P=[tg.x+nx*.012,BH+TAG_Y,tg.z+nz*.012];let rx=nz,rz=-nx;
     const C=proj(P[0],P[1],P[2]);let R=proj(P[0]+rx*TAG_W/2,P[1],P[2]+rz*TAG_W/2);if(!C||!R)continue;if(R[0]<C[0]){rx=-rx;rz=-rz;R=proj(P[0]+rx*TAG_W/2,P[1],P[2]+rz*TAG_W/2);}
     const U=proj(P[0],P[1]+TAG_H/2,P[2]);if(!U)continue;const g=gradeOf(Math.max(0,Math.min(100,o.health??100))),ax=R[0]-C[0],ay=R[1]-C[1],bx=C[0]-U[0],by=C[1]-U[1];
-    // the letter: outlined dark, with a white halo, and never smaller than about 22px on screen (it can spill past a small tag)
-    const k=Math.max(1,11/Math.max(1,Math.hypot(ax,ay)));
-    ox.save();ox.setTransform(DPR*k*ax/50,DPR*k*ay/50,DPR*k*bx/50,DPR*k*by/50,DPR*C[0],DPR*C[1]);ox.font='900 96px system-ui';ox.textAlign='center';ox.lineJoin='round';
-    ox.lineWidth=30;ox.strokeStyle='rgba(255,255,255,.95)';ox.strokeText(g,0,34);ox.lineWidth=14;ox.strokeStyle='#1f2a22';ox.strokeText(g,0,34);
-    ox.fillStyle={A:'#35b257',B:'#f2b705',C:'#e8442f',X:'#b3261c'}[g];ox.fillText(g,0,34);ox.restore();
-    if(o.trend){const up=o.trend>0,hx2=Math.hypot(ax,ay),px=C[0]+ax/Math.max(1,hx2)*(hx2+9),py=C[1]+ay/Math.max(1,hx2)*(hx2+9),pl=up?1:.55+.45*Math.sin(now*8),s2=Math.max(4.5,Math.min(7,hx2*.5));
-      ox.globalAlpha=pl;ox.fillStyle=up?'#2f9a4e':'#d8432f';ox.strokeStyle='#fff';ox.lineWidth=1.5;ox.beginPath();
-      if(up){ox.moveTo(px-s2,py+s2*.7);ox.lineTo(px+s2,py+s2*.7);ox.lineTo(px,py-s2);}else{ox.moveTo(px-s2,py-s2*.7);ox.lineTo(px+s2,py-s2*.7);ox.lineTo(px,py+s2);}ox.closePath();ox.fill();ox.stroke();ox.globalAlpha=1;}}
+    ox.save();ox.globalAlpha=dim;ox.setTransform(DPR*ax/50,DPR*ay/50,DPR*bx/50,DPR*by/50,DPR*C[0],DPR*C[1]);ox.font='900 74px system-ui';ox.textAlign='center';ox.fillStyle=g==='B'?'#5a4300':'#fff';ox.fillText(g,0,27);ox.restore();
+    const hs=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v);};
+    if(o.trend<0&&o.cause==='cold'){// frost: little four-point glints twinkling over the leaves
+      for(const[cx,cy]of o.cells)for(let k=0;k<3;k++){const r1=hs(cx*3+k,cy),r2=hs(cy*5+k,cx+1),tw=.5+.5*Math.sin(tN*(2.5+r1*2)+r2*6.3);if(tw<.35)continue;
+        const q=proj(wx(cx)+(r1-.5)*.6,BH+.35+r2*.35,wz(cy)+(r2-.5)*.6);if(!q)continue;const sz=2.5+3.5*tw;ox.globalAlpha=tw*dim;ox.fillStyle='#ffffff';ox.strokeStyle='rgba(150,200,255,.9)';ox.lineWidth=1;
+        ox.beginPath();ox.moveTo(q[0],q[1]-sz);ox.lineTo(q[0]+sz*.25,q[1]-sz*.25);ox.lineTo(q[0]+sz,q[1]);ox.lineTo(q[0]+sz*.25,q[1]+sz*.25);ox.lineTo(q[0],q[1]+sz);ox.lineTo(q[0]-sz*.25,q[1]+sz*.25);ox.lineTo(q[0]-sz,q[1]);ox.lineTo(q[0]-sz*.25,q[1]-sz*.25);ox.closePath();ox.fill();ox.stroke();}
+      ox.globalAlpha=1;}
+    else if(o.trend<0&&o.cause==='hot'){// heat: wavy shimmer rising off the flat
+      const cx=o.cells.reduce((a,c)=>a+wx(c[0]),0)/o.cells.length,cz=o.cells.reduce((a,c)=>a+wz(c[1]),0)/o.cells.length;
+      for(let k=0;k<3;k++){const ph=(tN*.6+k/3)%1,q=proj(cx+(k-1)*.35,BH+.5+ph*1.1,cz);if(!q)continue;ox.globalAlpha=Math.sin(ph*Math.PI)*.85*dim;ox.strokeStyle='#ff7a1a';ox.lineWidth=2.6;ox.beginPath();
+        for(let s2=0;s2<=10;s2++){const yy=q[1]-s2*1.6,xx=q[0]+Math.sin(s2*.9+tN*5+k)*2.5;s2?ox.lineTo(xx,yy):ox.moveTo(xx,yy);}ox.stroke();}ox.globalAlpha=1;}
+    else if(o.trend>0&&!isNight()){// mending: a few green sparkles drifting up
+      for(const[cx,cy]of o.cells){const r1=hs(cx,cy),ph=(tN*.35+r1)%1;if(ph>.6)continue;const q=proj(wx(cx)+(r1-.5)*.5,BH+.45+ph*.9,wz(cy)+(hs(cy,cx)-.5)*.5);if(!q)continue;
+        ox.globalAlpha=Math.sin(ph/.6*Math.PI)*.85;ox.fillStyle='#7ddc6a';ox.beginPath();ox.arc(q[0],q[1],2.2,0,7);ox.fill();ox.fillStyle='#fff';ox.beginPath();ox.arc(q[0],q[1],1,0,7);ox.fill();}ox.globalAlpha=1;}}}
   // flats low on health: a red ring pulsing round the flat, and a soil-amendment button over it (by day; the house is locked at night)
   G.amendR=[];if(!POT)for(const o of placed()){if(o.health>=LOW_HEALTH)continue;const bx=cellsBox(o.cells,BH+.05),pl=.5+.5*Math.sin(performance.now()/170);
     ox.strokeStyle=`rgba(214,48,36,${.45+.5*pl})`;ox.lineWidth=2.5+2*pl;rr2(bx.x0-3,bx.y0-3,bx.x1-bx.x0+6,bx.y1-bx.y0+6,8);ox.stroke();
