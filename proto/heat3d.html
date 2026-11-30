@@ -21,7 +21,7 @@ button{font:inherit;cursor:pointer}
 #ff{background:var(--sun);border:0;border-radius:10px;padding:6px 11px;font-weight:800;color:#3a2a00}
 #ff.on{background:#ffd76a;box-shadow:inset 0 0 0 2px #3a2a00}
 #pause{background:#ffffff22;border:0;border-radius:8px;padding:6px 9px;color:#fff}
-#tl{display:block;cursor:pointer;width:100%;height:74px;background:#fbf6e8;border-bottom:1px solid var(--line);flex:none}
+#tl{display:block;cursor:pointer;width:100%;height:88px;background:#fbf6e8;border-bottom:1px solid var(--line);flex:none}
 #stage{flex:1;min-height:0;overflow:hidden;position:relative;background:#e0e8dc}
 #wrap{position:relative}
 #stage canvas{position:absolute;left:0;top:0;display:block}#ov{touch-action:none;cursor:pointer}
@@ -878,10 +878,10 @@ function overlay(base,now){
     ox.globalAlpha=Math.min(1,a*8)*(1-a*a);ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=5;ox.strokeStyle='#fff';ox.strokeText(f.text,c[0],c[1]);ox.fillStyle='#24924a';ox.fillText(f.text,c[0],c[1]);ox.textAlign='left';ox.globalAlpha=1;}}
   if(G.dark>.5){const q=proj(HVPX-.1,HVPY+1.75,HVPZ);if(q){const a=(G.dark-.5)*2,lx=q[0],ly=q[1];ox.globalAlpha=a;ox.strokeStyle='#ffd54a';ox.lineWidth=3;ox.beginPath();ox.arc(lx,ly-7,6,Math.PI,0);ox.stroke();
     ox.fillStyle='#ffd54a';rr2(lx-9,ly-7,18,15,3);ox.fill();ox.fillStyle='#2c3b31';ox.fillRect(lx-1.5,ly-2,3,6);ox.globalAlpha=1;}}
-  // the grower's thought: a seed tray when a pickup is on its last day to pot
+  // the grower's thought: the red potted flower when a pickup is on its last day to pot
   G.thinkR=null;if(!isNight()&&!POT&&soonestPot()<1){const p=G.pl,q=proj(wx(p.x),4.3,wz(p.y));if(q){const r=Math.max(17,Math.min(24,T*.55)),bx=q[0]+r*.9,by=q[1]-r*.8,bob=Math.sin(now*3)*2;
     ox.fillStyle='#fff';ox.strokeStyle='#2c3b31';ox.lineWidth=2;for(const[dx,dy,rr]of[[-r*.75,r*.95,3.5],[-r*.45,r*.55,5.5]]){ox.beginPath();ox.arc(bx+dx,by+dy+bob,rr,0,7);ox.fill();ox.stroke();}
-    ox.beginPath();ox.arc(bx,by+bob,r,0,7);ox.fill();ox.stroke();wTray(ox,bx,by+bob+1,r*.42,2,now);G.thinkR={x:bx-r,y:by-r+bob,w:r*2,h:r*2};}}
+    ox.beginPath();ox.arc(bx,by+bob,r,0,7);ox.fill();ox.stroke();wPot(ox,bx,by+bob,r*.66,2,now);G.thinkR={x:bx-r,y:by-r+bob,w:r*2,h:r*2};}}
   // −$ rising off the heater-fan while it runs: up and away, fading, a little sideways drift
   {const nw=performance.now();for(let i=HVF.length-1;i>=0;i--){const f=HVF[i],a=(nw-f.t0)/2600;if(a>=1){HVF.splice(i,1);continue;}
     const e=1-(1-a)*(1-a),c=proj(HVX-HVD-.15,HVY+HVH/2+.15+e*1.9,HVZ+f.dz+e*f.dz*.6);if(!c)continue;const sz=Math.round(Math.max(15,Math.min(24,T*.55)));
@@ -1544,7 +1544,7 @@ const tl=document.getElementById('tl'),tx=tl.getContext('2d');
 // a mild day, a sunny one (hot sun: the house cooks), a mild night (moon), a cold night (moon with a frost badge);
 // a cold snap or heat wave gets a ribbon over its first day; trucks ride just above the line (orange dot: still needs potting)
 const LINE_AHEAD=2.4,LX0=46,WCOL={cold:'#3aa0ff',mild:'#58c46b',hot:'#ff7a2e',night:'#41507e',coldnight:'#2f6fd6'};
-const lineX=d=>LX0+(d-G.t)*(tl.clientWidth-LX0-18)/LINE_AHEAD,lineY=()=>tl.clientHeight*.6;
+const lineX=d=>LX0+(d-G.t)*(tl.clientWidth-LX0-18)/LINE_AHEAD,lineY=()=>tl.clientHeight*.48;
 function wDisc(c,x,y,r,col){c.fillStyle='#fff';c.beginPath();c.arc(x,y,r+2.5,0,7);c.fill();c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill();}
 function wFlake(c,x,y,r){c.strokeStyle='#fff';c.lineWidth=Math.max(1.6,r*.16);c.lineCap='round';
   for(let k=0;k<3;k++){const a=k*Math.PI/3,dx=Math.cos(a)*r*.62,dy=Math.sin(a)*r*.62;c.beginPath();c.moveTo(x-dx,y-dy);c.lineTo(x+dx,y+dy);c.stroke();
@@ -1563,12 +1563,20 @@ function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.begi
   const s=r/12;c.save();c.translate(x,y+s);c.scale(s,s);c.fillStyle='#fff';R(-13,-8,15,12,2);c.fill();c.fillStyle='#2c3b31';c.beginPath();c.moveTo(3,-5);c.lineTo(9,-5);c.lineTo(13,0);c.lineTo(13,4);c.lineTo(3,4);c.closePath();c.fill();
   c.fillStyle='#bfe3ff';c.beginPath();c.moveTo(5,-3.4);c.lineTo(8.4,-3.4);c.lineTo(10.8,-.4);c.lineTo(5,-.4);c.closePath();c.fill();c.fillStyle='#2c3b31';for(const wx of[-8,8]){c.beginPath();c.arc(wx,5.5,3,0,7);c.fill();}c.restore();
   if(dot){c.fillStyle='#fff';c.beginPath();c.arc(x+w/2,y-h/2,6,0,7);c.fill();c.fillStyle='#e0772f';c.beginPath();c.arc(x+w/2,y-h/2,4.2,0,7);c.fill();}}
-function wTray(c,x,y,r,urg,now){const pulse=urg===2?.5+.5*Math.sin(now*7):0;
-  if(urg){c.fillStyle=urg===2?`rgba(216,67,47,${.25+.3*pulse})`:'rgba(224,162,27,.3)';c.beginPath();c.arc(x,y,r*1.75+pulse*2,0,7);c.fill();}
-  const R=(x0,y0,ww,hh,rad)=>{c.beginPath();c.moveTo(x0+rad,y0);c.arcTo(x0+ww,y0,x0+ww,y0+hh,rad);c.arcTo(x0+ww,y0+hh,x0,y0+hh,rad);c.arcTo(x0,y0+hh,x0,y0,rad);c.arcTo(x0,y0,x0+ww,y0,rad);c.closePath();};
-  c.fillStyle=urg?URGC[urg]:'#fff';R(x-r*1.25-2,y-r*.75-2,r*2.5+4,r*1.5+4,r*.5);c.fill();c.fillStyle='#7b5230';R(x-r*1.25,y-r*.75,r*2.5,r*1.5,r*.4);c.fill();
-  c.strokeStyle='#5cc27c';c.lineWidth=Math.max(1.6,r*.28);c.lineCap='round';for(const k of[-1,0,1]){const sx=x+k*r*.72;c.beginPath();c.moveTo(sx,y+r*.2);c.lineTo(sx,y-r*.55);c.stroke();
-    c.fillStyle='#5cc27c';c.beginPath();c.ellipse(sx+r*.2,y-r*.55,r*.24,r*.14,-.5,0,7);c.fill();}}
+// "pot by" marker: a red flower in a terracotta pot on a disc; white while there's time, amber when close, red and pulsing on the last day
+function wPot(c,x,y,r,urg,now){const pulse=urg===2?.5+.5*Math.sin(now*7):0;
+  if(urg===2){c.fillStyle=`rgba(216,67,47,${.22+.3*pulse})`;c.beginPath();c.arc(x,y,r*1.45+pulse*2.5,0,7);c.fill();}
+  c.fillStyle='#fff';c.beginPath();c.arc(x,y,r+2.5,0,7);c.fill();c.fillStyle=urg===2?'#d8432f':urg===1?'#f0b429':'#fff3df';c.beginPath();c.arc(x,y,r,0,7);c.fill();
+  // pot
+  c.fillStyle='#c4622f';c.beginPath();c.moveTo(x-r*.46,y+r*.12);c.lineTo(x+r*.46,y+r*.12);c.lineTo(x+r*.34,y+r*.68);c.lineTo(x-r*.34,y+r*.68);c.closePath();c.fill();
+  c.fillStyle='#a54f24';c.fillRect(x-r*.52,y+r*.04,r*1.04,r*.17);
+  // stem and leaf
+  c.strokeStyle='#3f8a37';c.lineWidth=Math.max(1.4,r*.13);c.lineCap='round';c.beginPath();c.moveTo(x,y+r*.06);c.lineTo(x,y-r*.3);c.stroke();
+  c.fillStyle='#4fa043';c.beginPath();c.ellipse(x+r*.18,y-r*.08,r*.2,r*.09,-.6,0,7);c.fill();
+  // a red bloom (white rim so it stands out on the red disc)
+  const bx=x,by=y-r*.42,pr=r*.2;c.fillStyle='#fff';for(let k=0;k<5;k++){const a=k*1.2566-1.57;c.beginPath();c.arc(bx+Math.cos(a)*pr*1.05,by+Math.sin(a)*pr*1.05,pr*1.02,0,7);c.fill();}
+  c.fillStyle='#e8322a';for(let k=0;k<5;k++){const a=k*1.2566-1.57;c.beginPath();c.arc(bx+Math.cos(a)*pr,by+Math.sin(a)*pr,pr*.82,0,7);c.fill();}
+  c.fillStyle='#ffd54a';c.beginPath();c.arc(bx,by,pr*.55,0,7);c.fill();}
 function wRibbon(c,x,y,kind){const r=10,col=kind==='snap'?WCOL.cold:WCOL.hot,R=(x0,y0,ww,hh,rad)=>{c.beginPath();c.moveTo(x0+rad,y0);c.arcTo(x0+ww,y0,x0+ww,y0+hh,rad);c.arcTo(x0+ww,y0+hh,x0,y0+hh,rad);c.arcTo(x0,y0+hh,x0,y0,rad);c.arcTo(x0,y0,x0+ww,y0,rad);c.closePath();};
   c.fillStyle='#fff';R(x-r*3.2-2,y-r*.75-2,r*6.4+4,r*1.5+4,r*.7);c.fill();c.fillStyle=col;R(x-r*3.2,y-r*.75,r*6.4,r*1.5,r*.6);c.fill();
   c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px system-ui`;c.textAlign='center';c.fillText(kind==='snap'?'COLD SNAP':'HEAT WAVE',x,y+r*.34);c.textAlign='left';}
@@ -1589,11 +1597,9 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
     wIcon(c,segKind(s),x,y+(on?Math.sin(now*4)*1.5:0),on?16:(s.phase==='night'?11:13));}
   for(const s of G.season.sp){if(!s.front||s.phase!=='day'||G.season.sp.some(o=>o.phase==='day'&&o.i===s.i-1&&o.front===s.front))continue;
     if(X(s.d0)>w+60||X(s.d0+2)<LX0)continue;wRibbon(c,Math.min(w-48,Math.max(LX0+52,X(s.d0)+(w-LX0)*.15)),y-27,s.front);}
-  // pot-by markers below the line, each joined to its truck by a faint dotted line
+  // pot-by markers below the line: a potted flower at each pickup's last moment to pot
   G.lineTrays=[];for(const tr of G.trucks){if(tr.state!=='future'||tr.vis>G.t)continue;const left=potLeft(tr);if(!isFinite(left))continue;
-    const xm=Math.max(LX0,X(G.t+left)),xt=X(tr.arr),ym=y+15;if(xm>w+20)continue;
-    c.strokeStyle='rgba(44,59,49,.28)';c.lineWidth=1.5;c.setLineDash([2,3]);c.beginPath();c.moveTo(xm,ym-6);c.quadraticCurveTo((xm+xt)/2,y+4,Math.min(xt,w+10),y-17);c.stroke();c.setLineDash([]);
-    wTray(c,xm,ym,6.5,urgOf(left),now);G.lineTrays.push({x:xm,y:ym,tr});}
+    const xm=Math.max(LX0,X(G.t+left)),ym=y+27;if(xm>w+20)continue;wPot(c,xm,ym,8.5,urgOf(left),now);G.lineTrays.push({x:xm,y:ym,tr});}
   const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;
   for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const x=X(tr.arr);if(x<LX0-20||x>w+30)continue;const near=tr.arr-G.t<.3||tr.state==='here',yy=y-27+(near?Math.sin(now*9)*1.5:0);
     if(tr===selT){c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(x,yy+10);c.lineTo(x,y+12);c.stroke();c.setLineDash([]);}
