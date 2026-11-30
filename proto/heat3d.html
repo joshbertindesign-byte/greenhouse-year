@@ -454,7 +454,7 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
     const off=Math.abs(G.tin-1),bad=off>.45;if(bad)G.st.offDays=(G.st.offDays||0)+dd;else G.st.okDays=(G.st.okDays||0)+dd;
     // plant health (0–100) reacts to inclement temperatures in the house: frost hurts fast, heat slower; comfort mends slowly
     const rate=bad?(G.tin<1?HURT_COLD:HURT_HOT)*(off-.25):-HEAL;
-    for(const o of placed())o.health=Math.max(0,Math.min(100,o.health-dd*rate));
+    for(const o of placed()){o.health=Math.max(0,Math.min(100,o.health-dd*rate));o.trend=rate>0?-1:o.health<100?1:0;}
     // dusk: locking up for the night
     const nt=sg.phase==='night';if(nt&&!G.wasNight)toast(HV.mode===1?'🌙 Locked up for the night · heater on':HV.mode===2?'🌙 Locked up for the night · cooling on':'🌙 Locked up for the night');G.wasNight=nt;}
   if(HV.mode){G.hvAcc=(G.hvAcc||0)+HVCOST[HV.mode]*dd;while(G.hvAcc>=HVSTEP){G.hvAcc-=HVSTEP;G.cash-=HVSTEP;G.st.run+=HVSTEP;const nw=performance.now(),lf=HVF[HVF.length-1];if(!lf||nw-lf.t0>800)HVF.push({t0:nw,dz:(Math.random()-.5)*.6});}}
@@ -1097,6 +1097,12 @@ function overlay(base,now){
   G.thinkR=null;if(!isNight()&&!POT&&soonestPot()<1){const p=G.pl,q=proj(wx(p.x),4.3,wz(p.y));if(q){const r=Math.max(17,Math.min(24,T*.55)),bx=q[0]+r*.9,by=q[1]-r*.8,bob=Math.sin(now*3)*2;
     ox.fillStyle='#fff';ox.strokeStyle='#2c3b31';ox.lineWidth=2;for(const[dx,dy,rr]of[[-r*.75,r*.95,3.5],[-r*.45,r*.55,5.5]]){ox.beginPath();ox.arc(bx+dx,by+dy+bob,rr,0,7);ox.fill();ox.stroke();}
     ox.beginPath();ox.arc(bx,by+bob,r,0,7);ox.fill();ox.stroke();wPot(ox,bx,by+bob,r*.66,2,now);G.thinkR={x:bx-r,y:by-r+bob,w:r*2,h:r*2};}}
+  // every flat's health, live: a short bar on its plant tag (under the ready check), coloured by the grade it would sell at (A green, B lime, C amber, X red),
+  // with a red ▼ pulsing while the house is hurting it and a green ▲ while it mends
+  if(!POT)for(const o of placed()){const[tx,ty]=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],q=proj(wx(tx)+.34,BH+.95,wz(ty)+.34);if(!q)continue;const h=Math.max(0,Math.min(100,o.health??100)),g=gradeOf(h),bw=Math.max(28,Math.min(38,T*.9)),bh=6,x=q[0]-bw/2,y=q[1]+Math.max(9,Math.min(13,T*.3))+3;
+    ox.fillStyle='rgba(44,59,49,.75)';rr2(x-2,y-2,bw+4,bh+4,4);ox.fill();ox.fillStyle={A:'#3fae5a',B:'#9cc63b',C:'#e0a21b',X:'#d8432f'}[g];rr2(x,y,Math.max(2,bw*h/100),bh,2.5);ox.fill();
+    if(o.trend){const up=o.trend>0,ax=x+bw+10,ay=y+bh/2,pl=up?1:.55+.45*Math.sin(now*8);ox.globalAlpha=pl;ox.fillStyle=up?'#2f9a4e':'#d8432f';ox.beginPath();
+      if(up){ox.moveTo(ax-4.5,ay+3);ox.lineTo(ax+4.5,ay+3);ox.lineTo(ax,ay-4);}else{ox.moveTo(ax-4.5,ay-3);ox.lineTo(ax+4.5,ay-3);ox.lineTo(ax,ay+4);}ox.closePath();ox.fill();ox.globalAlpha=1;}}
   // flats low on health: a red ring pulsing round the flat, and a soil-amendment button over it (by day; the house is locked at night)
   G.amendR=[];if(!POT)for(const o of placed()){if(o.health>=LOW_HEALTH)continue;const bx=cellsBox(o.cells,BH+.05),pl=.5+.5*Math.sin(performance.now()/170);
     ox.strokeStyle=`rgba(214,48,36,${.45+.5*pl})`;ox.lineWidth=2.5+2*pl;rr2(bx.x0-3,bx.y0-3,bx.x1-bx.x0+6,bx.y1-bx.y0+6,8);ox.stroke();
