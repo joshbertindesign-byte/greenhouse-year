@@ -1036,8 +1036,9 @@ function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // the potting bench, the load-out cart, and the board's ! while there's a pickup you haven't looked at
   G.potBadgeR=null;{const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);
-    // how many orders are waiting to be potted, due or not: a round badge after the label, coloured by the most urgent one
-    const n=POT?0:potList().length;if(n){const tw=ox.measureText('Potting bench').width,r=Math.max(10,Math.min(13,fs*.62)),bx=q[0]+tw+r+5,by=q[1]-fs*.3,u=urgOf(soonestPot()),pl=u===2?.5+.5*Math.sin(now*7):0;
+    // how many orders still have flowers to pot, due or not: a round badge after the label that counts down as you pot them,
+    // coloured by the most urgent one; gone when there's nothing left to pot
+    const wait=POT?[]:G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t&&needsYou(t)),n=wait.length;if(n){const tw=ox.measureText('Potting bench').width,r=Math.max(10,Math.min(13,fs*.62)),bx=q[0]+tw+r+5,by=q[1]-fs*.3,u=urgOf(Math.min(...wait.map(potLeft))),pl=u===2?.5+.5*Math.sin(now*7):0;
       ox.fillStyle=URGC[u];ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.beginPath();ox.arc(bx,by,r+pl*2,0,7);ox.fill();ox.stroke();
       ox.fillStyle='#fff';ox.font=`900 ${Math.round(r*1.25)}px system-ui`;ox.textAlign='center';ox.fillText(String(n),bx,by+r*.45);ox.textAlign='left';G.potBadgeR={x:bx-r-6,y:by-r-6,w:2*r+12,h:2*r+12};}}}
   G.stageR=null;{const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=onScr(proj((wx(a[0])+wx(b[0]))/2,STAGE_Y[STAGE_TIERS-1]+.5,(wz(a[1])+wz(b[1]))/2));
