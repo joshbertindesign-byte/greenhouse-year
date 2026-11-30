@@ -21,7 +21,7 @@ button{font:inherit;cursor:pointer}
 #ff{background:var(--sun);border:0;border-radius:10px;padding:6px 11px;font-weight:800;color:#3a2a00}
 #ff.on{background:#ffd76a;box-shadow:inset 0 0 0 2px #3a2a00}
 #pause{background:#ffffff22;border:0;border-radius:8px;padding:6px 9px;color:#fff}
-#tl{display:block;cursor:pointer;width:100%;height:62px;background:#f4efe2;border-bottom:1px solid var(--line);flex:none}
+#tl{display:block;cursor:pointer;width:100%;height:74px;background:#fbf6e8;border-bottom:1px solid var(--line);flex:none}
 #stage{flex:1;min-height:0;overflow:hidden;position:relative;background:#e0e8dc}
 #wrap{position:relative}
 #stage canvas{position:absolute;left:0;top:0;display:block}#ov{touch-action:none;cursor:pointer}
@@ -103,12 +103,25 @@ button{font:inherit;cursor:pointer}
 // ============ settings ============
 const Q=new URLSearchParams(location.search);
 const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
-// time runs continuously: one day every DAY_S seconds (a week is about a minute), 13 weeks of spring from March 1
-const WEEKS=13,DAYS=91,START_CASH=num('cash',1500),DAY_S=num('day',60/7),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
+// ============ seasons ============
+// A season is a short run of long days, each a stretch of daylight and then a night (Harvest Moon style).
+// A story is a list of seasons; for now there's one test spring. Each one says how long it is, how fast crops grow in it
+// (a crop's "week" of growing, in days), its weather (how likely sunny days and cold nights are from its start to its end,
+// and the fronts that roll in), when trucks come and how often trays arrive.
+const SEASONS=[
+  {id:'spring-test',name:'Spring',days:24,week:1.6,
+   weather:{sunny:[.08,.63],coldNight:[.8,.15],fronts:[{kind:'snap',at:[4,8],len:2},{kind:'wave',at:[15,19],len:2}]},
+   trucks:{first:8,gap:[2,3],peak:[14,19],peakGap:[1,2],ahead:12,
+     pools:[{until:12,crops:['pansy','pansy','snap','marigold','tomato']},{until:17,crops:['petunia','geranium','marigold','tomato','snap','pansy']},{until:99,crops:['petunia','geranium','marigold','petunia','geranium']}]},
+   trays:{every:6}}];
+let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
+// each day: daylight for DAYF of it, then night; in real time a day's light lasts DAY_REAL seconds and its night NIGHT_REAL
+const DAYF=.78,DAY_REAL=num('dayreal',15),NIGHT_REAL=num('nightreal',4.5);
+const START_CASH=num('cash',1500),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
 const STACK_CAP=3,STAGE_CAP=4,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
-const dateOf=d=>{const t=dayDate(d);return MON[t.getMonth()]+' '+t.getDate();};
+const dateOf=d=>SEASON.name+' '+(Math.floor(d)+1);
 const FIRM=7; // days ahead the forecast is sure; past that it's a guess that can change
 // each zone's temperature: the week's weather sets the start (Cold, Warm or Hot) and the zone's thermostat moves it one step
 const TEMPS=['Cold','Warm','Hot'],TCOL=['#4a8fd6','#3f9a5c','#e0772f'],TICON=['❄','🌡','🔥'];
@@ -212,27 +225,37 @@ const standMul=c=>.85+.05*(G.cust[c]??3),hearts=v=>{const n=Math.round(v);return
 const value=k=>Math.round(CROPS[k].ppc*(1+CROPS[k].need/10));
 const plugCost=k=>Math.max(3,Math.round(value(k)*.3));
 // the weather comes in spells of 2–5 days; pickups come every few days from April, bunching up before Mother's Day (May 10)
-function makeSeason(seed){
-  const r=rng(seed*7919+13),wd=[],alt=[];
-  for(let d=0;d<DAYS;){const w=Math.floor(d/7),p=w<4?[0,0,0,1,1]:w<8?[0,1,1,1,2]:[1,1,2,2,2];let t=pickR(r,p);if(wd.length&&t===wd[wd.length-1]&&r()<.5)t=pickR(r,p);
-    const len=2+Math.floor(r()*4),a=r()<.35?pickR(r,[0,1,2].filter(x=>x!==t)):null;for(let k=0;k<len&&d<DAYS;k++,d++){wd.push(t);alt.push(a);}}
-  const trucks=[];let id=1;
-  for(let d=31+Math.floor(r()*3);d<=87;){const peak=d>=60&&d<=71;
-    const pool=(d<45?['pansy','pansy','snap','marigold','tomato']:d<62?['petunia','geranium','marigold','tomato','snap','pansy']:['petunia','geranium','marigold','petunia','geranium']).filter(k=>CROPS[k].need*7+3<=d);
+function makeSeason(seed){const SD=SEASON,r=rng(seed*7919+13),D=SD.days,W=SD.weather;
+  // weather: each day mild or sunny, each night mild or cold, drifting from the season's start to its end; then the fronts
+  const days=[];for(let i=0;i<D;i++){const f=i/Math.max(1,D-1),ps=W.sunny[0]+(W.sunny[1]-W.sunny[0])*f,pc=W.coldNight[0]+(W.coldNight[1]-W.coldNight[0])*f;
+    days.push({type:r()<ps?'sunny':'mild',coldNight:r()<pc,front:null});}
+  if(D>1){days[0]={type:'mild',coldNight:true,front:null};days[1].type='mild';}
+  for(const fr of W.fronts){const st=fr.at[0]+Math.floor(r()*(fr.at[1]-fr.at[0]+1));for(let i=st;i<Math.min(D,st+fr.len);i++)days[i]=fr.kind==='snap'?{type:'cold',coldNight:true,front:'snap'}:{type:'sunny',coldNight:false,front:'wave'};}
+  const sp=[];days.forEach((d,i)=>{sp.push({i,phase:'day',d0:i,d1:i+DAYF,type:d.type,front:d.front});sp.push({i,phase:'night',d0:i+DAYF,d1:i+1,cold:d.coldNight,front:d.front});});
+  const wd=days.map(()=>1),alt=days.map(()=>null);
+  // trucks: from the first day anything can be grown in time, more often at the peak; each is booked a while ahead
+  const T=SD.trucks,trucks=[];let id=1;
+  for(let d=T.first+Math.floor(r()*2);d<D;){const peak=d>=T.peak[0]&&d<=T.peak[1],pool=(T.pools.find(p=>d<p.until)||T.pools[T.pools.length-1]).crops.filter(k=>CROPS[k].need*SD.week+1<=d);
     if(pool.length){const k1=pickR(r,pool),wants=[{crop:k1,n:3+Math.floor(r()*(peak?6:4)),got:0}];
       if(r()<.45){const p2=pool.filter(k=>k!==k1);if(p2.length)wants.push({crop:pickR(r,p2),n:2+Math.floor(r()*4),got:0});}
-      trucks.push({id:id++,day:d,arr:d+.3,cust:pickR(r,CUST),wants,state:'future',seen:0,vis:d-49,paid:0});}
-    d+=peak?1+Math.floor(r()*2):3+Math.floor(r()*3);}
-  // trays arrive every two weeks: always enough cells, with some to spare, for every pickup on the board by the next delivery;
-  // which shapes come is luck, so hitting a count exactly is about saving the right trays
-  const rt=rng(seed*104729+7),dels=[];let given=0;
-  for(let d=0;d<DAYS;d+=14){const vis=trucks.filter(t=>t.vis<d+14).reduce((a,t)=>a+t.wants.reduce((b,w)=>b+w.n,0),0),target=Math.ceil(vis*1.15)+4,add={};let cells=0;
+      trucks.push({id:id++,day:d,arr:d+.3,cust:pickR(r,CUST),wants,state:'future',seen:0,vis:d-T.ahead,paid:0});}
+    const g=peak?T.peakGap:T.gap;d+=g[0]+Math.floor(r()*(g[1]-g[0]+1));}
+  // trays arrive every few days: always enough cells, with some to spare, for every pickup booked by the next delivery
+  const rt=rng(seed*104729+7),dels=[],ev=SD.trays.every;let given=0;
+  for(let d=0;d<D;d+=ev){const vis=trucks.filter(t=>t.vis<d+ev).reduce((a,t)=>a+t.wants.reduce((b,w)=>b+w.n,0),0),target=Math.ceil(vis*1.15)+4,add={};let cells=0;
     while(given+cells<target){const k=pickW(rt,TRAY_W);add[k]=(add[k]||0)+1;cells+=SHAPES[k].length;}if(cells)dels.push({day:d,add});given+=cells;}
-  return{wd,alt,trucks,dels};
+  return{days,sp,wd,alt,trucks,dels};
 }
-function newGame(seed){
+// the stretch of day or night at a time, whether it's night now, and what that means outside: 0 cold, 1 mild, 2 hot (a sunny day cooks the house)
+const segAt=d=>{const sp=G.season.sp;return sp.find(s=>d>=s.d0&&d<s.d1)||sp[sp.length-1];};
+const isNight=()=>!!G&&segAt(G.t).phase==='night';
+const outOf=s=>s.phase==='day'?(s.type==='cold'?0:s.type==='sunny'?2:1):(s.cold?0:1);
+// how many game days pass per real second right now (daylight is slower than night)
+const dayRate=()=>isNight()?(1-DAYF)/NIGHT_REAL:DAYF/DAY_REAL;
+function newGame(seed,si=0){
+  SEASON=SEASONS[si]||SEASONS[0];DAYS=SEASON.days;WEEK=SEASON.week;
   const S=makeSeason(seed);
-  G={seed,t:0,cash:START_CASH,phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+  G={seed,si,t:0,tin:1,dark:0,cash:START_CASH,phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
     potSel:{id:-1,tr:null,crop:'pansy',shape:'sq',lines:[]},boardList:[],filedList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,given:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
@@ -251,7 +274,7 @@ const remaining=(tr,k)=>{const w=tr.wants.find(w=>w.crop===k);return w?w.n-w.got
 // will the flats we have cover each truck? Earliest trucks first, earliest-ready flats first.
 // ok: ready in time and healthy · risk: ready in time but hurt or being hurt · open: still time to pot · short: too late to pot
 let COV={},COVT=0;
-function coverage(){const sup=[],now=G.t,ra=f=>now+Math.max(0,f.need-f.prog)*7;
+function coverage(){const sup=[],now=G.t,ra=f=>now+Math.max(0,f.need-f.prog)*WEEK;
   for(const o of placed()){const hurt=tempEffect(crop(o),zoneTemp(o.zone,wxNow())).dmg>0;sup.push({crop:o.crop,ra:ra(o),risk:o.health<68||hurt,n:o.shape.length,u:0,tr:o.tr});}
   for(const f of[...G.stack,...G.stage])sup.push({crop:f.crop,ra:ra(f),risk:f.health<68,n:f.shape.length,u:0,tr:f.tr});
   sup.sort((a,b)=>a.ra-b.ra);const out={};
@@ -259,7 +282,7 @@ function coverage(){const sup=[],now=G.t,ra=f=>now+Math.max(0,f.need-f.prog)*7;
     out[tr.id]=tr.wants.map(w=>{let need=w.n-w.got,ok=0,risk=0;
       // whole flats: first what was potted for this pickup, then anything else of the crop ready in time (flats potted for another pickup stay theirs)
       for(const pass of[1,2])for(const f of sup){if(need<=0)break;if(f.u||f.crop!==w.crop||f.ra>by)continue;if(pass===1?f.tr!==tr.id:(f.tr&&f.tr!==tr.id&&G.trucks.find(t=>t.id===f.tr&&t.state!=='gone')))continue;f.u=1;const k=Math.min(f.n,need);need-=f.n;if(f.risk)risk+=k;else ok+=k;}
-      need=Math.max(0,need);const lastPot=tr.arr-CROPS[w.crop].need*7,can=now<=lastPot-.05;return{crop:w.crop,n:w.n,got:Math.min(w.got,w.n),ok,risk,open:can?need:0,short:can?0:need,lastPot};});}
+      need=Math.max(0,need);const lastPot=tr.arr-CROPS[w.crop].need*WEEK,can=now<=lastPot-.05;return{crop:w.crop,n:w.n,got:Math.min(w.got,w.n),ok,risk,open:can?need:0,short:can?0:need,lastPot};});}
   return out;}
 const cov=tr=>COV[tr.id]||[];
 
@@ -273,8 +296,13 @@ function grow(fw){if(fw<=0)return;const base=wxNow();
 const FLOATS=[];
 function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
   for(let d=Math.floor(t0)+1;d<=Math.floor(G.t)&&d<DAYS;d++)newDay(d);
-  grow(dd/7);
+  grow(dd/WEEK);
   let run=0;G.dial.forEach(x=>run+=DIAL[x].cost);if(run){const c=run*dd/7;G.cash-=c;G.st.run+=c;}
+  {const sg=segAt(G.t),u=HV.mode===1?1:HV.mode===2?-1:0,target=Math.max(0,Math.min(2,outOf(sg)+u));G.tin+=(target-G.tin)*Math.min(1,dd*14);
+    const off=Math.abs(G.tin-1),bad=off>.45;if(bad)G.st.offDays=(G.st.offDays||0)+dd;else G.st.okDays=(G.st.okDays||0)+dd;
+    for(const o of placed())o.health=Math.max(0,Math.min(100,o.health+(bad?-dd*24*(off-.3):dd*12)));
+    // dusk: locking up for the night
+    const nt=sg.phase==='night';if(nt&&!G.wasNight)toast(HV.mode===1?'🌙 Locked up for the night · heater on':HV.mode===2?'🌙 Locked up for the night · cooling on':'🌙 Locked up for the night');G.wasNight=nt;}
   if(HV.mode){G.hvAcc=(G.hvAcc||0)+HVCOST[HV.mode]*dd;while(G.hvAcc>=HVSTEP){G.hvAcc-=HVSTEP;G.cash-=HVSTEP;G.st.run+=HVSTEP;const nw=performance.now(),lf=HVF[HVF.length-1];if(!lf||nw-lf.t0>800)HVF.push({t0:nw,dz:(Math.random()-.5)*.6});}}
   if(!G.truck){const tr=G.trucks.find(t=>t.state==='future'&&G.t>=t.arr);if(tr)arrive(tr);}
   if(G.t>=DAYS&&!G.truck)finish();
@@ -284,6 +312,7 @@ function newDay(d){
   const fresh=G.trucks.filter(t=>t.vis<=d&&!t.shown);fresh.forEach(t=>t.shown=1);
   const msg=[];for(const dl of G.season.dels)if(dl.day===d){for(const k in dl.add)G.trays[k]+=dl.add[k];if(d>0)msg.push(`📦 Trays delivered: ${Object.values(dl.add).reduce((a,b)=>a+b,0)} trays`);}
   if(fresh.length&&d>0)msg.push(fresh.length>1?`🚚 ${fresh.length} new pickups booked`:`🚚 New pickup booked: ${fresh[0].cust}, ${dateOf(fresh[0].day)}`);
+  if(d>0)msg.unshift(`☀️ Good morning · ${SEASON.name} ${d+1}`);
   if(msg.length)toast(msg.join(' · '));}
 const nextDelivery=()=>G.season.dels.find(dl=>dl.day>today());
 const gradeOf=s=>s>=85?'A':s>=68?'B':s>=45?'C':'X';
@@ -398,7 +427,7 @@ function dialTap(zi,dir){const w=Math.max(0,Math.min(2,G.want[zi]+dir));if(w===G
 // where a shape would go on a bench: the first free spot, turning it if needed (null if it can't fit)
 function fitOn(b,shape){let s0=shape.map(a=>a.slice());for(let t=0;t<4;t++){const[w,h]=dims(s0);for(let y=b.y0;y<=b.y0+b.h-h;y++)for(let x=b.x0;x<=b.x0+b.w-w;x++){const cs=s0.map(([a,c])=>[x+a,y+c]);if(cs.every(([a,c])=>!orderAt(a,c)))return cs;}s0=rot(s0);}return null;}
 // ============ status ============
-function readyAt(o){const need=o.need??crop(o).need;return G.t+Math.max(0,need-(o.prog||0))*7;}
+function readyAt(o){const need=o.need??crop(o).need;return G.t+Math.max(0,need-(o.prog||0))*WEEK;}
 const daysTxt=n=>n===1?'1 day':`${n} days`;
 
 // ============ 3D drawing (plain WebGL), with a flat 2D layer on top for labels and buttons ============
@@ -729,7 +758,12 @@ let lastPos=null;
 function draw(){
   if(!G||!VPm)return;camUpdate();const base=wxNow(),now=performance.now()/1000;
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);gl.uniform4fv(UNI.tint,[1,1,1,0]);// the warm or cool cast over the greenhouse while the heater-fan runs (a white-balance shift; overlays like outlines and the glow are left alone)
-  gl.uniform4fv(UNI.tint,[...HVTINT[HV.mode||HV.lastMode||1],POT?0:TINT*HV.glow]);
+  {const ms=performance.now(),dt=G.lastDk?Math.min(.1,(ms-G.lastDk)/1000):0;G.lastDk=ms;const sg=segAt(G.t),f=sg.phase==='day'?(G.t-sg.d0)/(sg.d1-sg.d0):1,dusk=sg.phase==='day'?Math.max(0,(f-.82)/.18):0;
+    G.dark+=((sg.phase==='night'?1:0)-G.dark)*Math.min(1,dt*1.6);const dk=POT?0:G.dark,du=POT?0:dusk*(1-dk);
+    const sky=[[.88,.91,.87],[.98,.84,.7],[.1,.13,.25]],c=[0,1,2].map(i=>sky[0][i]+(sky[1][i]-sky[0][i])*du*.7+(sky[2][i]-sky[0][i])*dk);gl.clearColor(c[0],c[1],c[2],1);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const tcol=G.tin<1?HVTINT[2]:HVTINT[1],ta=POT?0:TINT*Math.min(1,Math.abs(G.tin-1)),nm=[.38,.42,.62],dm=[1,.9,.8];
+    gl.uniform4fv(UNI.tint,[0,1,2].map(i=>(1+(tcol[i]-1)*ta)*(1+(nm[i]-1)*dk)*(1+(dm[i]-1)*du)).concat([1]));}
   gl.disable(gl.BLEND);gl.depthMask(true);
   if(!POT){drawMesh(STATIC,I4());drawHeater();}
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
@@ -831,6 +865,8 @@ function overlay(base,now){
     ox.font=`900 ${sz}px system-ui`;const tw=ox.measureText(f.text).width,o=f.k?(f.k%2?1:-1)*Math.ceil(f.k/2):0,n=f.n||1,half=Math.floor(n/2)*tw*.9,base=Math.max(half+tw/2+8,Math.min(VW-half-tw/2-8,c0[0])),
       c=[base+o*tw*.9*(.35+e*.65)+(f.j-.5)*8,c0[1]-(f.k%3)*6];
     ox.globalAlpha=Math.min(1,a*8)*(1-a*a);ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=5;ox.strokeStyle='#fff';ox.strokeText(f.text,c[0],c[1]);ox.fillStyle='#24924a';ox.fillText(f.text,c[0],c[1]);ox.textAlign='left';ox.globalAlpha=1;}}
+  if(G.dark>.5){const q=proj(HVPX-.1,HVPY+1.75,HVPZ);if(q){const a=(G.dark-.5)*2,lx=q[0],ly=q[1];ox.globalAlpha=a;ox.strokeStyle='#ffd54a';ox.lineWidth=3;ox.beginPath();ox.arc(lx,ly-7,6,Math.PI,0);ox.stroke();
+    ox.fillStyle='#ffd54a';rr2(lx-9,ly-7,18,15,3);ox.fill();ox.fillStyle='#2c3b31';ox.fillRect(lx-1.5,ly-2,3,6);ox.globalAlpha=1;}}
   // −$ rising off the heater-fan while it runs: up and away, fading, a little sideways drift
   {const nw=performance.now();for(let i=HVF.length-1;i>=0;i--){const f=HVF[i],a=(nw-f.t0)/2600;if(a>=1){HVF.splice(i,1);continue;}
     const e=1-(1-a)*(1-a),c=proj(HVX-HVD-.15,HVY+HVH/2+.15+e*1.9,HVZ+f.dz+e*f.dz*.6);if(!c)continue;const sz=Math.round(Math.max(15,Math.min(24,T*.55)));
@@ -1082,7 +1118,7 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind;
         c.strokeStyle=fit?'#2f7a48':'#b9b09a';c.lineWidth=fit?3:2;c.strokeRect(bx,by,4*cs,4*cs);});});
     if(!fits)hand('No bench has room for this shape right now',L,566,24,RED,700,R-L);
     const n=shp.length,cost=n*plugCost(k);rule(584);
-    hand(`${n} ${cr.n.toLowerCase()} in one flat · ${fmt(cost)}${traysLeft(G.potSel.shape)<1?' · no trays left':''}`,L,624,34,traysLeft(G.potSel.shape)<1?RED:INK,700,R-L);hand(`Ready ${dateOf(G.t+cr.need*7)} if potted now`,L,660,28,INK,400,R-L);
+    hand(`${n} ${cr.n.toLowerCase()} in one flat · ${fmt(cost)}${traysLeft(G.potSel.shape)<1?' · no trays left':''}`,L,624,34,traysLeft(G.potSel.shape)<1?RED:INK,700,R-L);hand(`Ready ${dateOf(G.t+cr.need*WEEK)} if potted now`,L,660,28,INK,400,R-L);
     label('WHO WANTS IT',L,694);const lines=[];for(const tr of G.trucks.filter(t=>t.state!=='gone'&&t.vis<=G.t).sort((a,b)=>a.arr-b.arr))for(const v of cov(tr))if(v.crop===k&&(v.open||v.short))lines.push({tr,v});
     if(!lines.length)hand('No pickups need more of these right now',L,730,26,PENCIL,400,R-L);
     lines.slice(0,2).forEach(({tr,v},i)=>{const y=730+i*38,txt=v.open?`${dateOf(tr.day)} · ${tr.cust}: ${v.open} more · pot by ${dateOf(v.lastPot)}`:`${dateOf(tr.day)} · ${tr.cust}: ${v.short} short, too late`;hand(txt,L,y,26,v.open?INK:RED,400,R-L);});
@@ -1381,10 +1417,12 @@ function tuneUp(e){TUNE.ptrs.delete(e.pointerId);if(TUNE.ptrs.size<2)TUNE.pinch=
 // TINT: how far the house's colours shift toward warm or cool at full strength (?tint=, 0–1)
 const TINT=num('tint',.25),HVTINT=[null,[1.3,.92,.74],[.76,.94,1.32]];
 // what it costs to run, per day (heat, cool), paid in steps of HVSTEP; each step floats up off the unit as a −$
-const HVCOST=[0,8,6],HVSTEP=2,HVF=[];
+const HVCOST=[0,24,18],HVSTEP=2,HVF=[];
 const HV={mode:0,spin:0,ang:0,glow:0,col:[1,.3,.08],pressT:-1e9,last:0},HVCOL=[null,[1,.3,.06],[.18,.58,1]];
-const HVX=W/2-.3,HVY=3.3,HVZ=0,HVW=2.1,HVH=1.75,HVD=.85,HVBTN=[W/2-.27,2.05,HVW/2+.75];
-let HVBOX,HVIN,HVFAN,HVPLATE,HVCAP;
+const HVX=W/2-.3,HVY=3.3,HVZ=0,HVW=2.1,HVH=1.75,HVD=.85;
+// the control panel beside it: three buttons, top to bottom: red up (heat), grey (off), blue down (cool)
+const HVPX=W/2-.27,HVPZ=HVW/2+1.05,HVPY=2.15,HVBTNS=[{mode:1,y:HVPY+.95,col:[1,.32,.1]},{mode:0,y:HVPY,col:[.62,.66,.63]},{mode:2,y:HVPY-.95,col:[.18,.56,1]}];
+let HVBOX,HVIN,HVFAN,HVPLATE,HVCAP,HVCHEV,HVBAR;
 function buildHeater(){const hous=hx('#e4e7e1'),trim=hx('#8d958f');
   // the housing: back, top, bottom and sides, open toward the room, with a darker lip around the opening
   const b=new Mesh(),t=.09,cx=HVX-HVD/2;
@@ -1404,25 +1442,33 @@ function buildHeater(){const hous=hx('#e4e7e1'),trim=hx('#8d958f');
   const f=new Mesh(),bl=hx('#3d4440');for(let k=0;k<4;k++)f.add(GEO.box,MM(RX(k*Math.PI/2),TR(0,.38,0),RY(.35),SC(.04,.6,.28)),bl,.15);
   f.add(GEO.sph2,MM(SC(.14,.18,.18)),hx('#2c3b31'),.3);HVFAN=f.up();
   // the button's plate on the wall, and the button itself (pressed in when tapped)
-  const pl=new Mesh();pl.add(GEO.box,MM(TR(HVBTN[0]+.02,HVBTN[1],HVBTN[2]),SC(.06,.86,.86)),hx('#2c3b31'),.2);pl.add(GEO.box,MM(TR(HVBTN[0]-.02,HVBTN[1],HVBTN[2]),SC(.04,.72,.72)),hx('#cfd4cd'),.2);HVPLATE=pl.up();
-  HVCAP=new Mesh().add(cyl(.28,.26,.24,20,true),MM(RZ(Math.PI/2)),[1,1,1],.4).add(cyl(.31,.31,.05,20,false),MM(RZ(Math.PI/2)),hx('#2c3b31')).up();}
-function hvPress(){if(HV.mode)HV.lastMode=HV.mode;HV.mode=(HV.mode+1)%3;HV.pressT=performance.now();if(HV.mode)HV.col=HVCOL[HV.mode];if(navigator.vibrate)navigator.vibrate(15);draw();}
-const INCBUSY=()=>INCF.length>0;const hvBusy=()=>HV.spin>.002||HV.mode||HVF.length||INCF.length||performance.now()-HV.pressT<400;
+  const pl=new Mesh();pl.add(GEO.box,MM(TR(HVPX+.02,HVPY,HVPZ),SC(.06,3.05,1.2)),hx('#2c3b31'),.2);pl.add(GEO.box,MM(TR(HVPX-.02,HVPY,HVPZ),SC(.04,2.9,1.05)),hx('#cfd4cd'),.2);HVPLATE=pl.up();
+  // an arrow on a cap (pointing up; turned over for down), and the off button's bar
+  HVCHEV=new Mesh().add(GEO.box,MM(TR(-.275,.0,-.095),RX(-Math.PI/4),SC(.02,.08,.3)),[1,1,1]).add(GEO.box,MM(TR(-.275,0,.095),RX(Math.PI/4),SC(.02,.08,.3)),[1,1,1]).up();
+  HVBAR=new Mesh().add(GEO.box,MM(TR(-.275,0,0),SC(.02,.08,.34)),[1,1,1]).up();
+  HVCAP=new Mesh().add(cyl(.4,.37,.26,24,true),MM(RZ(Math.PI/2)),[1,1,1],.4).add(cyl(.44,.44,.05,24,false),MM(RZ(Math.PI/2)),hx('#2c3b31')).up();}
+function hvPress(m){HV.mode=m;HV.pressBtn=m;HV.pressT=performance.now();if(m)HV.col=HVCOL[m];if(navigator.vibrate)navigator.vibrate(15);draw();}
+const INCBUSY=()=>INCF.length>0;const hvBusy=()=>HV.spin>.002||HV.mode||HVF.length||INCF.length||performance.now()-HV.pressT<400||performance.now()-(HV.shake||-1e9)<400;
 function drawHeater(){const ms=performance.now(),dt=HV.last?Math.min(.1,(ms-HV.last)/1000):0;HV.last=ms;
   HV.spin+=((HV.mode?1:0)-HV.spin)*Math.min(1,dt*(HV.mode?1.4:.9));HV.ang+=HV.spin*dt*16;HV.glow+=((HV.mode?1:0)-HV.glow)*Math.min(1,dt*3);
   drawMesh(HVBOX,I4());
   const g=HV.glow*(.88+.12*Math.sin(ms/260)),dark=[.17,.19,.18],ins=HV.col.map((c,i)=>dark[i]+(c-dark[i])*g);drawMesh(HVIN,I4(),{over:[...ins,1]});
   drawMesh(HVFAN,MM(TR(HVX-.4,HVY,HVZ),RX(HV.ang)));
   // the button: in by 0.12 for a moment when tapped, then springs back; its cap shows the mode
-  const pt=(ms-HV.pressT)/1000,push=pt<.07?pt/.07:pt<.17?1:pt<.35?1-(pt-.17)/.18:0,cap=(HV.mode?HV.col:[.95,.78,.2]).map(v=>v*(1-.35*push));
-  drawMesh(HVPLATE,I4());drawMesh(HVCAP,MM(TR(HVBTN[0]-.04+push*.21,HVBTN[1],HVBTN[2])),{over:[...cap,1]});}
+  // the buttons: the one in use sits a little in and lit; a tapped one goes all the way in for a moment; at night a tap only rattles them
+  const pt=(ms-HV.pressT)/1000,push=pt<.07?pt/.07:pt<.17?1:pt<.35?1-(pt-.17)/.18:0,st=(ms-(HV.shake||-1e9))/1000,shk=st<.35?Math.sin(st*60)*.05*(1-st/.35):0;
+  drawMesh(HVPLATE,MM(TR(0,0,shk)));
+  for(const b of HVBTNS){const sel=HV.mode===b.mode,p=HV.pressBtn===b.mode?push:0,dx=-.04+(sel?.06:0)+p*.15,col=sel?b.col:b.col.map(v=>v*.55+.2),M=MM(TR(HVPX+dx,b.y,HVPZ+shk));
+    drawMesh(HVCAP,M,{over:[...col.map(v=>v*(1-.3*p)),1]});const ink=sel?[1,1,1,1]:[.92,.92,.9,1];
+    if(b.mode===1)drawMesh(HVCHEV,MM(M,TR(0,-.05,0)),{over:ink});else if(b.mode===2)drawMesh(HVCHEV,MM(M,TR(0,.05,0),RX(Math.PI)),{over:ink});else drawMesh(HVBAR,M,{over:ink});}}
 // the glow spilling out of the opening, layered soft panels (drawn with the see-through layers)
 function drawHeaterGlow(){if(HV.glow<.02)return;const g=HV.glow;
   for(const[k,a]of[[1,.1],[2,.06],[3,.035]])drawMesh(CUBE,MM(TR(HVX-HVD-.06,HVY,HVZ),SC(.01,HVH+k*.45,HVW+k*.45)),{over:[...HV.col,a*g]});
   // a faint pool of the same light on the floor below
   drawMesh(CUBE,MM(TR(HVX-1.2,.03,HVZ),SC(2.2,.01,HVW+1)),{over:[...HV.col,.12*g]});}
 // the button on screen, for taps
-function hvHit(sx,sy){const q=proj(HVBTN[0]-.12,HVBTN[1],HVBTN[2]);if(!q)return false;const r=proj(HVBTN[0]-.12,HVBTN[1]+.25,HVBTN[2]);const rad=r?Math.max(22,Math.hypot(r[0]-q[0],r[1]-q[1])*1.6):22;return Math.hypot(sx-q[0],sy-q[1])<rad;}
+// which button is under a screen point (its mode), or null
+function hvHit(sx,sy){let best=null,bd=1e9;for(const b of HVBTNS){const q=proj(HVPX-.14,b.y,HVPZ),r=proj(HVPX-.14,b.y+.4,HVPZ);if(!q)continue;const rad=r?Math.max(20,Math.hypot(r[0]-q[0],r[1]-q[1])*1.25):20,d=Math.hypot(sx-q[0],sy-q[1]);if(d<rad&&d<bd){bd=d;best=b.mode;}}return best;}
 
 // ============ tap an order: the clipboard comes up ============
 const $=id=>document.getElementById(id);
@@ -1433,7 +1479,8 @@ function hideBub(){if(G)G.bub=null;$('bub').hidden=true;closeClip();}
 const inR=(r,x,y)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
 function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
 function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}const[sx,sy]=scr(e);
-  if(hvHit(sx,sy)){hvPress();return;}
+  if(isNight()){const hb=hvHit(sx,sy);if(hb!=null)HV.shake=performance.now();if(!G.nightTold||performance.now()-G.nightTold>1500){toast('🌙 Locked up till morning');G.nightTold=performance.now();}draw();return;}
+  {const hb=hvHit(sx,sy);if(hb!=null){hvPress(hb);return;}}
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   // the bench pill sits on top of everything, so it answers first
   for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();G.openBench=null;pullFromBench(b.bench,b.crop,b.all);draw();return;}
@@ -1466,32 +1513,58 @@ $('rotb').addEventListener('click',e=>{e.stopPropagation();rotateCarry();});
 function hud(){$('hud').innerHTML=`<span class="wk" id="date"></span><span class="cash" id="cash"></span><span class="sp"></span><button id="ff" class="${G.ff>1?'on':''}">${G.ff>1?'⏩ Fast':'⏩'}</button><button id="pause">${G.paused?'▶ Play':'⏸'}</button>`;
   $('ff').onclick=()=>{G.ff=G.ff>1?1:FF;hud();};$('pause').onclick=()=>{G.paused=!G.paused;hud();};hudTxt='';hudLive();}
 let hudTxt='';function hudLive(){const d=today(),t=`${dateOf(G.t)}|${fmt(G.cash)}`;if(t===hudTxt||!$('date'))return;hudTxt=t;
-  $('date').textContent=`${dateOf(G.t)} · day ${d+1} of ${DAYS}`;$('cash').textContent=fmt(G.cash);}
+  $('date').textContent=`${isNight()?'🌙':'☀️'} ${SEASON.name} · day ${d+1} of ${DAYS}`;$('cash').textContent=fmt(G.cash);}
 // a strip of the coming four weeks that scrolls as time runs: today as a line, the trucks coming on their days with what they want
 const tl=document.getElementById('tl'),tx=tl.getContext('2d');
-tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left,px=tl.clientWidth/30,X=d=>(d-(G.t-2.5))*px;
-  let best=null,bd=Math.max(14,px*.7);for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(X(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
+// ============ the weather line: one line across the top, days and nights gliding toward today ============
+// each stretch of day or night has its own colour on the line and an icon riding its middle (waiting at today while it's on):
+// a mild day, a sunny one (hot sun: the house cooks), a mild night (moon), a cold night (moon with a frost badge);
+// a cold snap or heat wave gets a ribbon over its first day; trucks ride just above the line (orange dot: still needs potting)
+const LINE_AHEAD=2.4,LX0=46,WCOL={cold:'#3aa0ff',mild:'#58c46b',hot:'#ff7a2e',night:'#41507e',coldnight:'#2f6fd6'};
+const lineX=d=>LX0+(d-G.t)*(tl.clientWidth-LX0-18)/LINE_AHEAD,lineY=()=>tl.clientHeight*.6;
+function wDisc(c,x,y,r,col){c.fillStyle='#fff';c.beginPath();c.arc(x,y,r+2.5,0,7);c.fill();c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill();}
+function wFlake(c,x,y,r){c.strokeStyle='#fff';c.lineWidth=Math.max(1.6,r*.16);c.lineCap='round';
+  for(let k=0;k<3;k++){const a=k*Math.PI/3,dx=Math.cos(a)*r*.62,dy=Math.sin(a)*r*.62;c.beginPath();c.moveTo(x-dx,y-dy);c.lineTo(x+dx,y+dy);c.stroke();
+    for(const s of[-1,1]){const ex=x+s*dx*.62,ey=y+s*dy*.62;for(const t of[-1,1]){const b=a+t*.75;c.beginPath();c.moveTo(ex,ey);c.lineTo(ex+s*Math.cos(b)*r*.22,ey+s*Math.sin(b)*r*.22);c.stroke();}}}}
+function wIcon(c,kind,x,y,r){
+  if(kind==='cold'){wDisc(c,x,y,r,WCOL.cold);wFlake(c,x,y,r);return;}
+  if(kind==='mild'){wDisc(c,x,y,r,WCOL.mild);c.fillStyle='#fff6b0';c.beginPath();c.arc(x,y,r*.4,0,7);c.fill();c.strokeStyle='#fff6b0';c.lineWidth=Math.max(2,r*.13);c.lineCap='round';
+    for(let k=0;k<8;k++){const a=k*Math.PI/4;c.beginPath();c.moveTo(x+Math.cos(a)*r*.55,y+Math.sin(a)*r*.55);c.lineTo(x+Math.cos(a)*r*.72,y+Math.sin(a)*r*.72);c.stroke();}return;}
+  if(kind==='sunny'){wDisc(c,x,y,r,WCOL.hot);c.fillStyle='#ffe14a';c.beginPath();for(let k=0;k<16;k++){const a=k*Math.PI/8,q=k%2?r*.42:r*.74;c[k?'lineTo':'moveTo'](x+Math.cos(a)*q,y+Math.sin(a)*q);}c.closePath();c.fill();
+    c.fillStyle='#fff3a8';c.beginPath();c.arc(x,y,r*.3,0,7);c.fill();return;}
+  // a moon; a cold night adds a frost badge
+  const cold=kind==='coldnight',bg=cold?WCOL.coldnight:WCOL.night;wDisc(c,x,y,r,bg);c.fillStyle='#ffe58a';c.beginPath();c.arc(x-r*.08,y,r*.52,0,7);c.fill();c.fillStyle=bg;c.beginPath();c.arc(x+r*.16,y-r*.14,r*.46,0,7);c.fill();
+  if(cold){const bx=x+r*.72,by=y-r*.72,br=r*.52;wDisc(c,bx,by,br,WCOL.cold);wFlake(c,bx,by,br*.95);}}
+function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.beginPath();c.moveTo(x0+rad,y0);c.arcTo(x0+ww,y0,x0+ww,y0+hh,rad);c.arcTo(x0+ww,y0+hh,x0,y0+hh,rad);c.arcTo(x0,y0+hh,x0,y0,rad);c.arcTo(x0,y0,x0+ww,y0,rad);c.closePath();};
+  c.fillStyle='#fff';R(x-w/2-2.5,y-h/2-2.5,w+5,h+5,r*.55);c.fill();c.fillStyle='#ffb21f';R(x-w/2,y-h/2,w,h,r*.45);c.fill();
+  const s=r/12;c.save();c.translate(x,y+s);c.scale(s,s);c.fillStyle='#fff';R(-13,-8,15,12,2);c.fill();c.fillStyle='#2c3b31';c.beginPath();c.moveTo(3,-5);c.lineTo(9,-5);c.lineTo(13,0);c.lineTo(13,4);c.lineTo(3,4);c.closePath();c.fill();
+  c.fillStyle='#bfe3ff';c.beginPath();c.moveTo(5,-3.4);c.lineTo(8.4,-3.4);c.lineTo(10.8,-.4);c.lineTo(5,-.4);c.closePath();c.fill();c.fillStyle='#2c3b31';for(const wx of[-8,8]){c.beginPath();c.arc(wx,5.5,3,0,7);c.fill();}c.restore();
+  if(dot){c.fillStyle='#fff';c.beginPath();c.arc(x+w/2,y-h/2,6,0,7);c.fill();c.fillStyle='#e0772f';c.beginPath();c.arc(x+w/2,y-h/2,4.2,0,7);c.fill();}}
+function wRibbon(c,x,y,kind){const r=10,col=kind==='snap'?WCOL.cold:WCOL.hot,R=(x0,y0,ww,hh,rad)=>{c.beginPath();c.moveTo(x0+rad,y0);c.arcTo(x0+ww,y0,x0+ww,y0+hh,rad);c.arcTo(x0+ww,y0+hh,x0,y0+hh,rad);c.arcTo(x0,y0+hh,x0,y0,rad);c.arcTo(x0,y0,x0+ww,y0,rad);c.closePath();};
+  c.fillStyle='#fff';R(x-r*3.2-2,y-r*.75-2,r*6.4+4,r*1.5+4,r*.7);c.fill();c.fillStyle=col;R(x-r*3.2,y-r*.75,r*6.4,r*1.5,r*.6);c.fill();
+  c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px system-ui`;c.textAlign='center';c.fillText(kind==='snap'?'COLD SNAP':'HEAT WAVE',x,y+r*.34);c.textAlign='left';}
+const segKind=s=>s.phase==='night'?(s.cold?'coldnight':'night'):(s.type==='cold'?'cold':s.type==='sunny'?'sunny':'mild');
+tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left;
+  let best=null,bd=24;for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(lineX(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
   if(!best)return;best.seen=1;showBub(best,'truck');draw();fc();});
 function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(2,devicePixelRatio||1);
   if(tl.width!==Math.round(w*dp)||tl.height!==Math.round(h*dp)){tl.width=Math.round(w*dp);tl.height=Math.round(h*dp);}
-  const c=tx;c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,w,h);
-  const back=2.5,span=30,px=w/span,X=d=>(d-(G.t-back))*px,d0=Math.floor(G.t-back),d1=Math.ceil(G.t-back+span),yb=h-14;
-  // dates: a tick a day, a label each week, the month name where it turns
-  for(let d=Math.max(0,d0);d<=Math.min(DAYS,d1);d++){const x=X(d),dt=dayDate(d);c.fillStyle='#cfc6ae';c.fillRect(x,yb,1,d%7===0?6:3);
-    if(dt.getDate()===1){c.fillStyle='#4b3a26';c.font='800 11px system-ui';c.fillText(MONF[dt.getMonth()].toUpperCase(),x+3,11);}
-    else if(d%7===0){c.fillStyle='#8b8574';c.font='700 10px system-ui';c.fillText(dateOf(d),x+3,11);}}
-  c.fillStyle='#cfc6ae';c.fillRect(0,yb,w,1);
-  if(d1>=DAYS){c.fillStyle='#e6dfcd';c.fillRect(X(DAYS),14,w,h);c.fillStyle='#8b8574';c.font='700 10px system-ui';c.fillText('season ends',X(DAYS)+4,40);}
-  // the trucks coming: each on its day, with what it wants underneath; an orange dot while it still needs potting
+  const c=tx;c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,w,h);const y=lineY(),X=lineX,now=performance.now()/1000;
+  // the line, coloured by each stretch (bolder through a front)
+  c.lineCap='butt';for(const s of G.season.sp){const a=Math.max(X(s.d0),LX0-30),b=Math.min(X(s.d1),w+20);if(b<=a)continue;const k=segKind(s);
+    c.strokeStyle=WCOL[k==='sunny'?'hot':k];c.globalAlpha=s.front?.85:.5;c.lineWidth=s.front?9:7;c.beginPath();c.moveTo(a,y);c.lineTo(b,y);c.stroke();c.globalAlpha=1;}
+  if(X(DAYS)<w){c.fillStyle='#8b8574';c.font='800 10px system-ui';c.fillText('season ends',X(DAYS)+6,y+4);}
+  const g=c.createLinearGradient(0,0,LX0,0);g.addColorStop(0,'rgba(251,246,232,1)');g.addColorStop(1,'rgba(251,246,232,.25)');c.fillStyle=g;c.fillRect(0,y-10,LX0,20);
+  for(const s of G.season.sp){const on=G.t>=s.d0&&G.t<s.d1;if(!on&&G.t>=s.d1)continue;const x=Math.max(LX0,X((s.d0+s.d1)/2));if(x>w+30)continue;
+    wIcon(c,segKind(s),x,y+(on?Math.sin(now*4)*1.5:0),on?16:(s.phase==='night'?11:13));}
+  for(const s of G.season.sp){if(!s.front||s.phase!=='day'||G.season.sp.some(o=>o.phase==='day'&&o.i===s.i-1&&o.front===s.front))continue;
+    if(X(s.d0)>w+60||X(s.d0+2)<LX0)continue;wRibbon(c,Math.min(w-48,Math.max(LX0+52,X(s.d0)+(w-LX0)*.15)),y-27,s.front);}
   const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;
-  for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const x=X(tr.arr);if(x<-20||x>w+20)continue;
-    if(tr===selT){c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(x,14);c.lineTo(x,yb);c.stroke();c.setLineDash([]);}
-    c.font='17px system-ui';c.fillText('🚚',x-10,33);
-    tr.wants.forEach((wt,i)=>drawIcon(c,wt.crop,x-6+i*12-(tr.wants.length-1)*6+6,45,11));
-    if(needsYou(tr)){c.fillStyle='#e0772f';c.beginPath();c.arc(x+9,19,4,0,7);c.fill();}}
-  // today
-  const xn=X(G.t);c.fillStyle='#2c3b31';c.fillRect(xn-1,14,2,h-14);c.beginPath();c.moveTo(xn-5,14);c.lineTo(xn+5,14);c.lineTo(xn,20);c.fill();
-}
+  for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const x=X(tr.arr);if(x<LX0-20||x>w+30)continue;const near=tr.arr-G.t<.3||tr.state==='here',yy=y-27+(near?Math.sin(now*9)*1.5:0);
+    if(tr===selT){c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(x,yy+10);c.lineTo(x,y+12);c.stroke();c.setLineDash([]);}
+    wTruck(c,Math.max(LX0,x),yy,near?10.5:9.5,needsYou(tr));}
+  c.fillStyle='#2c3b31';c.beginPath();c.moveTo(LX0-7,y-20);c.lineTo(LX0+7,y-20);c.lineTo(LX0,y-11);c.closePath();c.fill();
+  c.font='800 10px system-ui';c.textAlign='center';c.fillText('today',LX0,y+24);c.textAlign='left';}
 function render(){if(!G)return;hud();fc();draw();}
 
 // ============ loop ============
@@ -1502,7 +1575,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05){G.truck.pat-=dt;if(G.truck.pat<=0)leaveTruck(G.truck,'timeout');}
-    tick(G.truck?dt*TRUCK_SLOW/DAY_S:dt*G.ff/DAY_S);if(G.phase==='week'){hudLive();fc();draw();}}
+    tick(G.truck?dt*TRUCK_SLOW*dayRate():dt*G.ff*dayRate());if(G.phase==='week'){hudLive();fc();draw();}}
   else if(G&&(POT||TUNE.open||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
@@ -1513,20 +1586,22 @@ function closeModal(){$('modal').hidden=true;}
 let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
 function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
   const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+flowersOf(G.stack)+flowersOf(G.stage),trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
-  const txt=[`Greenhouse prototype results: 3D, trucks`,`Season ${G.seed} · ${DAY_S.toFixed(1)}s days`,
+  const txt=[`Greenhouse prototype results: 3D, trucks`,`${SEASON.name} (${SEASON.id}) · seed ${G.seed} · ${DAYS} days of ${DAY_REAL}s light + ${NIGHT_REAL}s night`,
     `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heater-fan ${fmt(s.run)}`,
     `Trucks: ${trucks} · filled ${s.full} · partly ${s.partial} · left empty ${s.missed} · flowers shipped ${s.shipped} of ${s.wanted} ordered (${fill}%), ${s.shippedUnready} not ready, ${s.given} extra given free`,
     `Grades shipped: A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C} · flowers potted ${s.potted} · left over at the end ${left}`,
     `Flats picked up ${s.moves}`,
     `Customer standing (start 3): ${Object.entries(G.cust).map(([k,v])=>`${k} ${v.toFixed(1)}`).join(', ')} · trays left ${POT_SHAPES.map(k=>k+' '+G.trays[k]).join(', ')}`,
     `Time: ${(tot/60).toFixed(1)} min total · walked ${s.steps} steps · jobs: ${Object.entries(s.acts).map(([k,v])=>`${k} ${v}`).join(', ')}`].join('\n');
-  modal(`<h2>Spring is over</h2><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(START_CASH)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flowers they ordered, plus ${s.given} extra.</p>
+  modal(`<h2>${SEASON.name} is over</h2><p>The house was comfortable <b>${Math.round(100*(s.okDays||0)/Math.max(1e-6,(s.okDays||0)+(s.offDays||0)))}%</b> of the time.</p><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(START_CASH)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flowers they ordered, plus ${s.given} extra.</p>
     <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
-    <div class="row"><button class="btn go" id="copy">Copy results</button><button class="btn" id="again">Play again</button></div>`);
+    <div class="row"><button class="btn go" id="copy">Copy results</button>${SEASONS[G.si+1]?`<button class="btn" id="next">Next: ${SEASONS[G.si+1].name}</button>`:''}<button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
-  $('again').onclick=()=>location.reload();render();}
-function intro(){modal(`<h2>Greenhouse in 3D: trucks</h2><p>One spring, March to May. Time runs on its own, about a minute a week; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
-  <li><b>Trucks</b> come to the door for flowers: “7 pansies”. The strip along the top shows the trucks coming, each on its day with what it wants; an orange dot means it still needs potting. Tap one for its sheet. A few days before each, a <b>next truck</b> sign at the dock shows what it’s coming for and how much of it you have ready.</li>
+  $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1);size();render();};render();}
+function intro(){modal(`<h2>Greenhouse in 3D</h2><p>A short spring of ${DAYS} long days. Time runs on its own; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
+  <li><b>The weather line</b> along the top brings each day and night toward today: a gentle sun for a mild day, a hot sun for a sunny one (the house cooks: cool it), a moon for the night, with a frost badge when it'll be cold (heat it). A ribbon marks a <b>cold snap</b> or <b>heat wave</b>. <b>Trucks</b> ride above the line; an orange dot means one still needs potting. Tap a truck for its sheet.</li>
+  <li><b>The heater-fan</b> on the far wall keeps the house warm for the plants: <b>red ▲</b> heats, <b>grey</b> is off, <b>blue ▼</b> cools. It costs money while it runs (−$). The house is slow to change, so switch a little early. <b>At dusk you lock up</b>: whatever it's set to stays that way until morning.</li>
+  <li><b>Trucks</b> come to the door for flowers: “7 pansies”. A few days before each, a <b>next truck</b> sign at the dock shows what it’s coming for and how much of it you have ready. Healthy plants grade higher and pay more (+$$$).</li>
   <li>A <b>flat</b> is a whole tray in one of the shapes, holding as many plants as it has cells, and it never comes apart. You get <b>trays</b> in deliveries every two weeks: always enough cells for the orders in theory, but not always the shapes that add up exactly, so save the right ones.</li>
   <li>Tap the <b>potting bench</b> to pot. The pickup you’re potting for is on the clipboard in the corner (tap it to flip to another). Drag a tray from its pile to the mat (tap it to turn it), drag crops from the drawer on the right to fill it, then drag the full tray onto a bench: a gold outline shows where it’ll land. Flats you’ve just potted can still be moved, turned or dragged back to the mat; <b>Done potting</b> sets them for good. Under the count, the customer thinks less of you; over, the extra plants are free and they think more of you. Standing changes what customers pay and how long they’ll wait.</li>
   <li>You carry a <b>stack</b> of up to ${STACK_CAP} flats. Tap a flat on a bench to pick it up; it can go back to its own spot (its outline shows where), onto the cart, or onto a truck. Each bench has a gold <b>sign</b>: tap it for a list of its crops; tap a crop to take one flat, or <b>All</b>. Tap the truck to hand over: it takes the flats it wants from anywhere in your stack. Trucks won’t wait forever; while one waits the clock slows to a crawl.</li>
