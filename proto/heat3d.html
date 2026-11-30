@@ -127,7 +127,7 @@ let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
 // each day: daylight for DAYF of it, then night; in real time a day's light lasts DAY_REAL seconds and its night NIGHT_REAL
 const DAYF=.78,DAY_REAL=num('dayreal',15),NIGHT_REAL=num('nightreal',4.5);
 const START_CASH=num('cash',1500),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
-const STACK_CAP=3,STAGE_CAP=4,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
+const STACK_CAP=3,STAGE_CAP=9,STAGE_TIERS=3,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
 const dateOf=d=>SEASON.name+' '+(Math.floor(d)+1);
@@ -180,9 +180,12 @@ const INC=ISO?{x0:1,y0:14,w:4,h:3}:{x0:2,y0:20,w:4,h:3},DOOR={x:ISO?5:6,y:H-1};
 const OBD=ISO?{x0:6,y0:14,c:[7,15]}:{x0:8,y0:20,c:[9,21]};OBD.tiles=[]; // the order board is gone: orders come up at the potting bench
 let OBYAW=0; // the board turns to face the camera
 // the load-out cart: stage flats here ahead of a truck
-const LOAD=ISO?{tiles:[[9,15],[9,16]]}:{tiles:[[9,23],[10,23]]};
+const LOAD=ISO?{tiles:[[10,1],[10,2]]}:{tiles:[[9,23],[10,23]]};
 // the truck parks just outside the door
-const PARK={dx:1,dz:2.1};
+const PARK={dx:1,dz:2.1},SIDEPARK=COZY?{x:W/2+num('psx',1.2),z:num('psz',-7.6)}:null;
+// the pickup's spot along its drive (tvx: 0 parked, negative arriving, positive leaving): its centre, and the matrix it's drawn with (it faces the way it drives)
+function truckAt(tvx){if(SIDEPARK){const x=SIDEPARK.x,z=SIDEPARK.z+tvx;return{x,z,M:MM(TR(x,0,z),RY(-Math.PI/2)),side:1};}
+  const x=wx(DOOR.x)+PARK.dx+tvx,z=H/2+PARK.dz;return{x,z,M:TR(x,0,z),side:0};}
 function tile(x,y){
   if(x<0||y<0||x>=W||y>=H)return'#';
   if(x===DOOR.x&&y===DOOR.y)return'D';
@@ -285,7 +288,8 @@ const remaining=(tr,k)=>{const w=tr.wants.find(w=>w.crop===k);return w?w.n-w.got
 let COV={},COVT=0;
 function coverage(){const sup=[],now=G.t,ra=f=>now+Math.max(0,f.need-f.prog)*WEEK;
   for(const o of placed()){const hurt=tempEffect(crop(o),zoneTemp(o.zone,wxNow())).dmg>0;sup.push({crop:o.crop,ra:ra(o),risk:o.health<68||hurt,n:o.shape.length,u:0,tr:o.tr});}
-  for(const f of[...G.stack,...G.stage])sup.push({crop:f.crop,ra:ra(f),risk:f.health<68,n:f.shape.length,u:0,tr:f.tr});
+  for(const f of G.stack)sup.push({crop:f.crop,ra:ra(f),risk:f.health<68,n:f.shape.length,u:0,tr:f.tr});
+  for(const f of G.stage)sup.push({crop:f.crop,ra:f.prog>=f.need?now:Infinity,risk:f.health<68,n:f.shape.length,u:0,tr:f.tr}); // staged: ready now or never
   sup.sort((a,b)=>a.ra-b.ra);const out={};
   for(const tr of G.trucks.filter(t=>t.state!=='gone').sort((a,b)=>a.arr-b.arr)){const by=tr.state==='here'?now+.01:tr.arr+.05;
     out[tr.id]=tr.wants.map(w=>{let need=w.n-w.got,ok=0,risk=0;
@@ -301,7 +305,7 @@ function grow(fw){if(fw<=0)return;const base=wxNow();
   for(const o of placed()){const c=crop(o),v=zoneTemp(o.zone,base),e=tempEffect(c,v);o.prog+=fw;
     if(e.dmg){const h0=o.health;o.health=Math.max(0,o.health-e.dmg*fw);o.hurt=1;
       if(Math.floor(h0/5)>Math.floor(o.health/5)){const cs=o.cells[0];FLOATS.push({tx:cs[0],ty:cs[1],text:'−5',col:'#c8402f',t0:performance.now()});}}}
-  for(const f of[...G.stack,...G.stage])f.prog+=fw;}
+  for(const f of G.stack)f.prog+=fw;} // flats in the staging area don't grow
 const FLOATS=[];
 function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
   for(let d=Math.floor(t0)+1;d<=Math.floor(G.t)&&d<DAYS;d++)newDay(d);
@@ -404,31 +408,29 @@ function pullFromBench(bid,k,all){if(room()<1){toast(`Your arms are full (${STAC
   pickFlats([pick]);}
 // the load-out cart: drop what you're carrying, or take flats back (the waiting truck's first)
 const LOAD_NEAR=()=>nearOf(LOAD.tiles);
-function stageDrop(){if(!G.stack.length)return;cmd(LOAD_NEAR(),'stage',()=>{while(G.stack.length&&G.stage.length<STAGE_CAP){const f=G.stack.pop();f.state='staged';G.stage.push(f);}syncCarry();if(G.stack.length)toast('The cart is full');});}
+const STAGE_Y=[.42,1.1,1.78]; // shelf heights
+function stageDrop(){if(!G.stack.length)return;cmd(LOAD_NEAR(),'stage',()=>{while(G.stack.length&&G.stage.length<STAGE_CAP){const f=G.stack.pop();f.state='staged';G.stage.push(f);}syncCarry();if(G.truck&&G.truck.loaded0)handOver(true);if(G.stack.length)toast('The staging area is full');});}
 function stageFetch(then){cmd(LOAD_NEAR(),'fetch',()=>{const want=f=>G.truck&&remaining(G.truck,f.crop)>0;
   G.stage.sort((a,b)=>want(a)-want(b));while(G.stage.length&&room()>0&&(!G.truck||!then||want(G.stage[G.stage.length-1]))){const f=G.stage.pop();f.state='held';G.stack.push(f);}syncCarry();if(then)then();});}
 // hand flats to the truck from anywhere in your stack: for each crop it takes the flats that cover what it still needs with the fewest extra flowers;
 // it pays for the flowers it ordered, and anything over is a gift
 function bestSet(fs,rem){let best=null;const n=fs.length;for(let m=1;m<1<<n;m++){const set=fs.filter((_,i)=>m>>i&1),sum=flowersOf(set);
     const sc=sum>=rem?[0,sum-rem,set.length]:[1,rem-sum,-set.length];if(!best||sc[0]<best.sc[0]||sc[0]===best.sc[0]&&(sc[1]<best.sc[1]||sc[1]===best.sc[1]&&sc[2]<best.sc[2]))best={set,sc};}return best?best.set:[];}
-function handOver(){const tr=G.truck;if(!tr)return;let pay=0,n=0,given=0;const mul=standMul(tr.cust);
-  for(const w of tr.wants){const rem=w.n-w.got;if(rem<=0)continue;const set=bestSet(G.stack.filter(f=>f.crop===w.crop),rem);
+function handOver(quiet){const tr=G.truck;if(!tr)return;let pay=0,n=0,given=0;const mul=standMul(tr.cust);
+  for(const w of tr.wants){const rem=w.n-w.got;if(rem<=0)continue;const set=bestSet(G.stage.filter(f=>f.crop===w.crop),rem);
     for(const f of set){const sz=f.shape.length,paid=Math.max(0,Math.min(sz,w.n-w.got));w.got+=sz;given+=sz-paid;n++;pay+=paid*flatPay(f)*mul;
-      G.st.shipped+=paid;if(f.prog<f.need)G.st.shippedUnready+=paid;else G.st.grades[gradeOf(f.health)]+=paid;f.state='shipped';G.stack.splice(G.stack.indexOf(f),1);}}
-  syncCarry();if(!n){toast('The truck doesn’t want any of these');return;}
-  pay=Math.round(pay);G.st.given+=given;tr.paid+=pay;G.cash+=pay;G.st.rev+=pay;incomeBurst(pay);
+      G.st.shipped+=paid;if(f.prog<f.need)G.st.shippedUnready+=paid;else G.st.grades[gradeOf(f.health)]+=paid;f.state='shipped';G.stage.splice(G.stage.indexOf(f),1);}}
+  if(!n){if(!quiet)toast('Nothing it wants is staged');return;}
+  pay=Math.round(pay);G.st.given+=given;tr.paid+=pay;G.cash+=pay;G.st.rev+=pay;incomeBurst(pay,stageMid());
   if(tr.wants.every(w=>w.got>=w.n))leaveTruck(tr,'full');}
 const TRUCKFLOAT=[];
 // income rises at the door as green +$ signs: more of them, more $ in each and bigger for bigger amounts (+$ small, +$$ medium, +$$$ big),
 // so money coming in reads at least as loudly as the −$ of running costs
 const INCF=[];
-function incomeBurst(pay){if(pay<=0)return;const sym=pay<20?'+$':pay<60?'+$$':'+$$$',n=Math.max(1,Math.min(6,Math.round(pay/50))),sz=pay<20?1:pay<60?1.15:1.35,nw=performance.now();
-  const at=[wx(G.pl.x),wz(G.pl.y)];for(let i=0;i<n;i++)INCF.push({t0:nw+i*240,text:sym,sz,at,k:i,n,j:Math.random()});}
-function loadTruck(){const tr=G.truck;if(!tr)return;const door=[[DOOR.x,H-2]];
-  const has=G.stack.some(f=>remaining(tr,f.crop)>0),staged=G.stage.some(f=>remaining(tr,f.crop)>0);
-  if(has)cmd(door,'load',handOver);
-  else if(staged)stageFetch(()=>cmd(door,'load',handOver));
-  else toast(`Bring flats the truck wants: ${tr.wants.filter(w=>w.got<w.n).map(w=>`${w.n-w.got} ${CROPS[w.crop].n.toLowerCase()}`).join(', ')}`);}
+const stageMid=()=>{const t=LOAD.tiles;return[t.reduce((a,c)=>a+wx(c[0]),0)/t.length,t.reduce((a,c)=>a+wz(c[1]),0)/t.length];};
+function incomeBurst(pay,from){if(pay<=0)return;const sym=pay<20?'+$':pay<60?'+$$':'+$$$',n=Math.max(1,Math.min(6,Math.round(pay/50))),sz=pay<20?1:pay<60?1.15:1.35,nw=performance.now();
+  const at=from||[wx(G.pl.x),wz(G.pl.y)];for(let i=0;i<n;i++)INCF.push({t0:nw+i*240,text:sym,sz,at,k:i,n,j:Math.random()});}
+function loadTruck(){const tr=G.truck;if(!tr)return;showBub(tr,'truck');if(!G.stage.some(f=>remaining(tr,f.crop)>0))toast(`Stage what it wants: ${tr.wants.filter(w=>w.got<w.n).map(w=>`${w.n-w.got} ${CROPS[w.crop].n.toLowerCase()}`).join(', ')}`);}
 // thermostat: tap ▲ for one step warmer, ▼ for one step cooler (cooling, off, heating); the grower walks over and sets it
 function dialTap(zi,dir){const w=Math.max(0,Math.min(2,G.want[zi]+dir));if(w===G.want[zi]){toast(dir>0?'Already heating':'Already cooling');return;}
   G.want[zi]=w;const t=THERMO[zi];G.st.dialChanges++;cmd(nearOf([[t.x,t.y],[t.x,t.y+1]]),'dial',()=>{G.dial[zi]=G.want[zi];fc();});render();}
@@ -566,11 +568,11 @@ function buildScene(){
   {const b=new Mesh();const M=I4(),wood=hx('#6e4f33');for(const lx of[-1.42,1.42]){b.add(GEO.box,MM(M,TR(lx,1.7,0),SC(.12,3.4,.12)),wood);b.add(GEO.box,MM(M,TR(lx,.03,0),SC(.14,.06,.9)),wood);}
     b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
     for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
+  // the staging area: a three-tier wooden rack by the door
   {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
-      w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,met=hx('#7d868c');
-    s.add(GEO.box,MM(TR(cx,1,cz),SC(w-.15,.08,h-.15)),hx('#5f7a68'),.3);s.add(GEO.box,MM(TR(cx,.35,cz),SC(w-.3,.05,h-.3)),met,.3);
-    for(const sx of[-1,1])for(const sz of[-1,1]){s.add(GEO.box,MM(TR(cx+sx*(w/2-.15),.52,cz+sz*(h/2-.15)),SC(.06,1,.06)),met,.4);s.add(GEO.sph2,MM(TR(cx+sx*(w/2-.15),.08,cz+sz*(h/2-.15)),SC(.09,.09,.09)),hx('#222'));}
-    if(w>=h)s.add(GEO.box,MM(TR(cx+w/2-.05,1.35,cz),SC(.06,.7,h-.3)),met,.4);else s.add(GEO.box,MM(TR(cx,1.35,cz+h/2-.05),SC(w-.3,.7,.06)),met,.4);}
+      w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,wd=hx('#a8794a'),wdD=hx('#7d5228');
+    for(let k=0;k<STAGE_TIERS;k++){const y=STAGE_Y[k];s.add(GEO.box,MM(TR(cx,y-.04,cz),SC(w-.1,.08,h-.1)),wd,.08);s.add(GEO.box,MM(TR(cx,y+.03,cz-(h/2-.08)),SC(w-.1,.06,.04)),wdD);}
+    for(const sx of[-1,1])for(const sz of[-1,1])s.add(GEO.box,MM(TR(cx+sx*(w/2-.08),STAGE_Y[STAGE_TIERS-1]/2+.1,cz+sz*(h/2-.08)),SC(.1,STAGE_Y[STAGE_TIERS-1]+.2,.1)),wdD);}
   STATIC=s.up();buildHeater();
   // the customer's pickup: a barn-red pickup, cab at the front (+x), an open wooden bed at the back that the flats ride in
   {const t=new Mesh(),dark=hx('#1f2326'),red=hx('#c9473a'),redD=hx('#a8392e'),chrome=hx('#d4d8da'),glass=hx('#a9cfe0'),wood=hx('#8a6438');
@@ -792,7 +794,7 @@ function draw(){
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
   const leafT=o=>{const h=Math.max(0,Math.min(1,(o.health??100)/100));return[1+.25*(1-h),1+.1*(1-h),1-.5*(1-h)];};
   const trayOf=o=>hx(CROPS[o.crop].col).map(v=>v*.32+.04);
-  const pot1=(M,o)=>{const f=Math.min(1,(o.prog||0)/(o.need??CROPS[o.crop].need)),g=.6+.4*f,c=hx(CROPS[o.crop].col),bl=c.map((v,i)=>[.55,.72,.42][i]+(v-[.55,.72,.42][i])*Math.min(1,.25+f*1.1));
+  const pot1=(M,o)=>{const f=Math.min(1,(o.prog||0)/(o.need??CROPS[o.crop].need)),g=f>=1?1.1:.6+.4*f,c=hx(CROPS[o.crop].col),bl=c.map((v,i)=>[.55,.72,.42][i]+(v-[.55,.72,.42][i])*Math.min(1,.25+f*1.1));
     drawMesh(CELLM,M,{tray:trayOf(o)});drawMesh(SOILM,M);drawMesh(PLANTM,MM(M,SC(g,g,g)),{bloom:bl,leaf:leafT(o)});};
   if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}boardLayout();
   if(POT){drawPot(now,pot1);potOverlay(now);return;}
@@ -812,16 +814,18 @@ function draw(){
     for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;pot1(MM(TR(px,2.15+bob+i*.5,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),o);}});
   // flats waiting on the load-out cart
   const stOf=stageOf;
-  {const ts=LOAD.tiles;G.stage.forEach((f,i)=>{const[x,y]=ts[i%ts.length],lay=Math.floor(i/ts.length);pot1(MM(TR(wx(x),1.05+lay*.62,wz(y)),SC(.85,.85,.85)),f);});}
+  {const t=LOAD.tiles,xs=t.map(c=>c[0]),ys=t.map(c=>c[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,along=h>=w,L=Math.max(w,h),per=Math.ceil(STAGE_CAP/STAGE_TIERS);
+    G.stage.forEach((f,i)=>{const tier=Math.floor(i/per),k=i%per,off=(k-(per-1)/2)*L/per,sc=.27,sh=f.shape,[sw,shh]=dims(sh);
+      for(const[a,b]of sh){const la=(a-(sw-1)/2)*sc,lb=(b-(shh-1)/2)*sc;pot1(MM(TR(cx+(along?la:off+la),STAGE_Y[Math.min(tier,STAGE_TIERS-1)],cz+(along?off+lb:lb)),SC(sc,sc,sc)),f);}});}
   // the truck drives in, waits at the door, and drives off
   if(!POT){const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
     if(TV.tr){if(!TV.leaving)TV.x=Math.min(0,TV.x+dt*Math.max(1.5,Math.min(16,-TV.x*1.6)));else{TV.x+=dt*(3+TV.x*1.4);if(TV.x>28){TV.tr=null;TV.leaving=0;}}
-      if(TV.tr){const T0=TR(wx(DOOR.x)+PARK.dx+TV.x,0,H/2+PARK.dz);drawMesh(TRUCKM,T0);
+      if(TV.tr){const T0=truckAt(TV.x).M;drawMesh(TRUCKM,T0);
         const ks=[];for(const w of TV.tr.wants)for(let i=0;i<w.got;i++)ks.push(w.crop);
         ks.slice(0,15).forEach((k,i)=>{const cx=-2.0+(i%5)*.43,cz=-.55+Math.floor(i/5)*.55;pot1(MM(T0,TR(cx,.77,cz),SC(.46,.46,.46)),{crop:k,prog:1,need:1,health:100});});}}
     // the bay where the next truck will park, flashing amber, faster as it gets close
-    const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const d=nt.arr-G.t,sp=d<1?9:d<2.5?6:3.5,a=.45+.4*Math.max(0,Math.sin(now*sp)),bx=wx(DOOR.x)+PARK.dx,bz=H/2+PARK.dz,L2=5.6,W2=2.6,cl=[.95*a+.5*(1-a),.62*a+.5*(1-a),.12*a+.45*(1-a),1];
-      for(const[dx,dz,sx,sz]of[[0,-W2/2,L2,.12],[0,W2/2,L2,.12],[-L2/2,0,.12,W2],[L2/2,0,.12,W2]])drawMesh(CUBE,MM(TR(bx-.2+dx,.02,bz+dz),SC(sx,.02,sz)),{over:cl});}}
+    const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const d=nt.arr-G.t,sp=d<1?9:d<2.5?6:3.5,a=.45+.4*Math.max(0,Math.sin(now*sp)),tp=truckAt(0),bx=tp.x,bz=tp.z,L2=tp.side?2.6:5.6,W2=tp.side?5.6:2.6,cl=[.95*a+.5*(1-a),.62*a+.5*(1-a),.12*a+.45*(1-a),1];
+      for(const[dx,dz,sx,sz]of[[0,-W2/2,L2,.12],[0,W2/2,L2,.12],[-L2/2,0,.12,W2],[L2/2,0,.12,W2]])drawMesh(CUBE,MM(TR(bx+(tp.side?0:-.2)+dx,.02,bz+dz),SC(sx,.02,sz)),{over:cl});}}
   // see-through layers:
   // each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -840,13 +844,13 @@ function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // the potting bench, the load-out cart, and the board's ! while there's a pickup you haven't looked at
   {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);}}
-  {const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=onScr(proj((wx(a[0])+wx(b[0]))/2,1.5+Math.ceil(G.stage.length/lt.length)*.19,(wz(a[1])+wz(b[1]))/2));
-    if(q&&!G.stage.length)pill('Load-out',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');
+  {const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=onScr(proj((wx(a[0])+wx(b[0]))/2,STAGE_Y[STAGE_TIERS-1]+.5,(wz(a[1])+wz(b[1]))/2));
+    if(q&&!G.stage.length)pill('Staging',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');
     else if(q){// a bubble over the cart: each crop on it, how many, and how many of those are ready
       const by={};for(const f of G.stage){const e=by[f.crop]=by[f.crop]||{n:0,ready:0};e.n++;if(f.prog>=f.need)e.ready++;}const ks=Object.keys(by),h=Math.max(26,Math.min(38,T*.8)),iw=h*1.9,w=ks.length*iw+12,x=q[0]-w/2,y=q[1]-h-fs*1.6;
       ox.fillStyle='#fffdf6';ox.strokeStyle='#5f6f66';ox.lineWidth=2;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();ox.beginPath();ox.moveTo(q[0]-5,y+h-1);ox.lineTo(q[0],y+h+7);ox.lineTo(q[0]+5,y+h-1);ox.closePath();ox.fill();
       ks.forEach((k,i)=>{const ix=x+6+i*iw;drawIcon(ox,k,ix+h/2,y+h/2,h*.78);ox.fillStyle=by[k].ready<by[k].n?'#b07d12':'#2c3b31';ox.font=`900 ${Math.round(h*.44)}px system-ui`;ox.fillText('×'+by[k].n,ix+h*.95,y+h*.66);});
-      pill(`Load-out ${G.stage.length}/${STAGE_CAP}`,q[0],y+h+9,'#5f6f66',Math.round(fs*.65),'c');}}
+      pill(`Staging ${G.stage.length}/${STAGE_CAP}`,q[0],y+h+9,'#5f6f66',Math.round(fs*.65),'c');}}
   const br=Math.max(10,Math.min(19,T*.36));
   // bench signs: a little wooden sign in front of each bench with its number, glowing gold when it has flats on it;
   // tap it for a tall pill beside the bench, its tail pointing at the bench, counting each flower (tap one to pull it)
@@ -855,7 +859,7 @@ function overlay(base,now){
       items.push({b,by,ks:Object.keys(by),no:b.id+1});}
     drawBenchSigns(items,ft,now);}
   // the next truck's warning at the dock: when, who, and what it's picking up against what you have ready
-  G.nextR=null;{const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const q=proj(wx(DOOR.x)+PARK.dx-.2,.6,H/2+PARK.dz);if(q){const d=Math.floor(nt.arr)-today(),when=d<=0?'today':d===1?'tomorrow':`in ${d} days`,sp=nt.arr-G.t<1?9:nt.arr-G.t<2.5?6:3.5,flash=.5+.5*Math.sin(now*sp);
+  G.nextR=null;{const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const tp=truckAt(0),q=proj(tp.x,.6,tp.z);if(q){const d=Math.floor(nt.arr)-today(),when=d<=0?'today':d===1?'tomorrow':`in ${d} days`,sp=nt.arr-G.t<1?9:nt.arr-G.t<2.5?6:3.5,flash=.5+.5*Math.sin(now*sp);
     const r=Math.max(16,Math.min(24,T*.5)),iw=r*3.6,w=Math.max(nt.wants.length*iw+18,r*9),h=r*2.1+38,x=Math.max(4,Math.min(VW-w-4,q[0]-w/2)),y=Math.max(4,q[1]-h-6);
     ox.fillStyle='#fffdf6';ox.strokeStyle=`rgba(230,140,20,${.5+.5*flash})`;ox.lineWidth=3+2*flash;rr2(x,y,w,h,12);ox.fill();ox.stroke();
     ox.fillStyle=`rgba(230,140,20,${.85+.15*flash})`;rr2(x,y,w,22,10);ox.fill();ox.fillStyle='#fff';ox.font=`900 ${Math.round(fs*.78)}px system-ui`;ox.fillText(`🛻 NEXT TRUCK ${when.toUpperCase()}`,x+9,y+16);
@@ -864,9 +868,9 @@ function overlay(base,now){
       ox.fillStyle=ok?'#2f8a4e':'#c8402f';ox.font=`800 ${Math.round(r*.55)}px system-ui`;ox.fillText(ok?'✓ ready':`${rc} ready`,ix+r*2,y+44+r*1.75);});
     G.nextR={x,y,w,h,tr:nt};}}}
   // the truck: what it still wants, and how much longer it'll wait
-  G.truckR=G.truckR2=null;if(TV.tr){const tr=TV.tr,bx=wx(DOOR.x)+PARK.dx+TV.x,bz=H/2+PARK.dz;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
-    for(const dx of[-2.5,2.7])for(const dy of[0,3])for(const dz of[-1.1,1.1]){const q=proj(bx+dx,dy,bz+dz);if(!q)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
-    if(tr.state==='here'){G.truckR={x:x0,y:y0,w:x1-x0,h:y1-y0};const q=proj(bx-.7,3.1,bz);if(q&&TV.x>-1.5){
+  G.truckR=G.truckR2=null;if(TV.tr){const tr=TV.tr,tp=truckAt(TV.x),bx=tp.x,bz=tp.z;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const dx of[-2.5,2.7])for(const dy of[0,3])for(const dz of[-1.1,1.1]){const q=proj(bx+(tp.side?dz:dx),dy,bz+(tp.side?dx:dz));if(!q)continue;x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
+    if(tr.state==='here'){G.truckR={x:x0,y:y0,w:x1-x0,h:y1-y0};const q=proj(bx-(tp.side?0:.7),3.1,bz-(tp.side?.7:0));if(q&&TV.x>-1.5){
       const r=Math.max(18,Math.min(28,T*.6)),iw=r*3.4,w=tr.wants.length*iw+18,h=r*2.2+24,x=Math.max(4,Math.min(VW-w-4,q[0]-w/2)),y=Math.max(4,q[1]-h-12);
       ox.fillStyle='#fffdf6';ox.strokeStyle='#2c3b31';ox.lineWidth=2.5;rr2(x,y,w,h,14);ox.fill();ox.stroke();
       ox.beginPath();ox.moveTo(q[0]-7,y+h-1);ox.lineTo(q[0],y+h+10);ox.lineTo(q[0]+7,y+h-1);ox.closePath();ox.fillStyle='#fffdf6';ox.fill();
@@ -897,6 +901,10 @@ function overlay(base,now){
   G.thinkR=null;if(!isNight()&&!POT&&soonestPot()<1){const p=G.pl,q=proj(wx(p.x),4.3,wz(p.y));if(q){const r=Math.max(17,Math.min(24,T*.55)),bx=q[0]+r*.9,by=q[1]-r*.8,bob=Math.sin(now*3)*2;
     ox.fillStyle='#fff';ox.strokeStyle='#2c3b31';ox.lineWidth=2;for(const[dx,dy,rr]of[[-r*.75,r*.95,3.5],[-r*.45,r*.55,5.5]]){ox.beginPath();ox.arc(bx+dx,by+dy+bob,rr,0,7);ox.fill();ox.stroke();}
     ox.beginPath();ox.arc(bx,by+bob,r,0,7);ox.fill();ox.stroke();wPot(ox,bx,by+bob,r*.66,2,now);G.thinkR={x:bx-r,y:by-r+bob,w:r*2,h:r*2};}}
+  // flats on the benches that are grown and ready: a green check on the plant tag
+  for(const o of placed()){if(o.prog<o.need)continue;const[tx,ty]=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],q=proj(wx(tx)+.34,BH+.95,wz(ty)+.34);if(!q)continue;const r=Math.max(7,Math.min(11,T*.26));
+    ox.fillStyle='#fff';ox.beginPath();ox.arc(q[0],q[1],r+2,0,7);ox.fill();ox.fillStyle='#2f9a4e';ox.beginPath();ox.arc(q[0],q[1],r,0,7);ox.fill();
+    ox.strokeStyle='#fff';ox.lineWidth=Math.max(2,r*.28);ox.lineCap='round';ox.lineJoin='round';ox.beginPath();ox.moveTo(q[0]-r*.45,q[1]+r*.02);ox.lineTo(q[0]-r*.1,q[1]+r*.38);ox.lineTo(q[0]+r*.5,q[1]-r*.35);ox.stroke();}
   // −$ rising off the heater-fan while it runs: up and away, fading, a little sideways drift
   {const nw=performance.now();for(let i=HVF.length-1;i>=0;i--){const f=HVF[i],a=(nw-f.t0)/2600;if(a>=1){HVF.splice(i,1);continue;}
     const e=1-(1-a)*(1-a),c=proj(HVX-HVD-.15,HVY+HVH/2+.15+e*1.9,HVZ+f.dz+e*f.dz*.6);if(!c)continue;const sz=Math.round(Math.max(15,Math.min(24,T*.55)));
@@ -1170,7 +1178,7 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind;
     hand(here?'Here now — waiting':`${dateOf(tr.day)}, morning`,L,118,52,here?RED:INK,700,R-L);const cw0=hand(tr.cust,L,164,32,INK,400,R-L-200);c.fillStyle='#c8402f';c.font='26px system-ui';c.textAlign='right';c.fillText(hearts(G.cust[tr.cust]??3),R,164);c.textAlign='left';rule(190);
     label('WANTS',L,222);cv.forEach((v,i)=>{const y=240+i*150,cc=CROPS[v.crop];drawIcon(c,v.crop,L+52,y+52,96);c.fillStyle='#2c2a26';c.font='900 40px system-ui';c.fillText(`×${v.n}`,L+112,y+50);
       c.font='700 22px system-ui';c.fillText(cc.n,L+112,y+82);covBar(c,L+250,y+22,R-L-250,30,[v]);
-      const parts=[],onCart=flowersOf(G.stage.filter(f=>f.crop===v.crop)),inArms=flowersOf(G.stack.filter(f=>f.crop===v.crop));if(v.got)parts.push(`${v.got} loaded`);if(onCart)parts.push(`${onCart} on the cart`);if(inArms)parts.push(`${inArms} in your arms`);if(v.ok)parts.push(`${v.ok} ready in time`);if(v.risk)parts.push(`${v.risk} at risk`);if(v.open)parts.push(`pot ${v.open} more by ${dateOf(v.lastPot)}`);if(v.short)parts.push(`${v.short} short: too late to pot`);
+      const parts=[],onCart=flowersOf(G.stage.filter(f=>f.crop===v.crop)),inArms=flowersOf(G.stack.filter(f=>f.crop===v.crop));if(v.got)parts.push(`${v.got} loaded`);if(onCart)parts.push(`${onCart} staged`);if(inArms)parts.push(`${inArms} in your arms`);if(v.ok)parts.push(`${v.ok} ready in time`);if(v.risk)parts.push(`${v.risk} at risk`);if(v.open)parts.push(`pot ${v.open} more by ${dateOf(v.lastPot)}`);if(v.short)parts.push(`${v.short} short: too late to pot`);
       hand(parts.join(' · ')||'covered',L+112,y+124,27,v.short?RED:v.open?INK:v.risk?'#b07d12':'#2f8a4e',400,R-L-112);});
     rule(560);label('KEY',L,592);[['got','#1f6e3a','loaded'],['ok','#2f8a4e','ready in time'],['risk','#d39a12','at risk (hurt)'],['open','#d9d2bf','still time to pot'],['short','#c8402f','too late']].forEach(([k2,cl,t],i)=>{const x=L+(i%3)*212,y=610+Math.floor(i/3)*40;c.fillStyle=cl;c.fillRect(x,y,26,22);c.fillStyle='#6b675e';c.font='600 19px system-ui';c.fillText(t,x+34,y+18);});
     hand(`Pays about ${fmt(cv.reduce((a,v)=>a+v.n*value(v.crop),0)*standMul(tr.cust))} at grade B · extras are free, short lowers standing`,L,736,26,PENCIL,400,R-L);
@@ -1527,7 +1535,7 @@ function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}
   if(G.pillR&&inR(G.pillR,sx,sy))return;
   const inC=(b,x,y)=>b&&Math.hypot(x-b.cx,y-b.cy)<=b.r;
   for(const cr of G.carryR||[])if(inR(cr.r,sx,sy)){if(G.bub&&G.bub.o===cr.o)hideBub();else showBub(cr.o,'bench');draw();return;}
-  if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){hideBub();loadTruck();draw();return;}
+  if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){loadTruck();draw();return;}
   if(G.nextR&&inR(G.nextR,sx,sy)){G.nextR.tr.seen=1;showBub(G.nextR.tr,'truck');draw();return;}
   for(const g of G.signR||[])if(inR(g.r,sx,sy)){G.openBench=G.openBench===g.bench?null:g.bench;draw();return;}
   if(G.openBench!=null){G.openBench=null;draw();}
@@ -1535,10 +1543,10 @@ function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}
   // on a bench: tap a flat to pick it up (whole); with flats in your arms, tap an empty spot to aim the top one there, tap its outline (or click) to set it down
   if(t==='B'){const o=orderAt(x,y);
     if(o){if(!(G.bub&&G.bub.kind==='truck'))hideBub();pickFlats([o]);draw();return;}
-    if(G.carry){const gc=ghost();if(gc&&gc.some(([a,b])=>a===x&&b===y)){if(ghostOK())place();else toast("Something's in its old spot now: it can go on the cart or a truck");}
-      else toast('A flat only goes back where it came from, onto the cart, or onto a truck');render();return;}
+    if(G.carry){const gc=ghost();if(gc&&gc.some(([a,b])=>a===x&&b===y)){if(ghostOK())place();else toast("Something's in its old spot now: it can go to the staging area");}
+      else toast('A flat only goes back where it came from, or to the staging area');render();return;}
     hideBub();draw();return;}
-  if(t==='L'){if(!(G.bub&&G.bub.kind==='truck'))hideBub();if(G.stack.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The load-out cart is empty: stage flats here before a truck comes');draw();return;}
+  if(t==='L'){if(!(G.bub&&G.bub.kind==='truck'))hideBub();if(G.stack.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The staging area is empty: bring ready flats here before a truck comes');draw();return;}
   if(t==='I'){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   hideBub();if(walk(x,y)&&G.pl.work<=0){const path=pathTo([[x,y]]);if(path){G.pl.path=path;G.pl.job=null;}}draw();
 }
@@ -1636,6 +1644,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
     if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
+    if(G.truck&&TV.tr===G.truck&&TV.x>-.05&&!G.truck.loaded0){G.truck.loaded0=1;handOver(true);}
     if(G.truck&&TV.tr===G.truck&&TV.x>-.05){G.truck.pat-=dt;if(G.truck.pat<=0)leaveTruck(G.truck,'timeout');}
     tick(G.truck?dt*TRUCK_SLOW*dayRate():dt*G.ff*dayRate());if(G.phase==='week'){hudLive();fc();draw();}}
   else if(G&&(POT||TUNE.open||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
