@@ -1114,8 +1114,11 @@ function overlay(base,now){
   if(!POT)for(const o of placed()){const tg=tagSpot(o),nx=Math.sin(tg.ang),nz=Math.cos(tg.ang),P=[tg.x+nx*.01,BH+TAG_Y,tg.z+nz*.01];let rx=nz,rz=-nx;
     const C=proj(P[0],P[1],P[2]);let R=proj(P[0]+rx*TAG_W/2,P[1],P[2]+rz*TAG_W/2);if(!C||!R)continue;if(R[0]<C[0]){rx=-rx;rz=-rz;R=proj(P[0]+rx*TAG_W/2,P[1],P[2]+rz*TAG_W/2);}
     const U=proj(P[0],P[1]+TAG_H/2,P[2]);if(!U)continue;const g=gradeOf(Math.max(0,Math.min(100,o.health??100))),ax=R[0]-C[0],ay=R[1]-C[1],bx=C[0]-U[0],by=C[1]-U[1];
-    ox.save();ox.setTransform(DPR*ax/50,DPR*ay/50,DPR*bx/50,DPR*by/50,DPR*C[0],DPR*C[1]);ox.font='900 88px system-ui';ox.textAlign='center';
-    ox.fillStyle={A:'#2f9a4e',B:'#d9a200',C:'#d8432f',X:'#a3221a'}[g];ox.fillText(g,0,31);ox.restore();
+    // the letter: outlined dark, with a white halo, and never smaller than about 22px on screen (it can spill past a small tag)
+    const k=Math.max(1,11/Math.max(1,Math.hypot(ax,ay)));
+    ox.save();ox.setTransform(DPR*k*ax/50,DPR*k*ay/50,DPR*k*bx/50,DPR*k*by/50,DPR*C[0],DPR*C[1]);ox.font='900 96px system-ui';ox.textAlign='center';ox.lineJoin='round';
+    ox.lineWidth=30;ox.strokeStyle='rgba(255,255,255,.95)';ox.strokeText(g,0,34);ox.lineWidth=14;ox.strokeStyle='#1f2a22';ox.strokeText(g,0,34);
+    ox.fillStyle={A:'#35b257',B:'#f2b705',C:'#e8442f',X:'#b3261c'}[g];ox.fillText(g,0,34);ox.restore();
     if(o.trend){const up=o.trend>0,hx2=Math.hypot(ax,ay),px=C[0]+ax/Math.max(1,hx2)*(hx2+9),py=C[1]+ay/Math.max(1,hx2)*(hx2+9),pl=up?1:.55+.45*Math.sin(now*8),s2=Math.max(4.5,Math.min(7,hx2*.5));
       ox.globalAlpha=pl;ox.fillStyle=up?'#2f9a4e':'#d8432f';ox.strokeStyle='#fff';ox.lineWidth=1.5;ox.beginPath();
       if(up){ox.moveTo(px-s2,py+s2*.7);ox.lineTo(px+s2,py+s2*.7);ox.lineTo(px,py-s2);}else{ox.moveTo(px-s2,py-s2*.7);ox.lineTo(px+s2,py-s2*.7);ox.lineTo(px,py+s2);}ox.closePath();ox.fill();ox.stroke();ox.globalAlpha=1;}}
