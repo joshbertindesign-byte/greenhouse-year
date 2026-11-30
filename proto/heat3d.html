@@ -1036,11 +1036,22 @@ function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // the potting bench, the load-out cart, and the board's ! while there's a pickup you haven't looked at
   G.potBadgeR=null;{const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);
-    // how many orders still have flowers to pot, due or not: a round badge after the label that counts down as you pot them,
-    // coloured by the most urgent one; gone when there's nothing left to pot
-    const wait=POT?[]:G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t&&needsYou(t)),n=wait.length;if(n){const tw=ox.measureText('Potting bench').width,r=Math.max(10,Math.min(13,fs*.62)),bx=q[0]+tw+r+5,by=q[1]-fs*.3,u=urgOf(Math.min(...wait.map(potLeft))),pl=u===2?.5+.5*Math.sin(now*7):0;
-      ox.fillStyle=URGC[u];ox.strokeStyle='#fff';ox.lineWidth=2.5;ox.beginPath();ox.arc(bx,by,r+pl*2,0,7);ox.fill();ox.stroke();
-      ox.fillStyle='#fff';ox.font=`900 ${Math.round(r*1.25)}px system-ui`;ox.textAlign='center';ox.fillText(String(n),bx,by+r*.45);ox.textAlign='left';G.potBadgeR={x:bx-r-6,y:by-r-6,w:2*r+12,h:2*r+12};}}}
+  }}
+  // potting work waiting: a terracotta pot with the count painted on it, floating over the potting bench. It counts orders that still
+  // have flowers to pot (due or not) and goes down as you pot them. As the nearest pot-by date comes up it turns red and pulses,
+  // harder the closer it gets (from about 3 days out); gone when there's nothing to pot. Tap it to go pot.
+  {const wait=POT?[]:G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t&&needsYou(t)),n=wait.length,q=n?proj(wx(INC.x0)+(INC.w-1)/2,BH+2.5,wz(INC.y0)+(INC.h-1)/2):null;
+    if(q){const left=Math.min(...wait.map(potLeft)),k=Math.max(0,Math.min(1,1-left/3)),pul=k>.33?(.5+.5*Math.sin(now*(4+6*k)))*k:0,r=Math.max(22,Math.min(30,T*.8))*(1+.12*pul),bob=Math.sin(now*2.2)*1.5,x=q[0],y=q[1]+bob;
+      if(k>.33){ox.fillStyle=`rgba(216,48,42,${.18+.35*pul})`;ox.beginPath();ox.arc(x,y,r*1.35+pul*5,0,7);ox.fill();}
+      const mix=(a,b)=>a.map((v,i)=>Math.round(v+(b[i]-v)*k)),body=mix([199,108,62],[214,40,34]),rim=mix([166,82,40],[170,26,22]),rgb=c=>`rgb(${c.join(',')})`;
+      // flower on top, then the pot (a flared rim over a tapering body), then the painted number
+      ox.strokeStyle='#3f8a37';ox.lineWidth=2.5;ox.lineCap='round';ox.beginPath();ox.moveTo(x,y-r*.55);ox.lineTo(x,y-r*1.05);ox.stroke();
+      ox.fillStyle='#4fa043';ox.beginPath();ox.ellipse(x+r*.22,y-r*.78,r*.22,r*.1,-.6,0,7);ox.fill();
+      ox.fillStyle='#e8556a';for(let a=0;a<5;a++){const an=a*1.2566-1.57;ox.beginPath();ox.arc(x+Math.cos(an)*r*.17,y-r*1.12+Math.sin(an)*r*.17,r*.15,0,7);ox.fill();}ox.fillStyle='#ffd34d';ox.beginPath();ox.arc(x,y-r*1.12,r*.1,0,7);ox.fill();
+      ox.strokeStyle='#2c3b31';ox.lineWidth=2;ox.fillStyle=rgb(body);ox.beginPath();ox.moveTo(x-r*.62,y-r*.32);ox.lineTo(x+r*.62,y-r*.32);ox.lineTo(x+r*.46,y+r*.72);ox.lineTo(x-r*.46,y+r*.72);ox.closePath();ox.fill();ox.stroke();
+      ox.fillStyle=rgb(rim);rr2(x-r*.74,y-r*.6,r*1.48,r*.34,r*.08);ox.fill();ox.stroke();
+      ox.fillStyle='#fff';ox.font=`900 ${Math.round(r*.82)}px system-ui`;ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=3;ox.strokeStyle='rgba(60,25,10,.55)';ox.strokeText(String(n),x,y+r*.42);ox.fillText(String(n),x,y+r*.42);ox.textAlign='left';
+      G.potBadgeR={x:x-r-6,y:y-r*1.35-6,w:2*r+12,h:r*2.2+12};}}
   G.stageR=null;{const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=onScr(proj((wx(a[0])+wx(b[0]))/2,STAGE_Y[STAGE_TIERS-1]+.5,(wz(a[1])+wz(b[1]))/2));
     if(q&&!G.stage.length)G.stageR=pill('Staging',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');
     else if(q){// a bubble over the cart: each crop on it, how many, and how many of those are ready
@@ -1094,10 +1105,7 @@ function overlay(base,now){
     ox.globalAlpha=Math.min(1,a*8)*(1-a*a);ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=5;ox.strokeStyle='#fff';ox.strokeText(f.text,c[0],c[1]);ox.fillStyle='#24924a';ox.fillText(f.text,c[0],c[1]);ox.textAlign='left';ox.globalAlpha=1;}}
   if(G.dark>.5){const q=proj(HVPX-.1,HVPY+1.75,HVPZ);if(q){const a=(G.dark-.5)*2,lx=q[0],ly=q[1];ox.globalAlpha=a;ox.strokeStyle='#ffd54a';ox.lineWidth=3;ox.beginPath();ox.arc(lx,ly-7,6,Math.PI,0);ox.stroke();
     ox.fillStyle='#ffd54a';rr2(lx-9,ly-7,18,15,3);ox.fill();ox.fillStyle='#2c3b31';ox.fillRect(lx-1.5,ly-2,3,6);ox.globalAlpha=1;}}
-  // the grower's thought: the red potted flower when a pickup is on its last day to pot
-  G.thinkR=null;if(!isNight()&&!POT&&soonestPot()<1){const p=G.pl,q=proj(wx(p.x),4.3,wz(p.y));if(q){const r=Math.max(17,Math.min(24,T*.55)),bx=q[0]+r*.9,by=q[1]-r*.8,bob=Math.sin(now*3)*2;
-    ox.fillStyle='#fff';ox.strokeStyle='#2c3b31';ox.lineWidth=2;for(const[dx,dy,rr]of[[-r*.75,r*.95,3.5],[-r*.45,r*.55,5.5]]){ox.beginPath();ox.arc(bx+dx,by+dy+bob,rr,0,7);ox.fill();ox.stroke();}
-    ox.beginPath();ox.arc(bx,by+bob,r,0,7);ox.fill();ox.stroke();wPot(ox,bx,by+bob,r*.66,2,now);G.thinkR={x:bx-r,y:by-r+bob,w:r*2,h:r*2};}}
+  G.thinkR=null;
   // every flat's health, live: a short bar on its plant tag (under the ready check), coloured by the grade it would sell at (A green, B lime, C amber, X red),
   // with a red ▼ pulsing while the house is hurting it and a green ▲ while it mends
   if(!POT)for(const o of placed()){const[tx,ty]=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],q=proj(wx(tx)+.34,BH+.95,wz(ty)+.34);if(!q)continue;const h=Math.max(0,Math.min(100,o.health??100)),g=gradeOf(h),bw=Math.max(28,Math.min(38,T*.9)),bh=6,x=q[0]-bw/2,y=q[1]+Math.max(9,Math.min(13,T*.3))+3;
@@ -1863,9 +1871,7 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
     wIcon(c,segKind(s),x,y+(on?Math.sin(now*4)*1.5:0),on?16:(s.phase==='night'?11:13));}
   for(const s of G.season.sp){if(!s.front||s.phase!=='day'||G.season.sp.some(o=>o.phase==='day'&&o.i===s.i-1&&o.front===s.front))continue;
     if(X(s.d0)>w+60||X(s.d0+2)<LX0)continue;wRibbon(c,Math.min(w-48,Math.max(LX0+52,X(s.d0)+(w-LX0)*.15)),y-27,s.front);}
-  // pot-by markers below the line: a potted flower at each pickup's last moment to pot
-  G.lineTrays=[];for(const tr of G.trucks){if(tr.state!=='future'||tr.vis>G.t)continue;const left=potLeft(tr);if(!isFinite(left))continue;
-    const xm=Math.max(LX0,X(G.t+left)),ym=y+27;if(xm>w+20)continue;wPot(c,xm,ym,8.5,urgOf(left),now);G.lineTrays.push({x:xm,y:ym,tr});}
+  G.lineTrays=[];
   // the season's goals, below the line at its end: the upgrade's icon, ticked once it's done
   G.goalR=[];{const gl=goals().sort((a,b)=>a.due-b.due),n=gl.length,step=28,gx0=w-20-(n-1)*step,gy=y+27;
     if(n){const bx=gx0-17,bw=(n-1)*step+34;c.fillStyle='rgba(251,246,232,.95)';c.beginPath();c.moveTo(bx+15,gy-15);c.arcTo(bx+bw,gy-15,bx+bw,gy+15,15);c.arcTo(bx+bw,gy+15,bx,gy+15,15);c.arcTo(bx,gy+15,bx,gy-15,15);c.arcTo(bx,gy-15,bx+bw,gy-15,15);c.closePath();c.fill();}
