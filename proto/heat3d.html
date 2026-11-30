@@ -38,6 +38,10 @@ button{font:inherit;cursor:pointer}
 #toast{position:fixed;left:50%;top:100px;transform:translateX(-50%);background:#2c3b31;color:#fff;padding:9px 14px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center;z-index:30}
 #toast.on{opacity:1}
 #modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20;padding:12px}
+#modal.start{background:rgba(30,40,34,.35)}
+#modal.start #mbox{background:none;box-shadow:none;width:auto;padding:0;overflow:visible}
+#modal.start #go{font:900 44px system-ui,sans-serif;color:#123b20;background:#5cc27c;border:4px solid #2c3b31;border-radius:999px;padding:26px 74px;box-shadow:0 8px 0 #2a7a45;cursor:pointer;letter-spacing:.02em}
+#modal.start #go:active{transform:translateY(6px);box-shadow:0 2px 0 #2a7a45}
 #modal[hidden]{display:none}
 #mbox{background:var(--paper);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px}
 #mbox h2{margin:0 0 8px;font-size:20px}
@@ -1641,16 +1645,9 @@ function finish(){if(G.phase==='done')return;G.phase='done';hideBub();
     <div class="row"><button class="btn go" id="copy">Copy results</button>${SEASONS[G.si+1]?`<button class="btn" id="next">Next: ${SEASONS[G.si+1].name}</button>`:''}<button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
   $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1);size();render();};render();}
-function intro(){modal(`<h2>Greenhouse in 3D</h2><p>A short spring of ${DAYS} long days. Time runs on its own; <b>⏩</b> speeds it up and <b>⏸</b> pauses. Everything is a tap on the greenhouse.</p><ul>
-  <li><b>The weather line</b> along the top brings each day and night toward today: a gentle sun for a mild day, a hot sun for a sunny one (the house cooks: cool it), a moon for the night, with a frost badge when it'll be cold (heat it). A ribbon marks a <b>cold snap</b> or <b>heat wave</b>. <b>Trucks</b> ride above the line; an orange dot means one still needs potting. Tap a truck for its sheet.</li>
-  <li><b>The heater-fan</b> on the far wall keeps the house warm for the plants: <b>red ▲</b> heats, <b>grey</b> is off, <b>blue ▼</b> cools. It costs money while it runs (−$). The house is slow to change, so switch a little early. <b>At dusk you lock up</b>: whatever it's set to stays that way until morning.</li>
-  <li><b>Trucks</b> come to the door for flowers: “7 pansies”. A few days before each, a <b>next truck</b> sign at the dock shows what it’s coming for and how much of it you have ready. Healthy plants grade higher and pay more (+$$$).</li>
-  <li>A <b>flat</b> is a whole tray in one of the shapes, holding as many plants as it has cells, and it never comes apart. You get <b>trays</b> in deliveries every two weeks: always enough cells for the orders in theory, but not always the shapes that add up exactly, so save the right ones.</li>
-  <li>Tap the <b>potting bench</b> to pot. The pickup you’re potting for is on the clipboard in the corner (tap it to flip to another). Drag a tray from its pile to the mat (tap it to turn it), drag crops from the drawer on the right to fill it, then drag the full tray onto a bench: a gold outline shows where it’ll land. Flats you’ve just potted can still be moved, turned or dragged back to the mat; <b>Done potting</b> sets them for good. Under the count, the customer thinks less of you; over, the extra plants are free and they think more of you. Standing changes what customers pay and how long they’ll wait.</li>
-  <li>You carry a <b>stack</b> of up to ${STACK_CAP} flats. Tap a flat on a bench to pick it up; it can go back to its own spot (its outline shows where), onto the cart, or onto a truck. Each bench has a gold <b>sign</b>: tap it for a list of its crops; tap a crop to take one flat, or <b>All</b>. Tap the truck to hand over: it takes the flats it wants from anywhere in your stack. Trucks won’t wait forever; while one waits the clock slows to a crawl.</li>
-  <li>Not-ready flats can go on the truck too, but for a fraction of their worth. The <b>load-out cart</b> by the door holds ${STAGE_CAP} flats. Tap a flat in the bubble over your head to see its sheet.</li></ul>
-  <div class="row"><button class="btn go" id="go">Start spring</button></div>`);
-  $('go').onclick=()=>{closeModal();newGame(num('seed',1));size();render();};}
+// the start: just a big Go button over the greenhouse (the how-to text is set aside while testing)
+function intro(){modal(`<button id="go">Go</button>`);$('modal').classList.add('start');
+  $('go').onclick=()=>{closeModal();$('modal').classList.remove('start');newGame(num('seed',1));size();render();};}
 addEventListener('resize',()=>{if(G){size();if(POT){const pt=VW/VH<.85;if(pt!==PL.portrait){PL=potLayout(pt);buildPotMeshes();}potFits();potSlip();}fc();draw();}});
 initPotUI();initTune();
 if(!gl){document.getElementById('mbox').innerHTML='<h2>3D isn’t available</h2><p>This browser has 3D graphics (WebGL) turned off or unavailable.</p>';document.getElementById('modal').hidden=false;}
