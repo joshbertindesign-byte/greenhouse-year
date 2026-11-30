@@ -1251,7 +1251,7 @@ function openPot(trId){if(TUNE.open){TUNE.open=false;$('tune').hidden=true;}$('t
   POT={mat:[null,null,null],sel:trId??potDefault(),view:0,viewTo:1,fly:[],drag:null,press:null,pan:null};POT.view=POT.viewTo;potFits();
   $('potui').hidden=false;$('drawer').classList.remove('shut');potHud();potChips();potSlip();toast('Potting: fill a tray, then drag it onto a bench');}
 function potDefault(){const l=potList();const n=l.filter(needsYou).sort((a,b)=>urgency(a)-urgency(b))[0];return n?n.id:l[0]?l[0].id:null;}
-const potList=()=>G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t).sort((a,b)=>a.arr-b.arr);
+const potList=()=>G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t&&((POT&&t.id===POT.sel)||cov(t).some(v=>v.n-v.short>0))).sort((a,b)=>a.arr-b.arr);
 function closePot(){$('tuneb').hidden=!tuneOn();for(const t of POT.mat)if(t)G.trays[t.shape]++;for(const o of G.orders)if(o.fresh)delete o.fresh;POT=null;$('potui').hidden=true;$('plugG').style.display='none';setPClip(false);size();render();}
 const potTruck=()=>POT&&POT.sel!=null?G.trucks.find(t=>t.id===POT.sel):null;
 const onMatOf=k=>POT.mat.reduce((a,t)=>a+(trayFull(t)&&trayCrop(t)===k?t.plants.length:0),0);
@@ -1301,7 +1301,7 @@ function potOverlay(now){ox.clearRect(0,0,VW,VH);
     if(trayFull(t)){const[w,h]=dims(trayShape(t)),r=proj(...P2W(PL.slots[i]+w*.5*PL.ms,.5,-h*.5*PL.ms));if(r){ox.fillStyle='#2f8a4e';ox.beginPath();ox.arc(r[0],r[1],11,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2;ox.stroke();ox.fillStyle='#fff';ox.font='900 13px system-ui';ox.textAlign='center';ox.fillText('✓',r[0],r[1]+5);ox.textAlign='left';}}});}
 // ---- the clipboard: the pickup you're potting for, a pip per plant ----
 function potSlip(){if(!POT)return;const c=$('slipc'),x=c.getContext('2d'),tr=potTruck(),W2=226,pr=7,sp=17,per=Math.floor((W2-44)/sp),dpr=Math.min(3,devicePixelRatio||1);
-  const cv=tr?cov(tr):[],rows=tr?tr.wants.map(w=>{const v=cv.find(v=>v.crop===w.crop)||{n:w.n,open:0,short:0},covd=w.n-v.open-v.short,m=onMatOf(w.crop);return{k:w.crop,n:w.n,covd,m,short:v.short,lastPot:v.lastPot};}):[];
+  const cv=tr?cov(tr):[],rows=tr?tr.wants.map(w=>{const v=cv.find(v=>v.crop===w.crop)||{n:w.n,open:0,short:0},covd=w.n-v.open-v.short,m=onMatOf(w.crop);return{k:w.crop,n:w.n-v.short,covd,m,short:0,lastPot:v.lastPot};}).filter(r=>r.n>0):[];
   const rowsOf=r=>Math.ceil(Math.max(r.n,r.covd+r.m)/per)||1,H2=tr?62+rows.reduce((a,r)=>a+rowsOf(r)*22+8,0)+4:96;
   c.width=W2*dpr;c.height=H2*dpr;c.style.width=W2+'px';c.style.height=H2+'px';x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#fffdf6';x.fillRect(0,0,W2,H2);
   if(!tr){x.fillStyle='#2c3b31';x.font='900 15px system-ui';x.fillText('No pickups to pot for',8,24);x.fillStyle='#6b7a70';x.font='700 12px system-ui';x.fillText('Anything you pot now is extra,',8,48);x.fillText('for whoever wants it later.',8,64);$('pN').textContent='';return;}
