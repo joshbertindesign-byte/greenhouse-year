@@ -127,7 +127,7 @@ button{font:inherit;cursor:pointer}
 <div id="app">
   <div id="hud"></div>
   <canvas id="tl"></canvas>
-  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
+  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunespr">Grower: 2D</button><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
 <div id="drawer"><div id="handle">⟩</div><div id="chips"></div></div>
 <div id="pclip"><div class="pboard"><div class="pclamp"></div><div id="ptabs"></div><canvas id="slipc"></canvas><div class="pflip"><b data-flip="-1">◀</b><span id="pN"></span><b data-flip="1">▶</b></div></div></div></div><img id="plugG" alt=""><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
 </div>
@@ -962,7 +962,78 @@ function boardHit(sx,sy){const M=boardM();return inQuad([[-1.6,3.45],[1.6,3.45],
 // which slip is under a screen point
 function slipAt(sx,sy){let hit=null;for(const o of[...G.boardList,...(G.filedList.length?[FILED]:[])]){if(o.slot<0)continue;const M=slipM(o),q=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>{const w=xf(M,[x,y,0,1]);return proj(w[0],w[1],w[2]);});if(inQuad(q,sx,sy))hit=o;}return hit;}
 // ---- one frame ----
-let lastPos=null;
+let lastPos=null,TINTV=[1,1,1,0];
+// ============ the grower as a billboarded 2D sprite (Josh, Nov 30: a test; a placeholder sheet drawn in code until his sprites are ready) ============
+// The sheet: 4 columns × 4 rows of 128×256 frames, the figure facing right with its feet at the bottom middle of each frame.
+// Rows: 0 idle (2 frames), 1 walk (4), 2 carry (4: walking with a flat held out; frame 1 also standing), 3 work (2).
+// A real sheet in the same layout can replace makeGrowerSheet() (load an image into the texture instead).
+const SPRITE={on:Q.get('sprite')!=='0',prog:null,tex:null,buf:null,loc:{},uni:{},shadow:null,FW:128,FH:256,COLS:4,ROWS:4,H:4.2};
+function makeGrowerSheet(){const{FW,FH,COLS,ROWS}=SPRITE,cv=document.createElement('canvas');cv.width=FW*COLS;cv.height=FH*ROWS;const c=cv.getContext('2d');
+  const C={skin:'#eab98e',shirt:'#4f8a63',shirtD:'#3b6a4b',pants:'#6e5842',pantsD:'#55432f',boot:'#3b2d23',hat:'#e3c068',band:'#9a5f3b',hair:'#5a3d2b',apron:'#caa36b',ink:'#2b2420'};
+  const line=(a,b,x,y)=>{c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.stroke();};
+  const rr=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();};
+  const paint=(fill,w=3)=>{c.fillStyle=fill;c.fill();c.strokeStyle=C.ink;c.lineWidth=w;c.stroke();};
+  const circ=(x,y,r,fill,w=3)=>{c.beginPath();c.arc(x,y,r,0,7);paint(fill,w);};
+  // a limb from (x0,y0), angle from straight down (positive swings forward), with an ink outline
+  const limb=(x0,y0,ang,len,w,col)=>{const x1=x0+Math.sin(ang)*len,y1=y0+Math.cos(ang)*len;c.lineCap='round';c.strokeStyle=C.ink;c.lineWidth=w+6;line(x0,y0,x1,y1);c.strokeStyle=col;c.lineWidth=w;line(x0,y0,x1,y1);return[x1,y1];};
+  const leg=(x,ang,col)=>{const[ax,ay]=limb(x,170,ang,68,20,col);rr(ax-11,ay-5,29,17,7);paint(C.boot);};
+  const arm=(x,ang,len,col)=>{const[hx,hy]=limb(x,112,ang,len,15,col);circ(hx,hy,8,C.skin,2.5);};
+  const fig=(fx,fy,o)=>{c.save();c.translate(fx,fy+(o.bob||0));
+    arm(60,o.armB,o.carry?46:54,C.shirtD);
+    leg(58,o.legB,C.pantsD);
+    rr(36,98,54,82,17);paint(C.shirt);
+    c.beginPath();c.moveTo(62,124);c.lineTo(89,124);c.lineTo(91,184);c.lineTo(60,184);c.closePath();paint(C.apron,2.5);c.lineWidth=3;line(64,124,58,100); // a canvas apron and its strap
+    leg(66,o.legF,C.pants);
+    circ(55,62,24,C.hair,0);circ(66,68,30,C.skin);
+    c.fillStyle='#e8957f';c.globalAlpha=.55;c.beginPath();c.arc(80,80,6,0,7);c.fill();c.globalAlpha=1;
+    c.fillStyle=C.ink;c.beginPath();c.arc(82,64,3.4,0,7);c.fill();
+    circ(95,73,5.5,C.skin,2.5);
+    c.strokeStyle=C.ink;c.lineWidth=2.5;c.beginPath();c.arc(84,80,6,.3,1.5);c.stroke();
+    rr(40,14,52,36,13);paint(C.hat);c.fillStyle=C.band;c.fillRect(42,38,48,8);
+    c.beginPath();c.ellipse(66,48,54,9,0,0,7);paint(C.hat);
+    arm(66,o.armF,o.carry?46:54,C.shirt);
+    c.restore();};
+  const walk=[.42,0,-.42,0],bob=[0,-4,0,-4];
+  const rows=[[{legF:.05,legB:-.05,armF:.12,armB:-.1},{legF:.05,legB:-.05,armF:.14,armB:-.08,bob:1.5}],
+    walk.map((a,i)=>({legF:a,legB:-a,armF:-a*.8,armB:a*.8,bob:bob[i]})),
+    walk.map((a,i)=>({legF:a,legB:-a,armF:1.62,armB:1.56,bob:bob[i],carry:1})),
+    [{legF:.12,legB:-.1,armF:1.95,armB:.55},{legF:.12,legB:-.1,armF:1.3,armB:.6}]];
+  rows.forEach((r,ri)=>r.forEach((o,ci)=>fig(ci*FW,ri*FH,o)));
+  return cv;}
+function spriteInit(){const S=SPRITE,sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;};
+  S.prog=gl.createProgram();
+  gl.attachShader(S.prog,sh(gl.VERTEX_SHADER,`attribute vec2 q;uniform mat4 vp,m;uniform vec4 fr;uniform float fl;varying vec2 vUV;
+    void main(){float u=q.x+.5;if(fl>.5)u=1.-u;vUV=fr.xy+vec2(u,1.-q.y)*fr.zw;gl_Position=vp*m*vec4(q,0.,1.);}`));
+  gl.attachShader(S.prog,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D tex;uniform vec4 tint;varying vec2 vUV;
+    void main(){vec4 c=texture2D(tex,vUV);if(c.a<.5)discard;vec3 col=c.rgb*mix(vec3(1.),tint.rgb,tint.a)*.96;gl_FragColor=vec4(pow(col,vec3(.93)),1.);}`));
+  gl.linkProgram(S.prog);S.loc.q=gl.getAttribLocation(S.prog,'q');for(const u of['vp','m','fr','fl','tex','tint'])S.uni[u]=gl.getUniformLocation(S.prog,u);
+  S.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,0,.5,0,.5,1,-.5,0,.5,1,-.5,1]),gl.STATIC_DRAW);
+  S.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeGrowerSheet());gl.generateMipmap(gl.TEXTURE_2D);
+  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  S.shadow=new Mesh().add(cyl(1,1,.01,24,true),I4(),[0,0,0]).up();}
+// draws the grower; returns where carried flats ride (in the sprite's hands)
+function drawGrowerSprite(p,px,pz,now){const S=SPRITE;if(!S.prog)spriteInit();
+  const ang=Math.atan2(EYE[0]-px,EYE[2]-pz),rx=Math.cos(ang),rz=-Math.sin(ang); // the camera's right, along the floor
+  // face left or right on screen by the way they walk; straight toward or away from the camera keeps the last facing
+  if(p.path.length&&p.face!=null){const sd=Math.sin(p.face)*rx+Math.cos(p.face)*rz;if(sd>.2)p.sflip=0;else if(sd<-.2)p.sflip=1;}
+  const flip=p.sflip?1:0,walking=p.path.length>0,carrying=G.stack.length>0;
+  let row=0,col=Math.floor(now*1.6)%2;
+  if(carrying){row=2;col=walking?Math.floor(now*8)%4:1;}else if(walking){row=1;col=Math.floor(now*8)%4;}else if(p.work>0){row=3;col=Math.floor(now*4)%2;}
+  // a soft shadow under the feet
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  drawMesh(S.shadow,MM(TR(px,.03,pz),SC(.62,1,.42)),{over:[0,0,0,.26]});
+  gl.depthMask(true);gl.disable(gl.BLEND);
+  const H=S.H,W=H*S.FW/S.FH,M=MM(TR(px,0,pz),RY(ang),SC(W,H,1));
+  gl.useProgram(S.prog);gl.uniformMatrix4fv(S.uni.vp,false,VPm);gl.uniformMatrix4fv(S.uni.m,false,M);
+  gl.uniform4fv(S.uni.fr,[col/S.COLS,row/S.ROWS,1/S.COLS,1/S.ROWS]);gl.uniform1f(S.uni.fl,flip);gl.uniform4fv(S.uni.tint,TINTV);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.uniform1i(S.uni.tex,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,S.buf);gl.enableVertexAttribArray(S.loc.q);gl.vertexAttribPointer(S.loc.q,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(S.loc.q);gl.useProgram(PG);
+  // the hands, held out on the side the grower faces, a little toward the camera so the flats sit in front of the figure
+  const side=flip?-1:1,tx=Math.sin(ang),tz=Math.cos(ang);
+  return[px+rx*side*.78+tx*.35,pz+rz*side*.78+tz*.35,2.4];} // just above bench height, where the hands are
+
 function draw(){
   if(!G||!VPm)return;camUpdate();const base=wxNow(),now=performance.now()/1000;
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);gl.uniform4fv(UNI.tint,[1,1,1,0]);// the warm or cool cast over the greenhouse while the heater-fan runs (a white-balance shift; overlays like outlines and the glow are left alone)
@@ -971,7 +1042,7 @@ function draw(){
     const sky=[[.86,.92,.94],[.98,.84,.7],[.1,.13,.25]],c=[0,1,2].map(i=>sky[0][i]+(sky[1][i]-sky[0][i])*du*.7+(sky[2][i]-sky[0][i])*dk);gl.clearColor(c[0],c[1],c[2],1);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const tcol=G.tin<1?HVTINT[2]:HVTINT[1],ta=POT?0:TINT*Math.min(1,Math.abs(G.tin-1)),nm=[.38,.42,.62],dm=[1,.9,.8];
-    gl.uniform4fv(UNI.tint,[0,1,2].map(i=>(1+(tcol[i]-1)*ta)*(1+(nm[i]-1)*dk)*(1+(dm[i]-1)*du)).concat([1]));}
+    TINTV=[0,1,2].map(i=>(1+(tcol[i]-1)*ta)*(1+(nm[i]-1)*dk)*(1+(dm[i]-1)*du)).concat([1]);gl.uniform4fv(UNI.tint,TINTV);}
   gl.disable(gl.BLEND);gl.depthMask(true);
   if(!POT){if(ENVM)drawMesh(ENVM,I4());drawMesh(STATIC,I4());drawMesh(RACKM,I4());drawHeater();G.signSpots=signSpots();for(const sp of G.signSpots)drawMesh(SIGNM,MM(TR(sp.ex,0,sp.ez),RY(sp.ang)));}
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
@@ -993,10 +1064,12 @@ function draw(){
   // the grower faces the way they walk, bobbing a little; carried flats ride in front of them in the order's shape
   const p=G.pl,px=wx(p.x),pz=wz(p.y);if(lastPos){const dx=px-lastPos[0],dz=pz-lastPos[1];if(Math.hypot(dx,dz)>.001)p.face=Math.atan2(dx,dz);}lastPos=[px,pz];
   const face=p.face||Math.PI,bob=p.path.length?Math.abs(Math.sin(now*12))*.06:0;
-  if(!p.away)drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));
+  // the grower: a flat 2D sprite facing the camera (the placeholder test), or the 3D figure (🎥 panel: Grower 2D / 3D)
+  let hx0=px,hz0=pz,hy=2.15+bob;
+  if(!p.away){if(SPRITE.on){const h=drawGrowerSprite(p,px,pz,now);hx0=h[0];hz0=h[1];hy=h[2];}else drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));}
   // the stack in the grower's arms, each flat in its own shape, the top one as it would be set down
   if(!p.away)G.stack.forEach((o,i)=>{const sh=i===G.stack.length-1&&G.carry?G.carry.shape:o.shape,[w,h]=dims(sh),st=stageOf(o),sc=.38;
-    for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=.95+(b-(h-1)/2)*sc*1.02;pot1(MM(TR(px,2.15+bob+i*.5,pz),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),o);}});
+    for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=(SPRITE.on?0:.95)+(b-(h-1)/2)*sc*1.02;pot1(MM(TR(hx0,hy+i*.5,hz0),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),o);}});
   // flats waiting on the load-out cart
   const stOf=stageOf;
   {const t=LOAD.tiles,xs=t.map(c=>c[0]),ys=t.map(c=>c[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,along=h>=w,L=Math.max(w,h),per=SHELF_N;
@@ -1717,6 +1790,8 @@ function initTune(){if(!tuneOn())return;$('tuneb').hidden=false;
   $('tuneb').onclick=()=>{TUNE.open=!TUNE.open;$('tune').hidden=!TUNE.open;if(TUNE.open)hideBub();tuneOut();};
   $('tuneclose').onclick=()=>{TUNE.open=false;$('tune').hidden=true;};
   $('tunereset').onclick=()=>{Object.assign(CAMP,CAM0);camRefresh();};
+  const sprLbl=()=>{$('tunespr').textContent='Grower: '+(SPRITE.on?'2D':'3D');};sprLbl();
+  $('tunespr').onclick=()=>{SPRITE.on=!SPRITE.on;sprLbl();draw();};
   $('tunecopy').onclick=async()=>{const t=$('tuneo').textContent;try{await navigator.clipboard.writeText(t);toast('Camera settings copied');}catch(_){const r=document.createRange();r.selectNodeContents($('tuneo'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('Selected: copy it from there');}};
   addEventListener('pointermove',tuneMove);addEventListener('pointerup',tuneUp);addEventListener('pointercancel',tuneUp);
   ov.addEventListener('wheel',e=>{if(!TUNE.open)return;e.preventDefault();CAMP.zoom=Math.max(.4,Math.min(3,CAMP.zoom*Math.exp(-e.deltaY*.0015)));camRefresh();},{passive:false});}
