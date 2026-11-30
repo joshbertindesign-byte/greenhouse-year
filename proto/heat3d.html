@@ -55,6 +55,7 @@ button{font:inherit;cursor:pointer}
 #sbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:flex-end}#sbtns:empty{display:none}
 #sbtns button{font:800 15px system-ui,sans-serif;border:3px solid #2c3b31;border-radius:999px;padding:8px 15px;background:#fff;color:#2c3b31;cursor:pointer}
 #sbtns button.yes{background:#5cc27c;color:#123b20;box-shadow:0 4px 0 #2a7a45}#sbtns button:active{transform:translateY(3px);box-shadow:none}#sbtns button:disabled{opacity:.5}
+#sbox.warn{background:#fff6d6;border-color:#d99a1e}#sbox.warn #sname{background:#b36b00}#sbox.warn #sfig{opacity:.35}
 #stap{position:absolute;right:12px;bottom:6px;font:800 11px system-ui,sans-serif;color:#8b8574}#stap[hidden]{display:none}
 #mbox{background:var(--paper);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px}
 #mbox h2{margin:0 0 8px;font-size:20px}
@@ -164,18 +165,24 @@ const SEASONS=[
        "Well hey there! Good job getting your greenhouse going!",
        "Say, I've got some lumber I can let go cheap. Enough for two more shelves on that staging rack of yours.",
        "Yours before spring's out, for $500. Have a think, and I'll swing back by."],opens:'lumber'},
-     {id:'lumber-ask',day:5,at:.12,who:'hank',unless:['lumber'],lines:["Me again! About that lumber..."],ask:{offer:'lumber'}}]}];
-// offers: upgrades a character sells. A required one is a goal of the season: later content counts on it (the next rack upgrade
-// assumes these shelves), so the season isn't done without it. "Not yet" brings the seller back in a few days, with a last call near
-// the end; if the season ends without it, the season fails and replays from its start. Optional offers just take a yes or a no.
+     // Hank asks three times; the last one is final: if you can't buy then, spring can't be finished
+     {id:'lumber-ask-1',day:5,at:.12,who:'hank',unless:['lumber'],lines:["Me again! About that lumber..."],ask:{offer:'lumber'}},
+     {id:'lumber-ask-2',day:12,at:.12,who:'hank',unless:['lumber'],lines:["Hey, it's Hank! That lumber's still got your name on it."],ask:{offer:'lumber'}},
+     {id:'lumber-ask-3',day:20,at:.12,who:'hank',unless:['lumber'],final:true,lines:["Hank here. Last call on that lumber! I can't hold it past today."],ask:{offer:'lumber'}}
+     // a check beat tests conditions (see VARS) rather than selling something, e.g.:
+     // {id:'plant-sale',day:18,who:'hank',final:true,check:[{v:'shipped',min:30}],goal:{icon:'💐',text:'30 flowers shipped'},
+     //  lines:["Plant sale's tomorrow. How'd you do?"],pass:["Look at that! You're all set."],fail:["Oof, not enough to go around."]}
+   ]}];
+// offers: upgrades a character sells, asked about in the season's story beats (ask:{offer}). A required one is a goal of the
+// season: later content counts on it (the next rack upgrade assumes these shelves). "Not yet" waits for the next ask; before the
+// final ask you're warned it's the last chance. On the final ask the offer's checks are tested (by default: enough cash); if they
+// fail there's no button to press, the season simply can't be finished. Optional offers just take a yes or a no.
 const OFFERS={
-  lumber:{who:'hank',cost:500,effects:{shelves:2},flag:'lumber',required:true,retry:3,goal:'two more rack shelves',icon:'🪵',
+  lumber:{who:'hank',cost:500,effects:{shelves:2},flag:'lumber',required:true,goal:'two more rack shelves',icon:'🪵',
     q:"Two more shelves for your staging rack. $500 and I'll put 'em up today. Deal?",
     yes:"Pleasure doing business! They're up. Room for eight more flats.",
-    later:"No rush. I'll swing back by in a few days.",
-    again:["Hey, it's Hank! That lumber's still got your name on it."],
-    last:["Hank here. Last call on that lumber! I can't hold it past spring."],
-    fail:["Bad news, friend. Spring's over, and I had to sell that lumber to the Hendersons.","Can't run a summer on a half-built rack, though. Let's give spring another go."]}};
+    later:"No rush. I'll swing back by.",
+    fail:["Shoot. I can't hold it any longer, so that lumber's going to the Hendersons.","Can't run a summer on a half-built rack, friend. Spring's not done till those shelves are up."]}};
 // the people who drop by
 const CHARS={hank:{name:'Hank',hat:'#f2c230',shirt:'#c9473a'}};
 let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
@@ -328,7 +335,7 @@ const dayRate=()=>isNight()?(1-DAYF)/NIGHT_REAL:DAYF/DAY_REAL;
 function newGame(seed,si=0,keep={}){
   SEASON=SEASONS[si]||SEASONS[0];DAYS=SEASON.days;WEEK=SEASON.week;
   const S=makeSeason(seed);
-  G={seed,si,t:0,tin:1,dark:0,cash:keep.cash??START_CASH,cash0:keep.cash??START_CASH,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+  G={seed,si,t:0,tin:1,dark:0,cash:keep.cash??START_CASH,cash0:keep.cash??START_CASH,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],passed:{},failed:null,offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
     potSel:{id:-1,tr:null,crop:'pansy',shape:'sq',lines:[]},boardList:[],filedList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,given:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
@@ -1667,8 +1674,9 @@ function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.begi
   if(dot){c.fillStyle='#fff';c.beginPath();c.arc(x+w/2,y-h/2,6,0,7);c.fill();c.fillStyle='#e0772f';c.beginPath();c.arc(x+w/2,y-h/2,4.2,0,7);c.fill();}}
 // "pot by" marker: a red flower in a terracotta pot on a disc; white while there's time, amber when close, red and pulsing on the last day
 // a season goal: a gold-ringed tile with the upgrade's icon; a green tick once done; a little arrow while the season's end is off to the right
-function wGoal(c,x,y,r,g,pin){c.fillStyle=g.done?'#e6f4ea':'#fff6d6';c.strokeStyle=g.done?'#24924a':'#d99a1e';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r+4,y-r);c.arcTo(x+r,y-r,x+r,y+r,4);c.arcTo(x+r,y+r,x-r,y+r,4);c.arcTo(x-r,y+r,x-r,y-r,4);c.arcTo(x-r,y-r,x+r,y-r,4);c.closePath();c.fill();c.stroke();
-  c.font=`${Math.round(r*1.15)}px system-ui`;c.textAlign='center';c.fillText(g.O.icon||'★',x,y+r*.42);c.textAlign='left';
+function wGoal(c,x,y,r,g,pin){c.fillStyle=g.done?'#e6f4ea':g.failed?'#f6dcd8':'#fff6d6';c.strokeStyle=g.done?'#24924a':g.failed?'#c9473a':'#d99a1e';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r+4,y-r);c.arcTo(x+r,y-r,x+r,y+r,4);c.arcTo(x+r,y+r,x-r,y+r,4);c.arcTo(x-r,y+r,x-r,y-r,4);c.arcTo(x-r,y-r,x+r,y-r,4);c.closePath();c.fill();c.stroke();
+  c.font=`${Math.round(r*1.15)}px system-ui`;c.textAlign='center';c.fillText(g.icon||'★',x,y+r*.42);c.textAlign='left';
+  if(g.failed){c.strokeStyle='#c9473a';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r*.7,y-r*.7);c.lineTo(x+r*.7,y+r*.7);c.moveTo(x+r*.7,y-r*.7);c.lineTo(x-r*.7,y+r*.7);c.stroke();}
   if(g.done){c.fillStyle='#24924a';c.beginPath();c.arc(x+r*.85,y-r*.85,r*.5,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.8;c.beginPath();c.moveTo(x+r*.62,y-r*.85);c.lineTo(x+r*.8,y-r*.66);c.lineTo(x+r*1.1,y-r*1.05);c.stroke();}
   if(pin){c.fillStyle='#8b8574';c.beginPath();c.moveTo(x+r+3,y-4);c.lineTo(x+r+8,y);c.lineTo(x+r+3,y+4);c.closePath();c.fill();}}
 // a speech bubble: someone has something to say at this point in the season
@@ -1693,8 +1701,8 @@ function wRibbon(c,x,y,kind){const r=10,col=kind==='snap'?WCOL.cold:WCOL.hot,R=(
   c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px system-ui`;c.textAlign='center';c.fillText(kind==='snap'?'COLD SNAP':'HEAT WAVE',x,y+r*.34);c.textAlign='left';}
 const segKind=s=>s.phase==='night'?(s.cold?'coldnight':'night'):(s.type==='cold'?'cold':s.type==='sunny'?'sunny':'mild');
 tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left;
-  {const sy=e.clientY-r.top,gh=(G.goalR||[]).find(m=>Math.hypot(m.x-sx,m.y-sy)<18);if(gh){const g=gh.g,who=(CHARS[g.O.who]||{}).name||'';
-    toast(g.done?`${g.O.icon} Done: ${g.O.goal}`:`${g.O.icon} Needed by the end of ${SEASON.name.toLowerCase()}: ${g.O.goal}${who?` (from ${who})`:''}`);return;}}
+  {const sy=e.clientY-r.top,gh=(G.goalR||[]).find(m=>Math.hypot(m.x-sx,m.y-sy)<18);if(gh){const g=gh.g,who=(CHARS[g.who]||{}).name||'';
+    toast(g.done?`${g.icon} Done: ${g.text}`:g.failed?`${g.icon} Missed: ${g.text}`:`${g.icon} Needed by ${dateOf(g.due)}: ${g.text}${who?` (${who})`:''}`);return;}}
   let best=null,bd=24;for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(lineX(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
   const sy=e.clientY-r.top;for(const m of G.lineTrays||[]){const d=Math.hypot(m.x-sx,m.y-sy);if(d<bd){bd=d;best=m.tr;}}
   if(!best)return;best.seen=1;showBub(best,'truck');draw();fc();});
@@ -1714,7 +1722,7 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
   G.lineTrays=[];for(const tr of G.trucks){if(tr.state!=='future'||tr.vis>G.t)continue;const left=potLeft(tr);if(!isFinite(left))continue;
     const xm=Math.max(LX0,X(G.t+left)),ym=y+27;if(xm>w+20)continue;wPot(c,xm,ym,8.5,urgOf(left),now);G.lineTrays.push({x:xm,y:ym,tr});}
   // the season's goals, below the line at its end: the upgrade's icon, ticked once it's done
-  G.goalR=[];{const gl=goals();if(gl.length){const xe=X(DAYS),pin=xe>w-24,gx0=pin?w-24:xe;gl.forEach((g,i)=>{const gx=gx0-i*30;wGoal(c,gx,y+27,11,g,pin);G.goalR.push({x:gx,y:y+27,g});});}}
+  G.goalR=[];goals().forEach((g,i)=>{const xe=X(g.due),pin=xe>w-24,gx=(pin?w-24:Math.max(LX0,xe))-i*(pin?30:0);wGoal(c,gx,y+27,11,g,pin);G.goalR.push({x:gx,y:y+27,g});});
   // story beats ahead: a speech bubble above the line
   for(const b of beatsAhead()){const x=X(beatT(b));if(x<LX0-10||x>w+30)continue;const near=beatT(b)-G.t<.3;wChat(c,Math.max(LX0,x),y-27+(near?Math.sin(now*6)*1.5:0),near?10.5:9.5,beatReq(b));}
   const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;
@@ -1743,69 +1751,120 @@ requestAnimationFrame(loop);
 // ============ story ============
 // what an option can do; new upgrades add an entry here
 const EFFECTS={shelves:n=>{G.shelves=Math.min(STAGE_TIERS,shelves()+n);buildRack();},cash:n=>{G.cash+=n;}};
-const STORY={open:false,b:null,i:0,step:'lines',typing:0,full:''};
+// the things a story check can test. A condition is {v:name, min, max, of/is}: e.g. {v:'cash',min:500}, {v:'shipped',min:30},
+// {v:'standing',of:"St. Mark's Plant Sale",min:3.5}, {v:'flag',is:'lumber',min:1}, {v:'comfy',min:70}. Add new ones here.
+const VARS={
+  cash:     {n:'cash',f:()=>Math.round(G.cash),fmt:v=>fmt(v)},
+  shelves:  {n:'rack shelves',f:()=>shelves()},
+  shipped:  {n:'flowers shipped',f:()=>G.st.shipped},
+  ordered:  {n:'flowers ordered',f:()=>G.st.wanted},
+  fill:     {n:'of orders filled',f:()=>G.st.wanted?Math.round(100*G.st.shipped/G.st.wanted):0,fmt:v=>v+'%'},
+  trucksFull:{n:'trucks filled',f:()=>G.st.full},
+  trucksMissed:{n:'trucks left empty',f:()=>G.st.missed},
+  potted:   {n:'flowers potted',f:()=>G.st.potted},
+  gradeA:   {n:'grade-A flowers shipped',f:()=>G.st.grades.A},
+  comfy:    {n:'of the time comfortable',f:()=>{const s=G.st;return Math.round(100*(s.okDays||0)/Math.max(1e-6,(s.okDays||0)+(s.offDays||0)));},fmt:v=>v+'%'},
+  staged:   {n:'flats staged',f:()=>G.stage.length},
+  onBenches:{n:'flats on benches',f:()=>placed().length},
+  standing: {n:'customer standing',f:c=>c.of?(G.cust[c.of]??0):Math.min(...Object.values(G.cust)),fmt:v=>(+v).toFixed(1)},
+  flag:     {n:'story flag',f:c=>G.flags[c.is]?1:0},
+  offer:    {n:'upgrade bought',f:c=>G.offers[c.is]==='bought'?1:0}};
+function checkCond(c){const V=VARS[c.v];if(!V)return{ok:false,c,v:null};const v=V.f(c);return{ok:(c.min==null||v>=c.min)&&(c.max==null||v<=c.max),v,c};}
+const checkAll=cs=>(cs||[]).map(checkCond);
+const condText=c=>{const V=VARS[c.v]||{n:c.v},f=V.fmt||(v=>v);return c.min!=null?`${f(c.min)} ${V.n}`:c.max!=null?`no more than ${f(c.max)} ${V.n}`:V.n;};
+const STORY={open:false,b:null,i:0,step:'lines',typing:0,full:'',queue:[],ch:{name:''}};
 const beatT=b=>b.day+(b.at||0);
-const beatReq=b=>!!(b.required||(b.ask&&b.ask.offer&&OFFERS[b.ask.offer].required));
+const beatReq=b=>!!(b.required||b.check&&b.final||(b.ask&&b.ask.offer&&OFFERS[b.ask.offer].required));
 const beatOK=b=>!G.beats[b.id]&&!(b.unless||[]).some(f=>G.flags[f])&&(b.needs||[]).every(f=>G.flags[f]);
 const beatsAhead=()=>(SEASON.story||[]).concat(G.extra||[]).filter(b=>beatOK(b)&&beatT(b)>=G.t-1e-6);
-const nextBeat=()=>{if(!G)return null;const l=beatsAhead();return l.length?l.reduce((a,b)=>beatT(b)<beatT(a)?b:a):null;};
+const nextBeat=()=>{if(!G||G.failed)return null;const l=beatsAhead();return l.length?l.reduce((a,b)=>beatT(b)<beatT(a)?b:a):null;};
+// the season's goals: every required offer that's been made, and every final check beat; each sits at its deadline on the line
+function goals(){const st=SEASON.story||[],out=[];
+  for(const id of Object.keys(G.offers)){const O=OFFERS[id];if(!O.required)continue;const fb=st.find(b=>b.final&&b.ask&&b.ask.offer===id);
+    out.push({id,icon:O.icon,text:O.goal,who:O.who,due:fb?beatT(fb):DAYS,done:G.offers[id]==='bought',failed:!!(G.failed&&G.failed.id===id)});}
+  for(const b of st)if(b.check&&b.final&&b.goal)out.push({id:b.id,icon:b.goal.icon,text:b.goal.text||b.check.map(condText).join(', '),who:b.who,due:beatT(b),done:!!G.passed[b.id],failed:!!(G.failed&&G.failed.id===b.id)});
+  return out;}
 function stickman(ch){return `<svg class="sfig" viewBox="0 0 64 110" aria-hidden="true"><g fill="none" stroke="#2c3b31" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
   <g class="bob"><circle cx="32" cy="20" r="10" fill="#fffdf6"/><path d="M20 16 Q32 2 44 16 Z" fill="${ch.hat}"/><path d="M17 16 H47"/>
   <circle cx="28.5" cy="21" r=".9" fill="#2c3b31"/><circle cx="35.5" cy="21" r=".9" fill="#2c3b31"/><path d="M28 25.5 Q32 28.5 36 25.5"/>
   <path d="M32 30 V68" stroke="${ch.shirt}" stroke-width="4.5"/><path d="M32 40 L19 58"/><g class="arm"><path d="M32 40 L47 26"/></g></g>
   <path d="M32 68 L21 100 M32 68 L43 100"/></g></svg>`;}
-function openBeat(b,after){G.beats[b.id]=1;STORY.after=after||null;if(b.opens)G.offers[b.opens]=G.offers[b.opens]||'open';const ch=CHARS[b.who]||{name:b.who,hat:'#999',shirt:'#666'};Object.assign(STORY,{open:true,b,i:0,step:'lines'});
-  $('sfig').innerHTML=stickman(ch);$('sname').textContent=ch.name;$('story').hidden=false;sayLine(b.lines[0]);}
-function sayLine(txt,btns){STORY.full=txt;const el=$('stext'),bx=$('sbtns');bx.innerHTML='';$('stap').hidden=!!btns;let n=0;clearInterval(STORY.typing);
+function openBeat(b,after){G.beats[b.id]=1;STORY.after=after||null;STORY.queue=[];if(b.opens)G.offers[b.opens]=G.offers[b.opens]||'open';
+  const ch=CHARS[b.who]||{name:b.who,hat:'#999',shirt:'#666'};Object.assign(STORY,{open:true,b,i:0,step:'lines',ch});
+  $('sfig').innerHTML=stickman(ch);$('story').hidden=false;sayLine(b.lines[0]);}
+// a line from the character, or (warn) an "Important" note from the game itself
+function sayLine(txt,btns,warn){STORY.full=txt;const el=$('stext'),bx=$('sbtns');bx.innerHTML='';$('stap').hidden=!!btns;let n=0;clearInterval(STORY.typing);
+  $('sbox').classList.toggle('warn',!!warn);$('sname').textContent=warn?'⚠ Important':STORY.ch.name;
   const done=()=>{clearInterval(STORY.typing);STORY.typing=0;el.textContent=txt;if(btns)btns(bx);};
   STORY.finish=done;STORY.typing=setInterval(()=>{n+=2;el.textContent=txt.slice(0,n);if(n>=txt.length)done();},22);}
+const addBtn=(bx,label,cls,fn,dis)=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.disabled=!!dis;b.onclick=e=>{e.stopPropagation();fn();};bx.appendChild(b);};
 function storyTap(){if(!STORY.open)return;if(STORY.typing){STORY.finish();return;}const b=STORY.b;
   if(STORY.step==='lines'){if(STORY.i<b.lines.length-1){STORY.i++;sayLine(b.lines[STORY.i]);return;}
-    if(b.ask&&b.ask.offer){STORY.step='ask';offerAsk(b.ask.offer);return;}
-    if(b.ask){STORY.step='ask';sayLine(b.ask.q,bx=>{for(const o of b.ask.options){const btn=document.createElement('button'),short=(o.cost||0)-G.cash;
-      btn.textContent=o.cost?`${o.label} (${fmt(o.cost)})`:o.label;if(o.cost)btn.className='yes';if(short>0){btn.disabled=true;btn.textContent+=` · need ${fmt(short)} more`;}
-      btn.onclick=e=>{e.stopPropagation();choose(o);};bx.appendChild(btn);}});return;}}
-  if(STORY.step==='ask')return;closeStory();}
-function offerAsk(id){const O=OFFERS[id];G.offers[id]=G.offers[id]||'open';
-  sayLine(O.q,bx=>{const short=O.cost-G.cash,add=(label,cls,fn,dis)=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.disabled=!!dis;b.onclick=e=>{e.stopPropagation();fn();};bx.appendChild(b);};
-    add(`Deal (${fmt(O.cost)})`+(short>0?` · need ${fmt(short)} more`:''),'yes',()=>takeOffer(id,'buy'),short>0);
-    add(O.required?'Not yet':'Not now','',()=>passOffer(id));});}
+    if(b.ask&&b.ask.offer){STORY.step='ask';offerAsk(b);return;}
+    if(b.check){runCheck(b);return;}
+    if(b.ask){STORY.step='ask';sayLine(b.ask.q,bx=>{for(const o of b.ask.options){const short=(o.cost||0)-G.cash;
+      addBtn(bx,(o.cost?`${o.label} (${fmt(o.cost)})`:o.label)+(short>0?` · need ${fmt(short)} more`:''),o.cost?'yes':'',()=>choose(o),short>0);}});return;}}
+  if(STORY.step==='ask')return;
+  if(STORY.queue.length){const q=STORY.queue.shift();sayLine(q.t,null,q.warn);return;}
+  closeStory();}
+const say=lines=>{STORY.step='said';STORY.queue=lines.map(l=>typeof l==='string'?{t:l}:l);const q=STORY.queue.shift();sayLine(q.t,null,q.warn);};
+// an offer being asked. On the final ask its checks are tested first (default: enough cash to buy); if they fail there's nothing
+// to press: the seller says so and the season can't be finished.
+function offerAsk(b){const id=b.ask.offer,O=OFFERS[id];G.offers[id]=G.offers[id]||'open';
+  if(b.final&&O.required){const miss=checkAll(O.need||[{v:'cash',min:O.cost}]).filter(r=>!r.ok);
+    if(miss.length){const cs=miss.find(r=>r.c.v==='cash');say([...(cs?[`Looks like you're ${fmt(cs.c.min-cs.v)} short.`]:[]),...O.fail]);STORY.after=()=>seasonFail({id,icon:O.icon,text:O.goal,miss});return;}}
+  sayLine(O.q,bx=>{const short=O.cost-G.cash;
+    addBtn(bx,`Deal (${fmt(O.cost)})`+(short>0?` · need ${fmt(short)} more`:''),'yes',()=>takeOffer(id),short>0);
+    if(b.final&&O.required)addBtn(bx,'No thanks','',()=>{say(O.fail);STORY.after=()=>seasonFail({id,icon:O.icon,text:O.goal,miss:[]});});
+    else addBtn(bx,O.required?'Not yet':'Not now','',()=>passOffer(id));});}
 // buying it: the upgrade goes in right away
 function takeOffer(id){const O=OFFERS[id];for(const k in O.effects||{})EFFECTS[k]&&EFFECTS[k](O.effects[k]);if(O.flag)G.flags[O.flag]=1;
-  G.cash-=O.cost;G.st.story=(G.st.story||0)+O.cost;G.offers[id]='bought';hudTxt='';hudLive();render();STORY.step='said';sayLine(O.yes);}
-// "not yet" on a required offer: he comes back in a few days (a gold bubble shows on the line), and makes a last call two days
-// before the season ends. After the last call there's no coming back. An optional offer is simply turned down.
-function passOffer(id){const O=OFFERS[id];STORY.step='said';
-  if(!O.required){G.offers[id]='no';sayLine("Fair enough! Holler if you change your mind.");return;}
-  const now=Math.floor(G.t),lastDay=DAYS-2;let d=now+O.retry,last=false;if(d>=lastDay){d=lastDay;last=true;}
-  if(d>now){G.extra.push({id:`${id}-again-${G.extra.length}`,day:d,at:.12,who:O.who,lines:last?O.last:O.again,ask:{offer:id},unless:O.flag?[O.flag]:[]});sayLine(O.later);}
-  else sayLine(`Your call. Just know spring isn't done without ${O.goal}.`);}
-// the season's goals so far: every required offer that's been made, and whether it's done
-const goals=()=>Object.keys(G.offers).filter(id=>OFFERS[id].required).map(id=>({id,O:OFFERS[id],done:G.offers[id]==='bought'}));
+  G.cash-=O.cost;G.st.story=(G.st.story||0)+O.cost;G.offers[id]='bought';hudTxt='';hudLive();render();say([O.yes]);}
+// "not yet": wait for the next ask. If the next one is the final one, the game warns that it's the last chance.
+function passOffer(id){const O=OFFERS[id];
+  if(!O.required){G.offers[id]='no';say(["Fair enough! Holler if you change your mind."]);return;}
+  const nx=beatsAhead().filter(b=>b.ask&&b.ask.offer===id&&beatT(b)>G.t+.01).sort((a,b)=>beatT(a)-beatT(b))[0],who=(CHARS[O.who]||{}).name||O.who;
+  const lines=[O.later];
+  if(nx&&nx.final)lines.push({t:`${who}'s next visit, on ${dateOf(nx.day)}, is your last chance for ${O.goal}. Have ${fmt(O.cost)} ready by then: ${SEASON.name.toLowerCase()} can't be finished without it.`,warn:true});
+  say(lines);}
+// a check beat: test its conditions; pass, or (if final) the season can't be finished
+function runCheck(b){const miss=checkAll(b.check).filter(r=>!r.ok);
+  if(!miss.length){G.passed[b.id]=1;say(b.pass||["All set!"]);return;}
+  say(b.fail||["Not this time."]);if(b.final)STORY.after=()=>seasonFail({id:b.id,icon:(b.goal||{}).icon,text:(b.goal||{}).text||miss.map(r=>condText(r.c)).join(', '),miss});}
+// the season can't be finished: say what was missing, then replay it, or play it out to earn money for the next try
+function seasonFail(f){G.failed=f;G.ff=1;hud();
+  const why=f.miss&&f.miss.length?`<p class="note">Needed ${f.miss.map(r=>`${condText(r.c)}; you had ${(VARS[r.c.v].fmt||(v=>v))(r.v)}`).join(' · ')}.</p>`:'';
+  modal(`<h2>${SEASON.name} can't be finished</h2><p>You needed <b>${f.icon||''} ${f.text}</b>.</p>${why}
+    <p><b>Try again</b> starts ${SEASON.name.toLowerCase()} over from day 1: same weather and orders, with the ${fmt(G.cash0)} and upgrades you started it with.</p>
+    <p><b>Play it out</b> keeps going to the end of ${SEASON.name.toLowerCase()}. Your next try starts with whatever money you end with.</p>
+    <div class="row"><button class="btn go" id="retry">Try ${SEASON.name.toLowerCase()} again</button><button class="btn" id="playout">Play it out</button></div>`);
+  $('retry').onclick=()=>{closeModal();retrySeason(G.cash0);};$('playout').onclick=()=>{closeModal();toast(`Playing out ${SEASON.name.toLowerCase()}: what you earn starts your next try`);render();};render();}
+function retrySeason(cash){const k={...G.keep0,cash},tries=G.tries;newGame(G.seed,G.si,k);G.tries=tries+1;size();render();}
 function choose(o){if(o.cost){G.cash-=o.cost;G.st.story=(G.st.story||0)+o.cost;}for(const k in o.effects||{})EFFECTS[k]&&EFFECTS[k](o.effects[k]);if(o.flag)G.flags[o.flag]=1;
-  STORY.step='said';if(o.say)sayLine(o.say);else closeStory();hudLive();render();}
-function closeStory(){STORY.open=false;clearInterval(STORY.typing);STORY.typing=0;$('story').hidden=true;const a=STORY.after;STORY.after=null;render();if(a)a();}
+  hudLive();render();if(o.say)say([o.say]);else closeStory();}
+function closeStory(){STORY.open=false;clearInterval(STORY.typing);STORY.typing=0;$('sbox').classList.remove('warn');$('story').hidden=true;const a=STORY.after;STORY.after=null;render();if(a)a();}
 function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
 function closeModal(){$('modal').hidden=true;}
 let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
 function finish(){if(G.phase==='done'||STORY.open)return;
-  const miss=goals().filter(g=>!g.done);if(miss.length&&!G.failSaid){G.failSaid=1;const O=miss[0].O;openBeat({id:miss[0].id+'-fail',who:O.who,lines:O.fail},finish);return;}
+  const miss=G.failed?[G.failed]:goals().filter(g=>!g.done);
   G.phase='done';hideBub();
   const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+flowersOf(G.stack)+flowersOf(G.stage),trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
   const txt=[`Greenhouse prototype results: 3D, trucks`,`${SEASON.name} (${SEASON.id}) · seed ${G.seed} · ${DAYS} days of ${DAY_REAL}s light + ${NIGHT_REAL}s night`,
-    `${miss.length?'FAILED, missing: '+miss.map(g=>g.O.goal).join(', '):'Season done'} · try ${G.tries} · offers ${JSON.stringify(G.offers)}`,
+    `${miss.length?'NOT FINISHED, missing: '+miss.map(g=>g.text).join(', ')+(G.failed?' (played out)':''):'Season done'} · try ${G.tries} · offers ${JSON.stringify(G.offers)} · checks passed ${JSON.stringify(G.passed)}`,
     `Money: start ${fmt(G.cash0)} → end ${fmt(G.cash)} (net ${fmt(G.cash-G.cash0)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heater-fan ${fmt(s.run)} · upgrades ${fmt(s.story||0)}`,
     `Trucks: ${trucks} · filled ${s.full} · partly ${s.partial} · left empty ${s.missed} · flowers shipped ${s.shipped} of ${s.wanted} ordered (${fill}%), ${s.shippedUnready} not ready, ${s.given} extra given free`,
     `Grades shipped: A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C} · flowers potted ${s.potted} · left over at the end ${left}`,
     `Flats picked up ${s.moves}`,
     `Customer standing (start 3): ${Object.entries(G.cust).map(([k,v])=>`${k} ${v.toFixed(1)}`).join(', ')} · trays left ${POT_SHAPES.map(k=>k+' '+G.trays[k]).join(', ')}`,
     `Time: ${(tot/60).toFixed(1)} min total · walked ${s.steps} steps · jobs: ${Object.entries(s.acts).map(([k,v])=>`${k} ${v}`).join(', ')}`].join('\n');
-  if(miss.length){// the season isn't done: say what was missing, and replay it from its start (same map, same starting cash and upgrades)
-    modal(`<h2>${SEASON.name} isn't done yet</h2><p>You needed ${miss.map(g=>`<b>${g.O.icon||''} ${g.O.goal}</b>`).join(' and ')} by the end of ${SEASON.name.toLowerCase()}.</p>
-      <p>${SEASON.name} starts over from day 1: the same weather and orders, with the ${fmt(G.cash0)} and upgrades you started it with.</p>
+  if(miss.length){// not finished: replay it from day 1; after playing it out, the next try starts with what you earned (never less than before)
+    const nc=G.failed?Math.max(G.cash0,Math.round(G.cash)):G.cash0;
+    modal(`<h2>${SEASON.name} is over, but not finished</h2><p>You still need ${miss.map(g=>`<b>${g.icon||''} ${g.text}</b>`).join(' and ')}.</p>
+      <p>${G.failed?`You played it out and ended with <b>${fmt(G.cash)}</b>. `:''}Your next try starts ${SEASON.name.toLowerCase()} over from day 1, same weather and orders, with <b>${fmt(nc)}</b>.</p>
       <div class="row"><button class="btn go" id="retry">Try ${SEASON.name.toLowerCase()} again</button><button class="btn" id="copy">Copy results</button></div><textarea id="res" readonly hidden>${txt}</textarea>`);
     $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){toast('Copy failed');}};
-    $('retry').onclick=()=>{closeModal();const k=G.keep0,tries=G.tries;newGame(G.seed,G.si,k);G.tries=tries+1;size();render();};render();return;}
+    $('retry').onclick=()=>{closeModal();retrySeason(nc);};render();return;}
   modal(`<h2>${SEASON.name} is over</h2><p>The house was comfortable <b>${Math.round(100*(s.okDays||0)/Math.max(1e-6,(s.okDays||0)+(s.offDays||0)))}%</b> of the time.</p><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(G.cash0)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flowers they ordered, plus ${s.given} extra.</p>
     <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
     <div class="row"><button class="btn go" id="copy">Copy results</button>${SEASONS[G.si+1]?`<button class="btn" id="next">Next: ${SEASONS[G.si+1].name}</button>`:''}<button class="btn" id="again">Play again</button></div>`);
