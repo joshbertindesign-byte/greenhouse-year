@@ -320,7 +320,7 @@ function newDay(d){
   for(const o of placed())if(o.hurt){G.st.hurtDays++;o.hurt=0;}
   const fresh=G.trucks.filter(t=>t.vis<=d&&!t.shown);fresh.forEach(t=>t.shown=1);
   const msg=[];for(const dl of G.season.dels)if(dl.day===d){for(const k in dl.add)G.trays[k]+=dl.add[k];if(d>0)msg.push(`📦 Trays delivered: ${Object.values(dl.add).reduce((a,b)=>a+b,0)} trays`);}
-  if(fresh.length&&d>0)msg.push(fresh.length>1?`🚚 ${fresh.length} new pickups booked`:`🚚 New pickup booked: ${fresh[0].cust}, ${dateOf(fresh[0].day)}`);
+  if(fresh.length&&d>0)msg.push(fresh.length>1?`🛻 ${fresh.length} new pickups booked`:`🛻 New pickup booked: ${fresh[0].cust}, ${dateOf(fresh[0].day)}`);
   if(d>0)msg.unshift(`☀️ Good morning · ${SEASON.name} ${d+1}`);
   if(msg.length)toast(msg.join(' · '));}
 const nextDelivery=()=>G.season.dels.find(dl=>dl.day>today());
@@ -330,7 +330,7 @@ const PAY={A:1.2,B:1,C:.6,X:0};
 const flatPay=f=>f.prog>=f.need?Math.round(value(f.crop)*PAY[gradeOf(f.health)]):Math.round(value(f.crop)*.5*Math.min(1,f.prog/f.need));
 const wantTxt=tr=>tr.wants.map(w=>`${w.n} ${CROPS[w.crop].n.toLowerCase()}`).join(', ');
 function arrive(tr){tr.state='here';G.truck=tr;const tot=tr.wants.reduce((a,w)=>a+w.n,0);tr.patMax=tr.pat=(40+4*tot)*(.7+.1*(G.cust[tr.cust]??3));tr.seen=1;TV.tr=tr;TV.x=-22;TV.leaving=0;
-  toast(`🚚 ${tr.cust} is here for ${wantTxt(tr)}`);}
+  toast(`🛻 ${tr.cust} is here for ${wantTxt(tr)}`);}
 function leaveTruck(tr,why){if(tr.state!=='here')return;tr.state='gone';G.truck=null;TV.dir=-1;TV.leaving=1;
   const tot=tr.wants.reduce((a,w)=>a+w.n,0),got=tr.wants.reduce((a,w)=>a+Math.min(w.got,w.n),0),extra=tr.wants.reduce((a,w)=>a+Math.max(0,w.got-w.n),0),fill=got/tot;G.st.wanted+=tot;
   if(fill>=1)G.st.full++;else if(got)G.st.partial++;else G.st.missed++;
@@ -572,12 +572,21 @@ function buildScene(){
     for(const sx of[-1,1])for(const sz of[-1,1]){s.add(GEO.box,MM(TR(cx+sx*(w/2-.15),.52,cz+sz*(h/2-.15)),SC(.06,1,.06)),met,.4);s.add(GEO.sph2,MM(TR(cx+sx*(w/2-.15),.08,cz+sz*(h/2-.15)),SC(.09,.09,.09)),hx('#222'));}
     if(w>=h)s.add(GEO.box,MM(TR(cx+w/2-.05,1.35,cz),SC(.06,.7,h-.3)),met,.4);else s.add(GEO.box,MM(TR(cx,1.35,cz+h/2-.05),SC(w-.3,.7,.06)),met,.4);}
   STATIC=s.up();buildHeater();
-  // the delivery truck: a white box body with a green stripe, a blue cab at the front (+x)
-  {const t=new Mesh(),dark=hx('#1f2326');t.add(GEO.box,MM(TR(-.7,1.85,0),SC(3.6,2.3,2.2)),hx('#eef0ea'),.15);
-    for(const z of[-1.11,1.11])t.add(GEO.box,MM(TR(-.7,1.3,z),SC(3.5,.28,.02)),hx('#3f9a5c'),.1);
-    t.add(GEO.box,MM(TR(1.85,1.4,0),SC(1.6,1.9,2.1)),hx('#2f6f8f'),.35);t.add(GEO.box,MM(TR(2.4,1.95,0),SC(.52,.62,1.86)),hx('#a9cfe0'),.8);
-    t.add(GEO.box,MM(TR(.5,.55,0),SC(5,.3,1.9)),dark);t.add(GEO.box,MM(TR(2.7,.75,0),SC(.12,.35,2)),hx('#c9ced2'),.6);
-    for(const x of[-1.7,1.8])for(const z of[-.95,.95])t.add(cyl(.42,.42,.32,16,true),MM(TR(x,.42,z-.16),RX(Math.PI/2)),dark,.2);
+  // the customer's pickup: a barn-red pickup, cab at the front (+x), an open wooden bed at the back that the flats ride in
+  {const t=new Mesh(),dark=hx('#1f2326'),red=hx('#c9473a'),redD=hx('#a8392e'),chrome=hx('#d4d8da'),glass=hx('#a9cfe0'),wood=hx('#8a6438');
+    t.add(GEO.box,MM(TR(0,.5,0),SC(4.4,.24,1.7)),dark);
+    t.add(GEO.box,MM(TR(1.62,.98,0),SC(1.16,.66,1.82)),red,.35);                            // hood
+    t.add(GEO.box,MM(TR(.55,1.28,0),SC(1.05,1.26,1.82)),red,.35);                           // cab
+    t.add(GEO.box,MM(TR(.55,1.62,0),SC(1.07,.5,1.84)),glass,.8);                            // side windows
+    t.add(GEO.box,MM(TR(1.09,1.6,0),SC(.04,.5,1.6)),glass,.8);                              // windshield
+    t.add(GEO.box,MM(TR(.55,1.93,0),SC(1.08,.06,1.84)),hx('#f1ead9'),.3);                   // roof
+    t.add(GEO.box,MM(TR(-1.15,.72,0),SC(2.3,.1,1.62)),wood,.05);                            // bed floor
+    for(const z of[-.86,.86])t.add(GEO.box,MM(TR(-1.15,1.0,z),SC(2.3,.5,.1)),red,.35);     // bed sides
+    t.add(GEO.box,MM(TR(-2.27,1.0,0),SC(.1,.5,1.82)),redD,.35);                             // tailgate
+    for(const z of[-.86,.86])t.add(GEO.box,MM(TR(-1.15,1.27,z),SC(2.32,.06,.14)),redD,.3);
+    t.add(GEO.box,MM(TR(2.24,.62,0),SC(.1,.24,1.84)),chrome,.7);t.add(GEO.box,MM(TR(-2.36,.62,0),SC(.1,.2,1.84)),chrome,.7);
+    for(const z of[-.6,.6])t.add(GEO.box,MM(TR(2.21,.98,z),SC(.04,.18,.3)),hx('#ffe9a8'),.8);
+    for(const x of[-1.45,1.45])for(const z of[-.82,.82]){t.add(cyl(.4,.4,.3,16,true),MM(TR(x,.4,z-.15),RX(Math.PI/2)),dark,.2);t.add(cyl(.18,.18,.32,12,true),MM(TR(x,.4,z-.16),RX(Math.PI/2)),chrome,.5);}
     TRUCKM=t.up();}
   // one flat per bench square, in six growth stages: a black tray of four pots, leaves filling in, blooms from stage 3
   const leafC=[hx('#4c8a3a'),hx('#3a7330')];
@@ -807,7 +816,9 @@ function draw(){
   // the truck drives in, waits at the door, and drives off
   if(!POT){const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
     if(TV.tr){if(!TV.leaving)TV.x=Math.min(0,TV.x+dt*Math.max(1.5,Math.min(16,-TV.x*1.6)));else{TV.x+=dt*(3+TV.x*1.4);if(TV.x>28){TV.tr=null;TV.leaving=0;}}
-      if(TV.tr)drawMesh(TRUCKM,TR(wx(DOOR.x)+PARK.dx+TV.x,0,H/2+PARK.dz));}
+      if(TV.tr){const T0=TR(wx(DOOR.x)+PARK.dx+TV.x,0,H/2+PARK.dz);drawMesh(TRUCKM,T0);
+        const ks=[];for(const w of TV.tr.wants)for(let i=0;i<w.got;i++)ks.push(w.crop);
+        ks.slice(0,15).forEach((k,i)=>{const cx=-2.0+(i%5)*.43,cz=-.55+Math.floor(i/5)*.55;pot1(MM(T0,TR(cx,.77,cz),SC(.46,.46,.46)),{crop:k,prog:1,need:1,health:100});});}}
     // the bay where the next truck will park, flashing amber, faster as it gets close
     const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const d=nt.arr-G.t,sp=d<1?9:d<2.5?6:3.5,a=.45+.4*Math.max(0,Math.sin(now*sp)),bx=wx(DOOR.x)+PARK.dx,bz=H/2+PARK.dz,L2=5.6,W2=2.6,cl=[.95*a+.5*(1-a),.62*a+.5*(1-a),.12*a+.45*(1-a),1];
       for(const[dx,dz,sx,sz]of[[0,-W2/2,L2,.12],[0,W2/2,L2,.12],[-L2/2,0,.12,W2],[L2/2,0,.12,W2]])drawMesh(CUBE,MM(TR(bx-.2+dx,.02,bz+dz),SC(sx,.02,sz)),{over:cl});}}
@@ -847,7 +858,7 @@ function overlay(base,now){
   G.nextR=null;{const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const q=proj(wx(DOOR.x)+PARK.dx-.2,.6,H/2+PARK.dz);if(q){const d=Math.floor(nt.arr)-today(),when=d<=0?'today':d===1?'tomorrow':`in ${d} days`,sp=nt.arr-G.t<1?9:nt.arr-G.t<2.5?6:3.5,flash=.5+.5*Math.sin(now*sp);
     const r=Math.max(16,Math.min(24,T*.5)),iw=r*3.6,w=Math.max(nt.wants.length*iw+18,r*9),h=r*2.1+38,x=Math.max(4,Math.min(VW-w-4,q[0]-w/2)),y=Math.max(4,q[1]-h-6);
     ox.fillStyle='#fffdf6';ox.strokeStyle=`rgba(230,140,20,${.5+.5*flash})`;ox.lineWidth=3+2*flash;rr2(x,y,w,h,12);ox.fill();ox.stroke();
-    ox.fillStyle=`rgba(230,140,20,${.85+.15*flash})`;rr2(x,y,w,22,10);ox.fill();ox.fillStyle='#fff';ox.font=`900 ${Math.round(fs*.78)}px system-ui`;ox.fillText(`🚚 NEXT TRUCK ${when.toUpperCase()}`,x+9,y+16);
+    ox.fillStyle=`rgba(230,140,20,${.85+.15*flash})`;rr2(x,y,w,22,10);ox.fill();ox.fillStyle='#fff';ox.font=`900 ${Math.round(fs*.78)}px system-ui`;ox.fillText(`🛻 NEXT TRUCK ${when.toUpperCase()}`,x+9,y+16);
     ox.fillStyle='#2c3b31';ox.font=`700 ${Math.round(fs*.72)}px system-ui`;ox.fillText(`${nt.cust} · ${dateOf(nt.day)}`,x+9,y+38);
     nt.wants.forEach((wt,i)=>{const ix=x+9+i*iw,rc=readyCount(wt.crop),ok=rc>=wt.n;drawIcon(ox,wt.crop,ix+r,y+44+r,r*1.8);ox.fillStyle='#2c3b31';ox.font=`900 ${Math.round(r*.78)}px system-ui`;ox.fillText('×'+wt.n,ix+r*2,y+44+r*1.05);
       ox.fillStyle=ok?'#2f8a4e':'#c8402f';ox.font=`800 ${Math.round(r*.55)}px system-ui`;ox.fillText(ok?'✓ ready':`${rc} ready`,ix+r*2,y+44+r*1.75);});
@@ -1181,7 +1192,7 @@ function drawPaper(){const c=pcx,o=CLIP.o,kind=CLIP.kind;
   {const bx1=Math.min(R+8,X(RD)),by=gy0+72,bh=26;c.globalAlpha=.6;c.fillStyle=f>=1?'#2f8a4e':'#d39a12';c.fillRect(tx0,by,Math.max(4,bx1-tx0),bh);c.globalAlpha=1;
     if(X(RD)<=R){c.font='30px system-ui';c.textAlign='center';c.fillStyle=cr.col;c.fillText('✿',Math.max(tx0+12,bx1),by+bh-3);c.textAlign='left';}}
   for(const tr of G.trucks)if(tr.state!=='gone'&&tr.vis<=G.t){const w=tr.wants.find(w=>w.crop===o.crop);if(!w)continue;const x=X(tr.arr);if(x<L||x>R)continue;
-    c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([6,5]);c.beginPath();c.moveTo(x,gy0+110);c.lineTo(x,gy1);c.stroke();c.setLineDash([]);c.font='24px system-ui';c.textAlign='center';c.fillText('🚚',x,gy0+138);
+    c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([6,5]);c.beginPath();c.moveTo(x,gy0+110);c.lineTo(x,gy1);c.stroke();c.setLineDash([]);c.font='24px system-ui';c.textAlign='center';c.fillText('🛻',x,gy0+138);
     c.fillStyle='#1d5fd1';c.font='800 17px system-ui';c.fillText('×'+(w.n-w.got),x,gy0+160);c.textAlign='left';}
   hand(f>=1?'Ready now':`Ready ${dateOf(RD)}`,L,668,34,f>=1?'#2f8a4e':INK,700,R-L);rule(690);
   label('GROWN',L,718);c.strokeStyle='#b9b09a';c.lineWidth=2;c.strokeRect(L,730,340,30);c.fillStyle=cr.col;c.globalAlpha=.75;c.fillRect(L+3,733,334*f,24);c.globalAlpha=1;hand(`${Math.round(f*100)}%`,L+352,756,32,INK);
@@ -1566,8 +1577,12 @@ function wIcon(c,kind,x,y,r){
   if(cold){const bx=x+r*.72,by=y-r*.72,br=r*.52;wDisc(c,bx,by,br,WCOL.cold);wFlake(c,bx,by,br*.95);}}
 function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.beginPath();c.moveTo(x0+rad,y0);c.arcTo(x0+ww,y0,x0+ww,y0+hh,rad);c.arcTo(x0+ww,y0+hh,x0,y0+hh,rad);c.arcTo(x0,y0+hh,x0,y0,rad);c.arcTo(x0,y0,x0+ww,y0,rad);c.closePath();};
   c.fillStyle='#fff';R(x-w/2-2.5,y-h/2-2.5,w+5,h+5,r*.55);c.fill();c.fillStyle='#ffb21f';R(x-w/2,y-h/2,w,h,r*.45);c.fill();
-  const s=r/12;c.save();c.translate(x,y+s);c.scale(s,s);c.fillStyle='#fff';R(-13,-8,15,12,2);c.fill();c.fillStyle='#2c3b31';c.beginPath();c.moveTo(3,-5);c.lineTo(9,-5);c.lineTo(13,0);c.lineTo(13,4);c.lineTo(3,4);c.closePath();c.fill();
-  c.fillStyle='#bfe3ff';c.beginPath();c.moveTo(5,-3.4);c.lineTo(8.4,-3.4);c.lineTo(10.8,-.4);c.lineTo(5,-.4);c.closePath();c.fill();c.fillStyle='#2c3b31';for(const wx of[-8,8]){c.beginPath();c.arc(wx,5.5,3,0,7);c.fill();}c.restore();
+  const s=r/12;c.save();c.translate(x,y+s);c.scale(s,s);
+  c.fillStyle='#fff';R(-13,-2,15,6,1.5);c.fill();                                                       // the bed
+  c.beginPath();c.moveTo(1,4);c.lineTo(1,-7);c.lineTo(7,-7);c.lineTo(9,-2);c.lineTo(13,-1);c.lineTo(13,4);c.closePath();c.fill();  // cab and hood
+  c.fillStyle='#bfe3ff';c.beginPath();c.moveTo(3,-5.4);c.lineTo(6.2,-5.4);c.lineTo(7.6,-2.2);c.lineTo(3,-2.2);c.closePath();c.fill();
+  c.fillStyle='#e8322a';for(const fx of[-9.5,-5.5])c.beginPath(),c.arc(fx,-3.2,2.1,0,7),c.fill();     // flowers riding in the back
+  c.fillStyle='#2c3b31';for(const wx of[-8,8]){c.beginPath();c.arc(wx,5,3,0,7);c.fill();}c.restore();
   if(dot){c.fillStyle='#fff';c.beginPath();c.arc(x+w/2,y-h/2,6,0,7);c.fill();c.fillStyle='#e0772f';c.beginPath();c.arc(x+w/2,y-h/2,4.2,0,7);c.fill();}}
 // "pot by" marker: a red flower in a terracotta pot on a disc; white while there's time, amber when close, red and pulsing on the last day
 function wPot(c,x,y,r,urg,now){const pulse=urg===2?.5+.5*Math.sin(now*7):0;
