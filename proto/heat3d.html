@@ -61,6 +61,11 @@ button{font:inherit;cursor:pointer}
 #sbtns button{font:800 15px system-ui,sans-serif;border:3px solid #2c3b31;border-radius:999px;padding:8px 15px;background:#fff;color:#2c3b31;cursor:pointer}
 #sbtns button.yes{background:#5cc27c;color:#123b20;box-shadow:0 4px 0 #2a7a45}#sbtns button:active{transform:translateY(3px);box-shadow:none}#sbtns button:disabled{opacity:.5}
 #sbox.warn{background:#fff6d6;border-color:#d99a1e}#sbox.warn #sname{background:#b36b00}#sbox.warn #sfig{opacity:.35}
+#story.scene{background:transparent}
+#sbox.narr{padding-left:16px;background:#fffaf0}#sbox.narr #sfig,#sbox.narr #sname{display:none}#sbox.narr #stext{font:italic 500 18px/1.42 Georgia,'Times New Roman',serif;margin-top:2px}
+#inter{position:fixed;inset:0;z-index:24;display:flex;flex-direction:column;align-items:center;padding:18vh 20px 0}#inter[hidden]{display:none}
+#inter .ihead{text-align:center;animation:sIn .6s ease-out}#ititle{font:700 44px/1.05 Georgia,'Times New Roman',serif;color:#3b3a2c}#isub{margin-top:8px;font:700 12px system-ui,sans-serif;color:#7d7766;text-transform:uppercase;letter-spacing:.12em}
+#iskip{position:fixed;z-index:27;top:14px;right:14px;font:800 14px system-ui,sans-serif;background:#fff9;border:2px solid #2c3b31;border-radius:999px;padding:6px 12px;color:#2c3b31}
 #stap{position:absolute;right:12px;bottom:6px;font:800 11px system-ui,sans-serif;color:#8b8574}#stap[hidden]{display:none}
 #mbox{background:var(--paper);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px}
 #mbox h2{margin:0 0 8px;font-size:20px}
@@ -127,6 +132,7 @@ button{font:inherit;cursor:pointer}
 </div>
 <div id="toast"></div>
 <div id="modal" hidden><div id="mbox"></div></div>
+<div id="inter" hidden><div class="ihead"><div id="ititle"></div><div id="isub"></div></div></div><button id="iskip" hidden>Skip ›</button>
 <div id="story" hidden><div id="sbox"><div id="sfig"></div><span id="sname"></span><p id="stext"></p><div id="sbtns"></div><span id="stap">tap ▸</span></div></div>
 <script>
 'use strict';
@@ -181,7 +187,46 @@ const SEASONS=[
      // a check beat tests conditions (see VARS), e.g.:
      // {id:'plant-sale',day:18,who:'hank',final:true,check:[{v:'shipped',min:30}],goal:{icon:'💐',text:'30 flowers shipped'},
      //  lines:["Plant sale's tomorrow. How'd you do?"],pass:["Look at that! You're all set."],fail:["Oof, not enough to go around."]}
-   ]}];
+   ],
+   // scenes between seasons, on the same story engine: before plays as the season opens (for the first season, it's the game's
+   // intro), after plays once the season is passed. Each beat: who (a character, or 'narrator') and lines; when: conditions (VARS)
+   // that must hold for the beat to play, so a scene can react to how the season went.
+   before:{title:'Spring',sub:'Chapter 1 · The old greenhouse',bg:['#e6f0da','#f7e8ee'],beats:[
+     {who:'narrator',lines:["The old greenhouse at the end of Cedar Lane is yours now.",
+       "Two benches, a potting bench, a rack by the door, and a heater that rattles when it runs.",
+       "Pot what your customers order, keep the house comfortable, and stage their flowers before the pickups come.",
+       "And at the end of spring, Best Homes and Gardens is sending someone out to take a look."]}]},
+   after:{title:'Spring is done',sub:'Between seasons',bg:['#f3e7cf','#e9eedc'],beats:[
+     {who:'narrator',lines:["The last pickup rattles off down the drive. Spring's done."]},
+     {who:'hank',when:[{v:'stars',min:4}],lines:["Saw you in Best Homes and Gardens! My wife clipped it out for the fridge."]},
+     {who:'hank',when:[{v:'stars',max:3}],lines:["Heard the magazine came by. Not bad at all for a first spring."]},
+     {who:'hank',when:[{v:'benches',min:3}],lines:["And that bench is holding up nice, I see. Told you it was good lumber."]},
+     {who:'hank',lines:["Summer's a whole other animal, though. Sunny days'll cook that greenhouse if you let 'em."]},
+     {who:'narrator',lines:["You sweep out the benches, count what's left of the trays, and take a long Sunday off."]}]}},
+  // a short test summer, so there's something past spring's end: no frost, sunny days that need cooling, a heat wave, more orders
+  {id:'summer-test',name:'Summer',days:24,week:1.6,
+   weather:{sunny:[.5,.7],coldNight:[0,0],fronts:[{kind:'wave',at:[9,12],len:2}]},
+   trucks:{first:7,gap:[2,3],peak:[14,19],peakGap:[1,2],ahead:12,size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
+     pools:[{until:99,crops:['petunia','geranium','marigold','tomato']}]},
+   trays:{every:8},
+   magazine:{profit:500,need:3},
+   map:{
+     weather:'m s s m s m s s m s H H s m s s m s m s s m m s',
+     trucks:[
+       {day:8, cust:"Rosa's Café",wants:[['tomato',4]]},
+       {day:10,cust:'Hendricks Landscaping',wants:[['petunia',5]]},
+       {day:13,cust:'Mrs. Albright',wants:[['geranium',4]]},
+       {day:16,cust:"St. Mark's Plant Sale",wants:[['petunia',4],['marigold',3]]},
+       {day:19,cust:"Rosa's Café",wants:[['geranium',5]]},
+       {day:21,cust:'Hendricks Landscaping',wants:[['tomato',5]]},
+       {day:23,cust:'Mrs. Albright',wants:[['marigold',4]]}],
+     trays:[{day:0,add:{tri:1,sq:1,P:1,T:1,duo:1}},{day:8,add:{L:1,P:1,vee:1,tri:1}},{day:16,add:{T:1,P:1}}]},
+   story:[],
+   before:{title:'Summer',sub:'Chapter 2 · Hot days',bg:['#fff1c9','#ffe0b8'],beats:[
+     {who:'narrator',lines:["Summer comes in hot. No frost to worry about now, but the sunny days will cook the house if you let them.",
+       "More orders this time, and Best Homes and Gardens will be back at the end of the season."]}]},
+   after:{title:'Summer is done',sub:'Between seasons',bg:['#f8e6c8','#efe3d6'],beats:[
+     {who:'narrator',lines:["The heat breaks, and the evenings start coming in cool.","That's as far as the story goes for now. More seasons are on their way."]}]}}];
 // offers: upgrades a character sells, asked about in the season's story beats (ask:{offer}). A required one is a goal of the
 // season: later content counts on it (the next rack upgrade assumes these shelves). "Not yet" waits for the next ask; before the
 // final ask you're warned it's the last chance. On the final ask the offer's checks are tested (by default: enough cash); if they
@@ -201,7 +246,7 @@ const TRADES={
     thanks:["Now those are some fine marigolds! She's going to love 'em.","And here's your bench, as promised. Plenty more room to grow."],
     short:["Hmm. That's not six marigolds, friend.","Can't trade a whole bench for less. Guess the lumber stays in my shed."]}};
 // the people who drop by
-const CHARS={hank:{name:'Hank',hat:'#f2c230',shirt:'#c9473a'}};
+const CHARS={hank:{name:'Hank',hat:'#f2c230',shirt:'#c9473a'},narrator:{name:'',narrator:true}};
 let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
 // each day: daylight for DAYF of it, then night; in real time a day's light lasts DAY_REAL seconds and its night NIGHT_REAL
 const DAYF=.8,DAY_REAL=num('dayreal',25),NIGHT_REAL=num('nightreal',5);
@@ -361,7 +406,7 @@ function newGame(seed,si=0,keep={}){
   const S=makeSeason(seed);
   setBenches(keep.benches??START_BENCHES);buildScene();
   const c0=keep.cash??(Q.has('cash')?START_CASH:SEASON.startCash??START_CASH);
-  G={seed,si,t:0,tin:1,dark:0,cash:c0,cash0:c0,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],passed:{},failed:null,trades:{...(keep.trades||{})},offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+  G={seed,si,t:0,tin:1,dark:0,cash:c0,cash0:c0,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],passed:{},failed:null,lastStars:keep.lastStars,trades:{...(keep.trades||{})},offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
     potSel:{id:-1,tr:null,crop:'pansy',shape:'sq',lines:[]},boardList:[],filedList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,given:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
@@ -1819,7 +1864,7 @@ function render(){if(!G)return;hud();fc();draw();}
 // ============ loop ============
 let last=performance.now();
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
-  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!STORY.open&&!POT&&!TUNE.open){const p=G.pl;
+  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!STORY.open&&!SCENE.open&&!POT&&!TUNE.open){const p=G.pl;
     if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
     else if(p.job){p.work=ACT_T[p.job.act];p.workAct=p.job.act;}
@@ -1864,7 +1909,9 @@ const VARS={
   onBenches:{n:'flats on benches',f:()=>placed().length},
   standing: {n:'customer standing',f:c=>c.of?(G.cust[c.of]??0):Math.min(...Object.values(G.cust)),fmt:v=>(+v).toFixed(1)},
   flag:     {n:'story flag',f:c=>G.flags[c.is]?1:0},
-  offer:    {n:'upgrade bought',f:c=>G.offers[c.is]==='bought'?1:0}};
+  offer:    {n:'upgrade bought',f:c=>G.offers[c.is]==='bought'?1:0},
+  stars:    {n:'magazine stars (last rating)',f:()=>G.magStars??G.lastStars??0},
+  benches:  {n:'benches',f:()=>BENCHES.length}};
 VARS.trade={n:'',f:()=>0};
 function checkCond(c){const V=VARS[c.v];if(!V)return{ok:false,c,v:null};const v=V.f(c);return{ok:(c.min==null||v>=c.min)&&(c.max==null||v<=c.max),v,c};}
 const checkAll=cs=>(cs||[]).map(checkCond);
@@ -1881,9 +1928,10 @@ function goals(){const st=SEASON.story||[],out=[];
   for(const b of st){const id=b.opens;if(!id||G.trades[id]||G.offers[id])continue;const T=TRADES[id]||OFFERS[id];if(!T||!T.required)continue;
     const tr=TRADES[id]&&G.trucks.find(t=>t.trade===id),fb=OFFERS[id]&&st.find(x=>x.final&&x.ask&&x.ask.offer===id);
     out.push({id,icon:'?',text:T.goal,who:T.who,due:tr?tr.arr:fb?beatT(fb):DAYS,intro:beatT(b),hidden:true,done:false,failed:false});}
-  for(const id of Object.keys(G.offers)){const O=OFFERS[id];if(!O.required)continue;const fb=st.find(b=>b.final&&b.ask&&b.ask.offer===id);
+  const inSeason=id=>st.some(b=>b.opens===id||(b.ask&&b.ask.offer===id))||G.trucks.some(t=>t.trade===id);
+  for(const id of Object.keys(G.offers)){const O=OFFERS[id];if(!O.required||!inSeason(id))continue;const fb=st.find(b=>b.final&&b.ask&&b.ask.offer===id);
     out.push({id,icon:O.icon,text:O.goal,who:O.who,due:fb?beatT(fb):DAYS,done:G.offers[id]==='bought',failed:!!(G.failed&&G.failed.id===id)});}
-  for(const id of Object.keys(G.trades)){const T=TRADES[id];if(!T.required)continue;const tr=G.trucks.find(t=>t.trade===id);
+  for(const id of Object.keys(G.trades)){const T=TRADES[id];if(!T.required||!inSeason(id))continue;const tr=G.trucks.find(t=>t.trade===id);
     out.push({id,icon:T.icon,text:T.goal,who:T.who,due:tr?tr.arr:DAYS,done:G.trades[id]==='done',failed:!!(G.failed&&G.failed.id===id)});}
   {const M=SEASON.magazine;if(M&&M.need)out.push({id:'mag',icon:'star',text:`${M.need}★ from Best Homes and Gardens`,who:null,due:DAYS-.01,done:!!G.magOK,failed:G.magOK===false,mag:true});}
   for(const b of st)if(b.check&&b.final&&b.goal)out.push({id:b.id,icon:b.goal.icon,text:b.goal.text||b.check.map(condText).join(', '),who:b.who,due:beatT(b),done:!!G.passed[b.id],failed:!!(G.failed&&G.failed.id===b.id)});
@@ -1900,7 +1948,7 @@ function openBeat(b,after){G.beats[b.id]=1;STORY.after=after||null;STORY.queue=[
   $('sfig').innerHTML=stickman(ch);$('story').hidden=false;sayLine(b.lines[0]);}
 // a line from the character, or (warn) an "Important" note from the game itself
 function sayLine(txt,btns,warn){STORY.full=txt;const el=$('stext'),bx=$('sbtns');bx.innerHTML='';$('stap').hidden=!!btns;let n=0;clearInterval(STORY.typing);
-  $('sbox').classList.toggle('warn',!!warn);$('sname').textContent=warn?'⚠ Important':STORY.ch.name;
+  $('sbox').classList.toggle('warn',!!warn);$('sbox').classList.toggle('narr',!warn&&!!STORY.ch.narrator);$('sname').textContent=warn?'⚠ Important':STORY.ch.name;
   const done=()=>{clearInterval(STORY.typing);STORY.typing=0;el.textContent=txt;if(btns)btns(bx);};
   STORY.finish=done;STORY.typing=setInterval(()=>{n+=2;el.textContent=txt.slice(0,n);if(n>=txt.length)done();},22);}
 const addBtn=(bx,label,cls,fn,dis)=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.disabled=!!dis;b.onclick=e=>{e.stopPropagation();fn();};bx.appendChild(b);};
@@ -1952,12 +2000,20 @@ function tradeDone(tr){const T=TRADES[tr.trade],ok=tr.wants.every(w=>w.got>=w.n)
 function retrySeason(cash){const k={...G.keep0,cash},tries=G.tries;newGame(G.seed,G.si,k);G.tries=tries+1;size();render();}
 function choose(o){if(o.cost){G.cash-=o.cost;G.st.story=(G.st.story||0)+o.cost;}for(const k in o.effects||{})EFFECTS[k]&&EFFECTS[k](o.effects[k]);if(o.flag)G.flags[o.flag]=1;
   hudLive();render();if(o.say)say([o.say]);else closeStory();}
+// ---- scenes between seasons (and the intro): a soft backdrop with the chapter's title, then its beats one after another
+const SCENE={open:false,then:null};
+function playScene(sc,then){const beats=((sc&&sc.beats)||[]).filter(b=>!b.when||checkAll(b.when).every(r=>r.ok));if(!beats.length||Q.has('nointro')){then&&then();return;}
+  const bg=sc.bg||['#efe9da','#e6eedf'];$('inter').style.background=`linear-gradient(170deg,${bg[0]},${bg[1]})`;$('ititle').textContent=sc.title||'';$('isub').textContent=sc.sub||'';
+  $('inter').hidden=false;$('iskip').hidden=false;$('story').classList.add('scene');Object.assign(SCENE,{open:true,then});let i=0;
+  const next=()=>{if(!SCENE.open)return;if(i>=beats.length){endScene();return;}const b=beats[i++];openBeat({id:`scene-${sc.title}-${i}`,...b},next);};next();}
+function endScene(){if(!SCENE.open)return;SCENE.open=false;$('inter').hidden=true;$('iskip').hidden=true;$('story').classList.remove('scene');if(STORY.open){STORY.after=null;closeStory();}const t=SCENE.then;SCENE.then=null;render();t&&t();}
+function skipScene(){endScene();}
 function closeStory(){STORY.open=false;clearInterval(STORY.typing);STORY.typing=0;$('sbox').classList.remove('warn');$('story').hidden=true;const a=STORY.after;STORY.after=null;render();if(a)a();}
 function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
 function closeModal(){$('modal').hidden=true;}
 let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
 function finish(){if(G.phase==='done'||STORY.open)return;
-  const mag=magScore(),M=SEASON.magazine||{};G.magOK=!M.need||mag.stars>=M.need;
+  const mag=magScore(),M=SEASON.magazine||{};G.magOK=!M.need||mag.stars>=M.need;G.magStars=mag.stars;
   const miss=G.failed?[G.failed]:goals().filter(g=>!g.done);
   G.phase='done';hideBub();
   const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+flowersOf(G.stack)+flowersOf(G.stage),trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
@@ -1979,14 +2035,17 @@ function finish(){if(G.phase==='done'||STORY.open)return;
     $('retry').onclick=()=>{closeModal();retrySeason(nc);};render();return;}
   modal(`${magCard(mag)}<h2>${SEASON.name} is over</h2><p>The house was comfortable <b>${Math.round(100*(s.okDays||0)/Math.max(1e-6,(s.okDays||0)+(s.offDays||0)))}%</b> of the time.</p><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(G.cash0)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flowers they ordered, plus ${s.given} extra.</p>
     <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly hidden>${txt}</textarea>
-    <div class="row"><button class="btn go" id="copy">Copy results</button>${SEASONS[G.si+1]?`<button class="btn" id="next">Next: ${SEASONS[G.si+1].name}</button>`:''}<button class="btn" id="again">Play again</button></div>`);
+    <div class="row"><button class="btn go" id="next">Continue ›</button><button class="btn" id="copy">Copy results</button><button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
-  $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1,{cash:Math.round(G.cash),shelves:G.shelves,benches:BENCHES.length,flags:G.flags,offers:G.offers,trades:G.trades});size();render();};render();}
+  $('again').onclick=()=>location.reload();$('next').onclick=()=>{closeModal();const keep={cash:Math.round(G.cash),shelves:G.shelves,benches:BENCHES.length,flags:G.flags,offers:G.offers,trades:G.trades,lastStars:G.magStars},si=G.si,seed=G.seed;
+    playScene(SEASON.after,()=>{if(SEASONS[si+1]){newGame(seed+1,si+1,keep);size();render();playScene(SEASON.before);}
+      else{modal(`<h2>That's all the seasons for now</h2><p>Thanks for playing! More of the story is on its way.</p><div class="row"><button class="btn go" id="copy2">Copy results</button><button class="btn" id="again2">Play again</button></div>`);
+        $('copy2').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){toast('Copy failed');}};$('again2').onclick=()=>location.reload();}});};render();}
 // the start: just a big Go button over the greenhouse (the how-to text is set aside while testing)
 function intro(){modal(`<button id="go">Go</button>`);$('modal').classList.add('start');
-  $('go').onclick=()=>{closeModal();$('modal').classList.remove('start');newGame(num('seed',1));size();render();};}
+  $('go').onclick=()=>{closeModal();$('modal').classList.remove('start');newGame(num('seed',1));size();render();playScene(SEASON.before);};}
 addEventListener('resize',()=>{if(G){size();if(POT){const pt=VW/VH<.85;if(pt!==PL.portrait){PL=potLayout(pt);buildPotMeshes();}potFits();potSlip();}fc();draw();}});
-initPotUI();initTune();$('story').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();storyTap();});
+initPotUI();initTune();$('iskip').onclick=e=>{e.stopPropagation();skipScene();};$('story').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();storyTap();});
 if(!gl){document.getElementById('mbox').innerHTML='<h2>3D isn’t available</h2><p>This browser has 3D graphics (WebGL) turned off or unavailable.</p>';document.getElementById('modal').hidden=false;}
 else{initGL();buildScene();initClip();intro();}
 window.__G=()=>G;
