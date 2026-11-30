@@ -13,7 +13,6 @@ button{font:inherit;cursor:pointer}
 #hud{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#2c3b31;color:#fff;flex-wrap:wrap}
 #hud .wk{font-weight:800;font-size:17px}
 #hud .cash{font-weight:800;color:#ffe08a}
-#hud .owe{font-size:12px;color:#ffb3a8;font-weight:800;white-space:nowrap}
 #hud .res{display:flex;align-items:center;gap:6px;font-weight:700}
 #hud .tbar{width:110px;height:10px;border-radius:6px;background:#ffffff30;overflow:hidden}
 #hud .tbar b{display:block;height:100%;background:#8fe0a6}
@@ -140,6 +139,23 @@ const SEASONS=[
      size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
      pools:[{until:12,crops:['pansy','pansy','snap','marigold','tomato']},{until:17,crops:['petunia','geranium','marigold','tomato','snap','pansy']},{until:99,crops:['petunia','geranium','marigold','petunia','geranium']}]},
    trays:{every:6},
+   // the season's map: fixed weather, pickups and tray deliveries, so every play of this season (and every retry) is the same,
+   // and it can be tuned by hand for difficulty. (The weather/trucks/trays settings above only make random seasons, for ?seed=.)
+   // weather: one entry per day: m mild, s sunny, C cold snap, H heat wave; * means a frosty night.
+   // trucks: the day it comes (it pulls up about a third of the way into the day, and shows on the line 12 days ahead), who, and what it wants.
+   // trays: the day trays arrive, and how many of each shape.
+   map:{
+     weather:'m* m s m* m* m* m* C* C* m* m* m* m* s* s m m* s H H s m s s',
+     trucks:[
+       {day:9, cust:"St. Mark's Plant Sale",wants:[['pansy',6]]},
+       {day:11,cust:"St. Mark's Plant Sale",wants:[['pansy',5]]},
+       {day:14,cust:"St. Mark's Plant Sale",wants:[['snap',6]]},
+       {day:16,cust:"St. Mark's Plant Sale",wants:[['pansy',3]]},
+       {day:17,cust:"St. Mark's Plant Sale",wants:[['geranium',7]]},
+       {day:19,cust:'Hendricks Landscaping',wants:[['geranium',7],['marigold',4]]},
+       {day:20,cust:"St. Mark's Plant Sale",wants:[['geranium',5]]},
+       {day:23,cust:"St. Mark's Plant Sale",wants:[['geranium',3]]}],
+     trays:[{day:0,add:{duo:1,vee:1,sq:2,P:2,T:1,tri:1,L:2}},{day:6,add:{L:1,vee:2,tri:1,sq:1,P:1}}]},
    // story beats: a speech bubble rides the weather line to each one; reaching it stops the clock and the character talks.
    // day + at (a fraction of the day; daylight runs 0 to .8). unless: flags that skip it. ask: a choice; each option can cost cash,
    // run effects (see EFFECTS) and set a flag. Flags and upgrades carry into the next season.
@@ -147,19 +163,19 @@ const SEASONS=[
      {id:'lumber-offer',day:2,at:.12,who:'hank',lines:[
        "Well hey there! Good job getting your greenhouse going!",
        "Say, I've got some lumber I can let go cheap. Enough for two more shelves on that staging rack of yours.",
-       "Yours before spring's out, for $500. Have a think, and I'll swing back by."]},
+       "Yours before spring's out, for $500. Have a think, and I'll swing back by."],opens:'lumber'},
      {id:'lumber-ask',day:5,at:.12,who:'hank',unless:['lumber'],lines:["Me again! About that lumber..."],ask:{offer:'lumber'}}]}];
-// offers: upgrades a character sells. A required one is one later content counts on (the next rack upgrade assumes these shelves),
-// so it can't be lost: "Not yet" brings him back in a few days, a player who can't afford it can put it on a tab paid from sales,
-// and if the season ends without it he puts it up anyway, on the tab. Optional offers just take a yes or a no.
+// offers: upgrades a character sells. A required one is a goal of the season: later content counts on it (the next rack upgrade
+// assumes these shelves), so the season isn't done without it. "Not yet" brings the seller back in a few days, with a last call near
+// the end; if the season ends without it, the season fails and replays from its start. Optional offers just take a yes or a no.
 const OFFERS={
-  lumber:{who:'hank',cost:500,effects:{shelves:2},flag:'lumber',required:true,retry:3,tab:{extra:50,rate:.3},
+  lumber:{who:'hank',cost:500,effects:{shelves:2},flag:'lumber',required:true,retry:3,goal:'two more rack shelves',icon:'🪵',
     q:"Two more shelves for your staging rack. $500 and I'll put 'em up today. Deal?",
     yes:"Pleasure doing business! They're up. Room for eight more flats.",
     later:"No rush. I'll swing back by in a few days.",
     again:["Hey, it's Hank! That lumber's still got your name on it."],
-    tabSay:"Tell you what: I'll put 'em up now, and take a bit out of each sale till we're square.",
-    forced:["Season's wrapping up, and you're still two shelves short.","Can't have you starting next season like that, so I put 'em up anyway. I'll take a bit out of each sale till we're square."]}};
+    last:["Hank here. Last call on that lumber! I can't hold it past spring."],
+    fail:["Bad news, friend. Spring's over, and I had to sell that lumber to the Hendersons.","Can't run a summer on a half-built rack, though. Let's give spring another go."]}};
 // the people who drop by
 const CHARS={hank:{name:'Hank',hat:'#f2c230',shirt:'#c9473a'}};
 let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
@@ -277,7 +293,12 @@ const standMul=c=>.85+.05*(G.cust[c]??3),hearts=v=>{const n=Math.round(v);return
 const value=k=>Math.round(CROPS[k].ppc*(1+CROPS[k].need/10));
 const plugCost=k=>Math.max(3,Math.round(value(k)*.3));
 // the weather comes in spells of 2–5 days; pickups come every few days from April, bunching up before Mother's Day (May 10)
-function makeSeason(seed){const SD=SEASON,r=rng(seed*7919+13),D=SD.days,W=SD.weather;
+function mapSeason(SD){const M=SD.map,D=SD.days,tok=M.weather.trim().split(/\s+/);
+  const days=[];for(let i=0;i<D;i++){const t=tok[i]||'m',k=t[0];days.push({type:k==='s'||k==='H'?'sunny':k==='C'?'cold':'mild',coldNight:t.includes('*'),front:k==='C'?'snap':k==='H'?'wave':null});}
+  const sp=[];days.forEach((d,i)=>{sp.push({i,phase:'day',d0:i,d1:i+DAYF,type:d.type,front:d.front});sp.push({i,phase:'night',d0:i+DAYF,d1:i+1,cold:d.coldNight,front:d.front});});
+  const ahead=SD.trucks.ahead,trucks=M.trucks.map((t,i)=>({id:i+1,day:t.day,arr:t.day+.3,cust:t.cust,wants:t.wants.map(([crop,n])=>({crop,n,got:0})),state:'future',seen:0,vis:t.day-ahead,paid:0}));
+  return{days,sp,wd:days.map(()=>1),alt:days.map(()=>null),trucks,dels:M.trays.map(d=>({day:d.day,add:{...d.add}}))};}
+function makeSeason(seed){const SD=SEASON;if(SD.map&&!Q.has('seed'))return mapSeason(SD);const r=rng(seed*7919+13),D=SD.days,W=SD.weather;
   // weather: each day mild or sunny, each night mild or cold, drifting from the season's start to its end; then the fronts
   const days=[];for(let i=0;i<D;i++){const f=i/Math.max(1,D-1),ps=W.sunny[0]+(W.sunny[1]-W.sunny[0])*f,pc=W.coldNight[0]+(W.coldNight[1]-W.coldNight[0])*f;
     days.push({type:r()<ps?'sunny':'mild',coldNight:r()<pc,front:null});}
@@ -307,7 +328,7 @@ const dayRate=()=>isNight()?(1-DAYF)/NIGHT_REAL:DAYF/DAY_REAL;
 function newGame(seed,si=0,keep={}){
   SEASON=SEASONS[si]||SEASONS[0];DAYS=SEASON.days;WEEK=SEASON.week;
   const S=makeSeason(seed);
-  G={seed,si,t:0,tin:1,dark:0,cash:keep.cash??START_CASH,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],offers:{...(keep.offers||{})},tab:keep.tab||null,phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+  G={seed,si,t:0,tin:1,dark:0,cash:keep.cash??START_CASH,cash0:keep.cash??START_CASH,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
     potSel:{id:-1,tr:null,crop:'pansy',shape:'sq',lines:[]},boardList:[],filedList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,given:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
@@ -463,9 +484,6 @@ function handOver(quiet){const tr=G.truck;if(!tr)return;let pay=0,n=0,given=0;co
       G.st.shipped+=paid;if(f.prog<f.need)G.st.shippedUnready+=paid;else G.st.grades[gradeOf(f.health)]+=paid;f.state='shipped';G.stage.splice(G.stage.indexOf(f),1);}}
   if(!n){if(!quiet)toast('Nothing it wants is staged');return;}
   pay=Math.round(pay);G.st.given+=given;tr.paid+=pay;G.cash+=pay;G.st.rev+=pay;incomeBurst(pay,stageMid());
-  if(G.tab&&G.tab.left>0&&pay>0){const cut=Math.min(G.tab.left,Math.max(1,Math.round(pay*G.tab.rate)));G.tab.left-=cut;G.cash-=cut;G.st.tabPaid=(G.st.tabPaid||0)+cut;
-    const nw=performance.now();INCF.push({t0:nw+700,text:'−$',sz:.9,at:stageMid(),k:0,n:1,j:Math.random(),neg:true});
-    if(G.tab.left<=0){const who=(CHARS[G.tab.who]||{}).name||'them';G.tab=null;setTimeout(()=>toast(`🪵 All paid up with ${who}!`),1600);}hudTxt='';}
   if(tr.wants.every(w=>w.got>=w.n))leaveTruck(tr,'full');}
 const TRUCKFLOAT=[];
 // income rises at the door as green +$ signs: more of them, more $ in each and bigger for bigger amounts (+$ small, +$$ medium, +$$$ big),
@@ -948,7 +966,7 @@ function overlay(base,now){
     // a burst fans out sideways, away from the screen edge it's nearest, and stays on screen
     ox.font=`900 ${sz}px system-ui`;const tw=ox.measureText(f.text).width,o=f.k?(f.k%2?1:-1)*Math.ceil(f.k/2):0,n=f.n||1,half=Math.floor(n/2)*tw*.9,base=Math.max(half+tw/2+8,Math.min(VW-half-tw/2-8,c0[0])),
       c=[base+o*tw*.9*(.35+e*.65)+(f.j-.5)*8,c0[1]-(f.k%3)*6];
-    ox.globalAlpha=Math.min(1,a*8)*(1-a*a);ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=5;ox.strokeStyle='#fff';ox.strokeText(f.text,c[0],c[1]);ox.fillStyle=f.neg?'#c9473a':'#24924a';ox.fillText(f.text,c[0],c[1]);ox.textAlign='left';ox.globalAlpha=1;}}
+    ox.globalAlpha=Math.min(1,a*8)*(1-a*a);ox.textAlign='center';ox.lineJoin='round';ox.lineWidth=5;ox.strokeStyle='#fff';ox.strokeText(f.text,c[0],c[1]);ox.fillStyle='#24924a';ox.fillText(f.text,c[0],c[1]);ox.textAlign='left';ox.globalAlpha=1;}}
   if(G.dark>.5){const q=proj(HVPX-.1,HVPY+1.75,HVPZ);if(q){const a=(G.dark-.5)*2,lx=q[0],ly=q[1];ox.globalAlpha=a;ox.strokeStyle='#ffd54a';ox.lineWidth=3;ox.beginPath();ox.arc(lx,ly-7,6,Math.PI,0);ox.stroke();
     ox.fillStyle='#ffd54a';rr2(lx-9,ly-7,18,15,3);ox.fill();ox.fillStyle='#2c3b31';ox.fillRect(lx-1.5,ly-2,3,6);ox.globalAlpha=1;}}
   // the grower's thought: the red potted flower when a pickup is on its last day to pot
@@ -1615,8 +1633,8 @@ $('rotb').addEventListener('click',e=>{e.stopPropagation();rotateCarry();});
 // ============ HUD and the timeline ============
 function hud(){$('hud').innerHTML=`<span class="wk" id="date"></span><span class="cash" id="cash"></span><span class="sp"></span><button id="ff" class="${G.ff>1?'on':''}">${G.ff>1?'⏩ Fast':'⏩'}</button><button id="pause">${G.paused?'▶ Play':'⏸'}</button>`;
   $('ff').onclick=()=>{G.ff=G.ff>1?1:FF;hud();};$('pause').onclick=()=>{G.paused=!G.paused;hud();};hudTxt='';hudLive();}
-let hudTxt='';function hudLive(){const d=today(),t=`${dateOf(G.t)}|${fmt(G.cash)}|${G.tab?G.tab.left:''}`;if(t===hudTxt||!$('date'))return;hudTxt=t;
-  $('date').textContent=`${isNight()?'🌙':'☀️'} ${SEASON.name} · day ${d+1} of ${DAYS}`;$('cash').innerHTML=fmt(G.cash)+(G.tab?` <span class="owe" title="Still owed to ${(CHARS[G.tab.who]||{}).name||''}">🪵${fmt(G.tab.left)}</span>`:'');}
+let hudTxt='';function hudLive(){const d=today(),t=`${dateOf(G.t)}|${fmt(G.cash)}`;if(t===hudTxt||!$('date'))return;hudTxt=t;
+  $('date').textContent=`${isNight()?'🌙':'☀️'} ${SEASON.name} · day ${d+1} of ${DAYS}`;$('cash').textContent=fmt(G.cash);}
 // a strip of the coming four weeks that scrolls as time runs: today as a line, the trucks coming on their days with what they want
 const tl=document.getElementById('tl'),tx=tl.getContext('2d');
 // ============ the weather line: one line across the top, days and nights gliding toward today ============
@@ -1648,6 +1666,11 @@ function wTruck(c,x,y,r,dot){const w=r*2.5,h=r*1.75,R=(x0,y0,ww,hh,rad)=>{c.begi
   c.fillStyle='#2c3b31';for(const wx of[-8,8]){c.beginPath();c.arc(wx,5,3,0,7);c.fill();}c.restore();
   if(dot){c.fillStyle='#fff';c.beginPath();c.arc(x+w/2,y-h/2,6,0,7);c.fill();c.fillStyle='#e0772f';c.beginPath();c.arc(x+w/2,y-h/2,4.2,0,7);c.fill();}}
 // "pot by" marker: a red flower in a terracotta pot on a disc; white while there's time, amber when close, red and pulsing on the last day
+// a season goal: a gold-ringed tile with the upgrade's icon; a green tick once done; a little arrow while the season's end is off to the right
+function wGoal(c,x,y,r,g,pin){c.fillStyle=g.done?'#e6f4ea':'#fff6d6';c.strokeStyle=g.done?'#24924a':'#d99a1e';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r+4,y-r);c.arcTo(x+r,y-r,x+r,y+r,4);c.arcTo(x+r,y+r,x-r,y+r,4);c.arcTo(x-r,y+r,x-r,y-r,4);c.arcTo(x-r,y-r,x+r,y-r,4);c.closePath();c.fill();c.stroke();
+  c.font=`${Math.round(r*1.15)}px system-ui`;c.textAlign='center';c.fillText(g.O.icon||'★',x,y+r*.42);c.textAlign='left';
+  if(g.done){c.fillStyle='#24924a';c.beginPath();c.arc(x+r*.85,y-r*.85,r*.5,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.8;c.beginPath();c.moveTo(x+r*.62,y-r*.85);c.lineTo(x+r*.8,y-r*.66);c.lineTo(x+r*1.1,y-r*1.05);c.stroke();}
+  if(pin){c.fillStyle='#8b8574';c.beginPath();c.moveTo(x+r+3,y-4);c.lineTo(x+r+8,y);c.lineTo(x+r+3,y+4);c.closePath();c.fill();}}
 // a speech bubble: someone has something to say at this point in the season
 function wChat(c,x,y,r,req){const w=r*2.3,h=r*1.7;c.fillStyle=req?'#ffd76a':'#fffdf6';c.strokeStyle='#2c3b31';c.lineWidth=2;
   c.beginPath();c.moveTo(x-w/2+h/2,y-h/2);c.arcTo(x+w/2,y-h/2,x+w/2,y+h/2,h/2);c.arcTo(x+w/2,y+h/2,x-w/2,y+h/2,h/2);c.lineTo(x-r*.15,y+h/2);c.lineTo(x-r*.55,y+h/2+r*.55);c.lineTo(x-r*.6,y+h/2);c.arcTo(x-w/2,y+h/2,x-w/2,y-h/2,h/2);c.arcTo(x-w/2,y-h/2,x+w/2,y-h/2,h/2);c.closePath();c.fill();c.stroke();
@@ -1670,6 +1693,8 @@ function wRibbon(c,x,y,kind){const r=10,col=kind==='snap'?WCOL.cold:WCOL.hot,R=(
   c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px system-ui`;c.textAlign='center';c.fillText(kind==='snap'?'COLD SNAP':'HEAT WAVE',x,y+r*.34);c.textAlign='left';}
 const segKind=s=>s.phase==='night'?(s.cold?'coldnight':'night'):(s.type==='cold'?'cold':s.type==='sunny'?'sunny':'mild');
 tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left;
+  {const sy=e.clientY-r.top,gh=(G.goalR||[]).find(m=>Math.hypot(m.x-sx,m.y-sy)<18);if(gh){const g=gh.g,who=(CHARS[g.O.who]||{}).name||'';
+    toast(g.done?`${g.O.icon} Done: ${g.O.goal}`:`${g.O.icon} Needed by the end of ${SEASON.name.toLowerCase()}: ${g.O.goal}${who?` (from ${who})`:''}`);return;}}
   let best=null,bd=24;for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(lineX(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
   const sy=e.clientY-r.top;for(const m of G.lineTrays||[]){const d=Math.hypot(m.x-sx,m.y-sy);if(d<bd){bd=d;best=m.tr;}}
   if(!best)return;best.seen=1;showBub(best,'truck');draw();fc();});
@@ -1688,6 +1713,8 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
   // pot-by markers below the line: a potted flower at each pickup's last moment to pot
   G.lineTrays=[];for(const tr of G.trucks){if(tr.state!=='future'||tr.vis>G.t)continue;const left=potLeft(tr);if(!isFinite(left))continue;
     const xm=Math.max(LX0,X(G.t+left)),ym=y+27;if(xm>w+20)continue;wPot(c,xm,ym,8.5,urgOf(left),now);G.lineTrays.push({x:xm,y:ym,tr});}
+  // the season's goals, below the line at its end: the upgrade's icon, ticked once it's done
+  G.goalR=[];{const gl=goals();if(gl.length){const xe=X(DAYS),pin=xe>w-24,gx0=pin?w-24:xe;gl.forEach((g,i)=>{const gx=gx0-i*30;wGoal(c,gx,y+27,11,g,pin);G.goalR.push({x:gx,y:y+27,g});});}}
   // story beats ahead: a speech bubble above the line
   for(const b of beatsAhead()){const x=X(beatT(b));if(x<LX0-10||x>w+30)continue;const near=beatT(b)-G.t<.3;wChat(c,Math.max(LX0,x),y-27+(near?Math.sin(now*6)*1.5:0),near?10.5:9.5,beatReq(b));}
   const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;
@@ -1727,7 +1754,7 @@ function stickman(ch){return `<svg class="sfig" viewBox="0 0 64 110" aria-hidden
   <circle cx="28.5" cy="21" r=".9" fill="#2c3b31"/><circle cx="35.5" cy="21" r=".9" fill="#2c3b31"/><path d="M28 25.5 Q32 28.5 36 25.5"/>
   <path d="M32 30 V68" stroke="${ch.shirt}" stroke-width="4.5"/><path d="M32 40 L19 58"/><g class="arm"><path d="M32 40 L47 26"/></g></g>
   <path d="M32 68 L21 100 M32 68 L43 100"/></g></svg>`;}
-function openBeat(b,after){G.beats[b.id]=1;STORY.after=after||null;const ch=CHARS[b.who]||{name:b.who,hat:'#999',shirt:'#666'};Object.assign(STORY,{open:true,b,i:0,step:'lines'});
+function openBeat(b,after){G.beats[b.id]=1;STORY.after=after||null;if(b.opens)G.offers[b.opens]=G.offers[b.opens]||'open';const ch=CHARS[b.who]||{name:b.who,hat:'#999',shirt:'#666'};Object.assign(STORY,{open:true,b,i:0,step:'lines'});
   $('sfig').innerHTML=stickman(ch);$('sname').textContent=ch.name;$('story').hidden=false;sayLine(b.lines[0]);}
 function sayLine(txt,btns){STORY.full=txt;const el=$('stext'),bx=$('sbtns');bx.innerHTML='';$('stap').hidden=!!btns;let n=0;clearInterval(STORY.typing);
   const done=()=>{clearInterval(STORY.typing);STORY.typing=0;el.textContent=txt;if(btns)btns(bx);};
@@ -1742,21 +1769,19 @@ function storyTap(){if(!STORY.open)return;if(STORY.typing){STORY.finish();return
 function offerAsk(id){const O=OFFERS[id];G.offers[id]=G.offers[id]||'open';
   sayLine(O.q,bx=>{const short=O.cost-G.cash,add=(label,cls,fn,dis)=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.disabled=!!dis;b.onclick=e=>{e.stopPropagation();fn();};bx.appendChild(b);};
     add(`Deal (${fmt(O.cost)})`+(short>0?` · need ${fmt(short)} more`:''),'yes',()=>takeOffer(id,'buy'),short>0);
-    if(O.required&&O.tab&&short>0)add(`Put it on my tab (${fmt(O.cost+O.tab.extra)})`,'yes',()=>takeOffer(id,'tab'));
     add(O.required?'Not yet':'Not now','',()=>passOffer(id));});}
-// buy outright, or on the tab: the upgrade goes in now either way
-function takeOffer(id,how,quiet){const O=OFFERS[id];for(const k in O.effects||{})EFFECTS[k]&&EFFECTS[k](O.effects[k]);if(O.flag)G.flags[O.flag]=1;
-  if(how==='buy'){G.cash-=O.cost;G.st.story=(G.st.story||0)+O.cost;G.offers[id]='bought';}
-  else{const owe=O.cost+(O.tab?O.tab.extra:0);G.tab=G.tab?{...G.tab,left:G.tab.left+owe}:{who:O.who,left:owe,rate:O.tab?O.tab.rate:.3};G.offers[id]='tab';}
-  hudTxt='';hudLive();render();if(quiet)return;STORY.step='said';sayLine(how==='buy'?O.yes:O.tabSay);}
-// "not yet" on a required offer: he comes back in a few days (a bubble shows on the line); on the season's last day there's no
-// coming back, so the season's end puts it up on the tab. An optional offer is simply turned down.
+// buying it: the upgrade goes in right away
+function takeOffer(id){const O=OFFERS[id];for(const k in O.effects||{})EFFECTS[k]&&EFFECTS[k](O.effects[k]);if(O.flag)G.flags[O.flag]=1;
+  G.cash-=O.cost;G.st.story=(G.st.story||0)+O.cost;G.offers[id]='bought';hudTxt='';hudLive();render();STORY.step='said';sayLine(O.yes);}
+// "not yet" on a required offer: he comes back in a few days (a gold bubble shows on the line), and makes a last call two days
+// before the season ends. After the last call there's no coming back. An optional offer is simply turned down.
 function passOffer(id){const O=OFFERS[id];STORY.step='said';
   if(!O.required){G.offers[id]='no';sayLine("Fair enough! Holler if you change your mind.");return;}
-  const d=Math.min(DAYS-1,Math.floor(G.t)+O.retry);
-  if(d>Math.floor(G.t)){G.extra.push({id:`${id}-again-${G.extra.length}`,day:d,at:.12,who:O.who,lines:O.again,ask:{offer:id},unless:O.flag?[O.flag]:[]});sayLine(O.later);}
-  else sayLine("Alright. Season's about done, though. We'll sort it out.");}
-const pendingRequired=()=>Object.keys(G.offers).find(id=>G.offers[id]==='open'&&OFFERS[id].required);
+  const now=Math.floor(G.t),lastDay=DAYS-2;let d=now+O.retry,last=false;if(d>=lastDay){d=lastDay;last=true;}
+  if(d>now){G.extra.push({id:`${id}-again-${G.extra.length}`,day:d,at:.12,who:O.who,lines:last?O.last:O.again,ask:{offer:id},unless:O.flag?[O.flag]:[]});sayLine(O.later);}
+  else sayLine(`Your call. Just know spring isn't done without ${O.goal}.`);}
+// the season's goals so far: every required offer that's been made, and whether it's done
+const goals=()=>Object.keys(G.offers).filter(id=>OFFERS[id].required).map(id=>({id,O:OFFERS[id],done:G.offers[id]==='bought'}));
 function choose(o){if(o.cost){G.cash-=o.cost;G.st.story=(G.st.story||0)+o.cost;}for(const k in o.effects||{})EFFECTS[k]&&EFFECTS[k](o.effects[k]);if(o.flag)G.flags[o.flag]=1;
   STORY.step='said';if(o.say)sayLine(o.say);else closeStory();hudLive();render();}
 function closeStory(){STORY.open=false;clearInterval(STORY.typing);STORY.typing=0;$('story').hidden=true;const a=STORY.after;STORY.after=null;render();if(a)a();}
@@ -1764,21 +1789,28 @@ function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
 function closeModal(){$('modal').hidden=true;}
 let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
 function finish(){if(G.phase==='done'||STORY.open)return;
-  {const id=pendingRequired();if(id){const O=OFFERS[id];takeOffer(id,'tab',true);openBeat({id:id+'-forced',who:O.who,lines:O.forced},finish);return;}}
+  const miss=goals().filter(g=>!g.done);if(miss.length&&!G.failSaid){G.failSaid=1;const O=miss[0].O;openBeat({id:miss[0].id+'-fail',who:O.who,lines:O.fail},finish);return;}
   G.phase='done';hideBub();
   const s=G.st,tot=(performance.now()-s.real0)/1000,left=placed().reduce((a,o)=>a+o.cells.length,0)+flowersOf(G.stack)+flowersOf(G.stage),trucks=s.full+s.partial+s.missed,fill=s.wanted?Math.round(s.shipped/s.wanted*100):0;
   const txt=[`Greenhouse prototype results: 3D, trucks`,`${SEASON.name} (${SEASON.id}) · seed ${G.seed} · ${DAYS} days of ${DAY_REAL}s light + ${NIGHT_REAL}s night`,
-    `Money: start ${fmt(START_CASH)} → end ${fmt(G.cash)} (net ${fmt(G.cash-START_CASH)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heater-fan ${fmt(s.run)} · upgrades ${fmt(s.story||0)} · tab paid ${fmt(s.tabPaid||0)}${G.tab?` (still owe ${fmt(G.tab.left)})`:''} · offers ${JSON.stringify(G.offers)}`,
+    `${miss.length?'FAILED, missing: '+miss.map(g=>g.O.goal).join(', '):'Season done'} · try ${G.tries} · offers ${JSON.stringify(G.offers)}`,
+    `Money: start ${fmt(G.cash0)} → end ${fmt(G.cash)} (net ${fmt(G.cash-G.cash0)}) · sales ${fmt(s.rev)} · plugs ${fmt(s.plugs)} · trays bought ${fmt(s.trayBuy||0)} · heater-fan ${fmt(s.run)} · upgrades ${fmt(s.story||0)}`,
     `Trucks: ${trucks} · filled ${s.full} · partly ${s.partial} · left empty ${s.missed} · flowers shipped ${s.shipped} of ${s.wanted} ordered (${fill}%), ${s.shippedUnready} not ready, ${s.given} extra given free`,
     `Grades shipped: A ${s.grades.A}, B ${s.grades.B}, C ${s.grades.C} · flowers potted ${s.potted} · left over at the end ${left}`,
     `Flats picked up ${s.moves}`,
     `Customer standing (start 3): ${Object.entries(G.cust).map(([k,v])=>`${k} ${v.toFixed(1)}`).join(', ')} · trays left ${POT_SHAPES.map(k=>k+' '+G.trays[k]).join(', ')}`,
     `Time: ${(tot/60).toFixed(1)} min total · walked ${s.steps} steps · jobs: ${Object.entries(s.acts).map(([k,v])=>`${k} ${v}`).join(', ')}`].join('\n');
-  modal(`<h2>${SEASON.name} is over</h2><p>The house was comfortable <b>${Math.round(100*(s.okDays||0)/Math.max(1e-6,(s.okDays||0)+(s.offDays||0)))}%</b> of the time.</p><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(START_CASH)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flowers they ordered, plus ${s.given} extra.</p>
+  if(miss.length){// the season isn't done: say what was missing, and replay it from its start (same map, same starting cash and upgrades)
+    modal(`<h2>${SEASON.name} isn't done yet</h2><p>You needed ${miss.map(g=>`<b>${g.O.icon||''} ${g.O.goal}</b>`).join(' and ')} by the end of ${SEASON.name.toLowerCase()}.</p>
+      <p>${SEASON.name} starts over from day 1: the same weather and orders, with the ${fmt(G.cash0)} and upgrades you started it with.</p>
+      <div class="row"><button class="btn go" id="retry">Try ${SEASON.name.toLowerCase()} again</button><button class="btn" id="copy">Copy results</button></div><textarea id="res" readonly hidden>${txt}</textarea>`);
+    $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){toast('Copy failed');}};
+    $('retry').onclick=()=>{closeModal();const k=G.keep0,tries=G.tries;newGame(G.seed,G.si,k);G.tries=tries+1;size();render();};render();return;}
+  modal(`<h2>${SEASON.name} is over</h2><p>The house was comfortable <b>${Math.round(100*(s.okDays||0)/Math.max(1e-6,(s.okDays||0)+(s.offDays||0)))}%</b> of the time.</p><p>You finished with <b>${fmt(G.cash)}</b> (started with ${fmt(G.cash0)}). ${trucks} trucks came: ${s.full} left full, ${s.partial} partly loaded, ${s.missed} empty. You shipped ${s.shipped} of the ${s.wanted} flowers they ordered, plus ${s.given} extra.</p>
     <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly>${txt}</textarea>
     <div class="row"><button class="btn go" id="copy">Copy results</button>${SEASONS[G.si+1]?`<button class="btn" id="next">Next: ${SEASONS[G.si+1].name}</button>`:''}<button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
-  $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1,{shelves:G.shelves,flags:G.flags,offers:G.offers,tab:G.tab});size();render();};render();}
+  $('again').onclick=()=>location.reload();if($('next'))$('next').onclick=()=>{closeModal();newGame(G.seed+1,G.si+1,{shelves:G.shelves,flags:G.flags,offers:G.offers});size();render();};render();}
 // the start: just a big Go button over the greenhouse (the how-to text is set aside while testing)
 function intro(){modal(`<button id="go">Go</button>`);$('modal').classList.add('start');
   $('go').onclick=()=>{closeModal();$('modal').classList.remove('start');newGame(num('seed',1));size();render();};}
