@@ -642,6 +642,10 @@ function size(){const st=document.getElementById('stage');VW=st.clientWidth;VH=s
 // screen point to the tile under it: first the tops of benches and tables, then the floor
 function pick(sx,sy){const iv=inv(VPm),nx=sx/VW*2-1,ny=1-sy/VH*2;const a=xf(iv,[nx,ny,-1,1]),b=xf(iv,[nx,ny,1,1]);
   const p0=[a[0]/a[3],a[1]/a[3],a[2]/a[3]],p1=[b[0]/b[3],b[1]/b[3],b[2]/b[3]],d=[p1[0]-p0[0],p1[1]-p0[1],p1[2]-p0[2]];
+  {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),lo=[Math.min(...xs)-W/2,0,Math.min(...ys)-H/2],hi=[Math.max(...xs)+1-W/2,STAGE_Y[STAGE_TIERS-1]+.5,Math.max(...ys)+1-H/2];
+    let t0=0,t1=Infinity;for(let k=0;k<3;k++){if(Math.abs(d[k])<1e-9){if(p0[k]<lo[k]||p0[k]>hi[k]){t1=-1;break;}continue;}let u=(lo[k]-p0[k])/d[k],v=(hi[k]-p0[k])/d[k];if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);}
+    // the rack wins unless a bench top is hit in front of it
+    if(t0<=t1){const tb=(BH+.3-p0[1])/d[1],bx=Math.floor(p0[0]+d[0]*tb+W/2),by=Math.floor(p0[2]+d[2]*tb+H/2),kb=tile(bx,by);if(!(tb>=0&&tb<t0&&(kb==='B'||kb==='I')))return LOAD.tiles[0].slice();}}
   for(const py of[BH+.3,0]){const t=(py-p0[1])/d[1];if(t<0)continue;const x=Math.floor(p0[0]+d[0]*t+W/2),y=Math.floor(p0[2]+d[2]*t+H/2),k=tile(x,y);
     if(py>0&&(k==='B'||k==='I'))return[x,y];if(py===0)return[x,y];}return null;}
 
@@ -849,13 +853,13 @@ function overlay(base,now){
   ox.clearRect(0,0,VW,VH);const fs=Math.max(11,Math.min(16,T*.42));G.thR={};
   // the potting bench, the load-out cart, and the board's ! while there's a pickup you haven't looked at
   {const q=proj(wx(INC.x0)-.4,BH+.1,wz(INC.y0)-.7);if(q){ox.fillStyle='#4b3a26';ox.font=`800 ${Math.round(fs*.85)}px system-ui`;ox.fillText('Potting bench',q[0],q[1]);}}
-  {const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=onScr(proj((wx(a[0])+wx(b[0]))/2,STAGE_Y[STAGE_TIERS-1]+.5,(wz(a[1])+wz(b[1]))/2));
-    if(q&&!G.stage.length)pill('Staging',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');
+  G.stageR=null;{const lt=LOAD.tiles,a=lt[0],b=lt[lt.length-1],q=onScr(proj((wx(a[0])+wx(b[0]))/2,STAGE_Y[STAGE_TIERS-1]+.5,(wz(a[1])+wz(b[1]))/2));
+    if(q&&!G.stage.length)G.stageR=pill('Staging',q[0],q[1]-fs*1.4,'#5f6f66',Math.round(fs*.72),'c');
     else if(q){// a bubble over the cart: each crop on it, how many, and how many of those are ready
       const by={};for(const f of G.stage){const e=by[f.crop]=by[f.crop]||{n:0,ready:0};e.n++;if(f.prog>=f.need)e.ready++;}const ks=Object.keys(by),h=Math.max(26,Math.min(38,T*.8)),iw=h*1.9,w=ks.length*iw+12,x=q[0]-w/2,y=q[1]-h-fs*1.6;
       ox.fillStyle='#fffdf6';ox.strokeStyle='#5f6f66';ox.lineWidth=2;rr2(x,y,w,h,h/2);ox.fill();ox.stroke();ox.beginPath();ox.moveTo(q[0]-5,y+h-1);ox.lineTo(q[0],y+h+7);ox.lineTo(q[0]+5,y+h-1);ox.closePath();ox.fill();
       ks.forEach((k,i)=>{const ix=x+6+i*iw;drawIcon(ox,k,ix+h/2,y+h/2,h*.78);ox.fillStyle=by[k].ready<by[k].n?'#b07d12':'#2c3b31';ox.font=`900 ${Math.round(h*.44)}px system-ui`;ox.fillText('×'+by[k].n,ix+h*.95,y+h*.66);});
-      pill(`Staging ${G.stage.length}/${STAGE_CAP}`,q[0],y+h+9,'#5f6f66',Math.round(fs*.65),'c');}}
+      const pr=pill(`Staging ${G.stage.length}/${STAGE_CAP}`,q[0],y+h+9,'#5f6f66',Math.round(fs*.65),'c');G.stageR={x:Math.min(x,pr.x),y,w:Math.max(x+w,pr.x+pr.w)-Math.min(x,pr.x),h:pr.y+pr.h-y};}}
   const br=Math.max(10,Math.min(19,T*.36));
   // bench signs: a little wooden sign in front of each bench with its number, glowing gold when it has flats on it;
   // tap it for a tall pill beside the bench, its tail pointing at the bench, counting each flower (tap one to pull it)
@@ -1538,6 +1542,7 @@ function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}
   // the bench pill sits on top of everything, so it answers first
   for(const b of G.bubR||[])if(inR(b.r,sx,sy)){if(!(G.bub&&G.bub.kind==='truck'))hideBub();G.openBench=null;pullFromBench(b.bench,b.crop,b.all);draw();return;}
   if(G.pillR&&inR(G.pillR,sx,sy))return;
+  if(inR(G.stageR,sx,sy)){const[x,y]=LOAD.tiles[0];if(tile(x,y)==='L'){if(!(G.bub&&G.bub.kind==='truck'))hideBub();if(G.stack.length)stageDrop();else if(G.stage.length)stageFetch();else toast('The staging area is empty: bring ready flats here before a truck comes');draw();return;}}
   const inC=(b,x,y)=>b&&Math.hypot(x-b.cx,y-b.cy)<=b.r;
   for(const cr of G.carryR||[])if(inR(cr.r,sx,sy)){if(G.bub&&G.bub.o===cr.o)hideBub();else showBub(cr.o,'bench');draw();return;}
   if(G.truck&&(inR(G.truckR2,sx,sy)||inR(G.truckR,sx,sy))){loadTruck();draw();return;}
