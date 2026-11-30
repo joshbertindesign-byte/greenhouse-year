@@ -125,9 +125,9 @@ const SEASONS=[
    trays:{every:6}}];
 let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
 // each day: daylight for DAYF of it, then night; in real time a day's light lasts DAY_REAL seconds and its night NIGHT_REAL
-const DAYF=.78,DAY_REAL=num('dayreal',15),NIGHT_REAL=num('nightreal',4.5);
+const DAYF=.8,DAY_REAL=num('dayreal',25),NIGHT_REAL=num('nightreal',5);
 const START_CASH=num('cash',1500),SPEED=num('speed',10),FF=4,ACT_T={take:.4,pot:1,place:.7,pickup:.5,dial:.35,pull:.35,load:.5,stage:.4,fetch:.4};
-const STACK_CAP=3,STAGE_CAP=9,STAGE_TIERS=3,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
+const STACK_CAP=3,STAGE_CAP=16,STAGE_TIERS=4,TRUCK_SLOW=.1; // while a truck waits the clock crawls, so loading happens in a morning
 const MON=['Jan','Feb','Mar','Apr','May','Jun'],MONF=['January','February','March','April','May','June'];
 const dayDate=d=>new Date(2026,2,1+Math.floor(d));
 const dateOf=d=>SEASON.name+' '+(Math.floor(d)+1);
@@ -180,7 +180,7 @@ const INC=ISO?{x0:1,y0:14,w:4,h:3}:{x0:2,y0:20,w:4,h:3},DOOR={x:ISO?5:6,y:H-1};
 const OBD=ISO?{x0:6,y0:14,c:[7,15]}:{x0:8,y0:20,c:[9,21]};OBD.tiles=[]; // the order board is gone: orders come up at the potting bench
 let OBYAW=0; // the board turns to face the camera
 // the load-out cart: stage flats here ahead of a truck
-const LOAD=ISO?{tiles:[[6,15],[7,15]]}:{tiles:[[9,23],[10,23]]};
+const LOAD=ISO?{tiles:[[10,14],[10,15],[10,16],[10,17]]}:{tiles:[[7,23],[8,23],[9,23],[10,23],[11,23]]};
 // the truck parks just outside the door
 // where the pickup parks, from the door: in the cozy view just in front of the potting bench, mostly in view (?pdx= ?pdz= to try others)
 const PARK={dx:num('pdx',COZY?-3:1),dz:num('pdz',COZY?1.2:2.1)},SIDEPARK=null;
@@ -349,7 +349,7 @@ const TV={tr:null,x:0,dir:0,leaving:0,last:0};
 
 // ============ commands: the grower walks over, then does the job ============
 function cmd(goals,act,fn){
-  if(G.phase!=='week')return;if(G.pl.work>0){toast('Finish the current job first');return;}
+  if(G.phase!=='week')return;if(act!=='dial'&&typeof HV!=='undefined')HV.want=null;if(G.pl.work>0){toast('Finish the current job first');return;}
   const path=pathTo(goals);if(!path){toast("Can't get there");return;}G.pl.path=path;G.pl.job={act,fn};
 }
 function doJob(){const j=G.pl.job;G.pl.job=null;G.st.acts[j.act]=(G.st.acts[j.act]||0)+1;j.fn();render();}
@@ -409,7 +409,7 @@ function pullFromBench(bid,k,all){if(room()<1){toast(`Your arms are full (${STAC
   pickFlats([pick]);}
 // the load-out cart: drop what you're carrying, or take flats back (the waiting truck's first)
 const LOAD_NEAR=()=>nearOf(LOAD.tiles);
-const STAGE_Y=[.42,1.1,1.78]; // shelf heights
+const STAGE_Y=[.38,.98,1.58,2.18]; // shelf heights
 function stageDrop(){if(!G.stack.length)return;cmd(LOAD_NEAR(),'stage',()=>{while(G.stack.length&&G.stage.length<STAGE_CAP){const f=G.stack.pop();f.state='staged';G.stage.push(f);}syncCarry();if(G.truck&&G.truck.loaded0)handOver(true);if(G.stack.length)toast('The staging area is full');});}
 function stageFetch(then){cmd(LOAD_NEAR(),'fetch',()=>{const want=f=>G.truck&&remaining(G.truck,f.crop)>0;
   G.stage.sort((a,b)=>want(a)-want(b));while(G.stage.length&&room()>0&&(!G.truck||!then||want(G.stage[G.stage.length-1]))){const f=G.stage.pop();f.state='held';G.stack.push(f);}syncCarry();if(then)then();});}
@@ -569,11 +569,14 @@ function buildScene(){
   {const b=new Mesh();const M=I4(),wood=hx('#6e4f33');for(const lx of[-1.42,1.42]){b.add(GEO.box,MM(M,TR(lx,1.7,0),SC(.12,3.4,.12)),wood);b.add(GEO.box,MM(M,TR(lx,.03,0),SC(.14,.06,.9)),wood);}
     b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
     for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
-  // the staging area: a three-tier wooden rack by the door
+  // the staging area: a big four-shelf wooden rack against the front wall by the door
   {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
-      w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,wd=hx('#a8794a'),wdD=hx('#7d5228');
-    for(let k=0;k<STAGE_TIERS;k++){const y=STAGE_Y[k];s.add(GEO.box,MM(TR(cx,y-.04,cz),SC(w-.1,.08,h-.1)),wd,.08);s.add(GEO.box,MM(TR(cx,y+.03,cz-(h/2-.08)),SC(w-.1,.06,.04)),wdD);}
-    for(const sx of[-1,1])for(const sz of[-1,1])s.add(GEO.box,MM(TR(cx+sx*(w/2-.08),STAGE_Y[STAGE_TIERS-1]/2+.1,cz+sz*(h/2-.08)),SC(.1,STAGE_Y[STAGE_TIERS-1]+.2,.1)),wdD);}
+      w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,wd=hx('#b5824f'),wdD=hx('#7d5228'),top=STAGE_Y[STAGE_TIERS-1]+.5,along=h>w,L=along?h:w,D=along?w:h,wallSide=along?(cx>0?1:-1):(cz>0?1:-1),
+      // u runs the length of the rack, v its depth (+v toward the wall); works for a rack on either wall
+      P=(u,y,v)=>along?TR(cx+v,y,cz+u):TR(cx+u,y,cz+v),S=(su,sy,sv)=>along?SC(sv,sy,su):SC(su,sy,sv);
+    for(let k=0;k<STAGE_TIERS;k++){const y=STAGE_Y[k];s.add(GEO.box,MM(P(0,y-.05,0),S(L-.12,.1,D-.08)),wd,.08);s.add(GEO.box,MM(P(0,y+.03,-wallSide*(D/2-.06)),S(L-.12,.08,.05)),wdD);}
+    s.add(GEO.box,MM(P(0,top/2,wallSide*(D/2-.04)),S(L-.12,top,.05)),hx('#9b6d40'),.05);                    // back boards against the wall
+    for(let i=0;i<=L;i++)for(const sz of[-1,1])s.add(GEO.box,MM(P(-L/2+.06+i*(L-.12)/L,top/2,sz*(D/2-.06)),S(.11,top,.11)),wdD);}
   STATIC=s.up();buildHeater();
   // the customer's pickup: a barn-red pickup, cab at the front (+x), an open wooden bed at the back that the flats ride in
   {const t=new Mesh(),dark=hx('#1f2326'),red=hx('#c9473a'),redD=hx('#a8392e'),chrome=hx('#d4d8da'),glass=hx('#a9cfe0'),wood=hx('#8a6438');
@@ -816,8 +819,9 @@ function draw(){
   // flats waiting on the load-out cart
   const stOf=stageOf;
   {const t=LOAD.tiles,xs=t.map(c=>c[0]),ys=t.map(c=>c[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,along=h>=w,L=Math.max(w,h),per=Math.ceil(STAGE_CAP/STAGE_TIERS);
-    G.stage.forEach((f,i)=>{const tier=Math.floor(i/per),k=i%per,off=(k-(per-1)/2)*L/per,sc=.27,sh=f.shape,[sw,shh]=dims(sh);
-      for(const[a,b]of sh){const la=(a-(sw-1)/2)*sc,lb=(b-(shh-1)/2)*sc;pot1(MM(TR(cx+(along?la:off+la),STAGE_Y[Math.min(tier,STAGE_TIERS-1)],cz+(along?off+lb:lb)),SC(sc,sc,sc)),f);}});}
+    const fr=-(along?(cx>0?1:-1):(cz>0?1:-1))*.12; // nudge flats toward the open face of the rack
+    G.stage.forEach((f,i)=>{const tier=STAGE_TIERS-1-Math.floor(i/per),k=i%per,off=(k-(per-1)/2)*L/per,sc=.34,sh=f.shape,[sw,shh]=dims(sh);
+      for(const[a,b]of sh){const la=(a-(sw-1)/2)*sc,lb=(b-(shh-1)/2)*sc;pot1(MM(TR(cx+(along?fr+la:off+la),STAGE_Y[Math.max(0,tier)],cz+(along?off+lb:fr+lb)),SC(sc,sc,sc)),f);}});}
   // the truck drives in, waits at the door, and drives off
   if(!POT){const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
     if(TV.tr){if(!TV.leaving)TV.x=Math.min(0,TV.x+dt*Math.max(1.5,Math.min(16,-TV.x*1.6)));else{TV.x+=dt*(3+TV.x*1.4);if(TV.x>28){TV.tr=null;TV.leaving=0;}}
@@ -1506,7 +1510,7 @@ function drawHeater(){const ms=performance.now(),dt=HV.last?Math.min(.1,(ms-HV.l
   // the buttons: the one in use sits a little in and lit; a tapped one goes all the way in for a moment; at night a tap only rattles them
   const pt=(ms-HV.pressT)/1000,push=pt<.07?pt/.07:pt<.17?1:pt<.35?1-(pt-.17)/.18:0,st=(ms-(HV.shake||-1e9))/1000,shk=st<.35?Math.sin(st*60)*.05*(1-st/.35):0;
   drawMesh(HVPLATE,MM(TR(0,0,shk)));
-  for(const b of HVBTNS){const sel=HV.mode===b.mode,p=HV.pressBtn===b.mode?push:0,dx=-.04+(sel?.06:0)+p*.15,col=sel?b.col:b.col.map(v=>v*.55+.2),M=MM(TR(HVPX+dx,b.y,HVPZ+shk));
+  for(const b of HVBTNS){const sel=HV.mode===b.mode||(HV.want===b.mode&&Math.sin(ms/110)>0),p=HV.pressBtn===b.mode?push:0,dx=-.04+(sel?.06:0)+p*.15,col=sel?b.col:b.col.map(v=>v*.55+.2),M=MM(TR(HVPX+dx,b.y,HVPZ+shk));
     drawMesh(HVCAP,M,{over:[...col.map(v=>v*(1-.3*p)),1]});const ink=sel?[1,1,1,1]:[.92,.92,.9,1];
     if(b.mode===1)drawMesh(HVCHEV,MM(M,TR(0,-.05,0)),{over:ink});else if(b.mode===2)drawMesh(HVCHEV,MM(M,TR(0,.05,0),RX(Math.PI)),{over:ink});else drawMesh(HVBAR,M,{over:ink});}}
 // the glow spilling out of the opening, layered soft panels (drawn with the see-through layers)
@@ -1528,7 +1532,7 @@ const inR=(r,x,y)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
 function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
 function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}const[sx,sy]=scr(e);
   if(isNight()){const hb=hvHit(sx,sy);if(hb!=null)HV.shake=performance.now();if(!G.nightTold||performance.now()-G.nightTold>1500){toast('🌙 Locked up till morning');G.nightTold=performance.now();}draw();return;}
-  {const hb=hvHit(sx,sy);if(hb!=null){hvPress(hb);return;}}
+  {const hb=hvHit(sx,sy);if(hb!=null){hideBub();HV.want=hb;const ty=Math.round(HVPZ+H/2-.5),goals=[[W-2,ty],[W-2,ty-1],[W-2,ty+1]].filter(([x,y])=>walk(x,y));cmd(goals,'dial',()=>{HV.want=null;if(!isNight())hvPress(hb);});draw();return;}}
   if(G.thinkR&&inR(G.thinkR,sx,sy)){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
   // the bench pill sits on top of everything, so it answers first
