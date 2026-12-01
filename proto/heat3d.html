@@ -103,11 +103,13 @@ button{font:inherit;cursor:pointer}
 #pdone{font:inherit;font-weight:900;font-size:17px;padding:12px 8px;border-radius:14px;border:3px solid var(--ink,#2c3b31);background:#5cc27c;color:#123b20;box-shadow:0 5px 0 #2a7a45;cursor:pointer;white-space:nowrap}
 #potui.clipup #drawer,#potui.clipup #phint,#potui.clipup #plugG{opacity:0;pointer-events:none;transition:opacity .15s}
 #phint{font-weight:800;font-size:11px;line-height:1.25;color:#2c3b31;background:rgba(255,250,240,.9);border:2px solid #2c3b31;border-radius:10px;padding:3px 8px;align-self:flex-start}
-#drawer{position:absolute;right:0;top:10px;display:flex;align-items:flex-start;z-index:8;transition:transform .25s}
-#drawer.shut{transform:translateX(calc(100% - 24px))}
+/* the plugs: a shelf of crops along the top of the potting view (Josh, Nov 30: the side drawer covered the trays and the benches); the scene is framed below it */
+#drawer{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;align-items:flex-start;z-index:8;max-width:calc(100% - 12px)}
+#drawer #handle{display:none}
+#drawer.shut{transform:translateX(-50%)}
 #handle{width:24px;height:64px;margin-top:14px;background:#8a5a2b;border:2.5px solid #2c3b31;border-right:0;border-radius:12px 0 0 12px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer}
 #drawer.shut #handle{transform:scaleX(-1);border-radius:0 12px 12px 0;border-right:2.5px solid #2c3b31;border-left:0}
-#chips{background:rgba(255,250,240,.95);border:2.5px solid #2c3b31;border-right:0;border-radius:14px 0 0 14px;padding:7px 7px 7px 8px;display:flex;flex-direction:column;gap:7px;box-shadow:-3px 4px 0 rgba(0,0,0,.15)}
+#chips{background:rgba(255,250,240,.95);border:2.5px solid #2c3b31;border-radius:16px;padding:6px 8px 11px;display:flex;flex-direction:row;gap:7px;overflow-x:auto;box-shadow:-3px 4px 0 rgba(0,0,0,.15)}
 .chip{position:relative;width:50px;height:50px;border-radius:50%;background:#fff;border:2.5px solid #2c3b31;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
 .chip img{width:42px;height:42px;pointer-events:none}
 .chip em{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);font-style:normal;font-weight:900;font-size:10px;background:#fff;border:1.5px solid #2c3b31;border-radius:999px;padding:0 4px}
@@ -146,7 +148,7 @@ button{font:inherit;cursor:pointer}
 <div id="app">
   <div id="hud"></div>
   <canvas id="tl"></canvas><div id="tdel" hidden><div class="t" id="tdt"></div><canvas id="tdcv" width="560" height="150"></canvas><div class="s" id="tds"></div></div>
-  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunespr">Grower</button><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="tbuy" hidden><div class="card"><div class="t" id="tbt"></div><div class="s" id="tbs"></div><canvas id="tbcv" width="560" height="180"></canvas><div class="l1" id="tbl1"></div><div class="l2" id="tbl2"></div><div class="bt"><button id="tbno">Not now</button><button id="tbyes" class="go"></button></div></div></div><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
+  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunespr">Grower</button><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="tbuy" hidden><div class="card"><div class="t" id="tbt"></div><div class="s" id="tbs"></div><canvas id="tbcv" width="560" height="180"></canvas><div class="l1" id="tbl1"></div><div class="l2" id="tbl2"></div><div class="bt"><button id="tbno">Not now</button><button id="tbyes" class="go"></button></div></div></div><div id="pfoot"><div id="phint">fill a tray with plugs from the top,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
 <div id="drawer"><div id="handle">⟩</div><div id="chips"></div></div>
 <div id="pclip"><div class="pboard"><div class="pclamp"></div><div id="ptabs"></div><canvas id="slipc"></canvas><div class="pflip"><b data-flip="-1">◀</b><span id="pN"></span><b data-flip="1">▶</b></div></div></div></div><img id="plugG" alt=""><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
 </div>
@@ -1678,14 +1680,14 @@ function buildPotMeshes(){cellMeshes();
   // the benches, built the same way as in the greenhouse
   {const m=new Mesh();for(const bb of BENCHES){const g=PL.grid[bb.id];benchInto(m,g.ox+bb.w/2,g.oz+bb.h/2+PL.zoff,bb.w,bb.h,BENCHWOOD);}BENCHM=m.up();}}
 // the camera: from the potting bench toward the benches; drag on empty space to pull back and see them all
-function potFits(){const tgt=[0,BH,PL.zoff],dir=[0,Math.sin(PL.tilt),Math.cos(PL.tilt)],Pm=persp(.42,VW/VH,.5,400),top=12/VH*2,bot=(PL.portrait?170:122)/VH*2;
+function potFits(){const tgt=[0,BH,PL.zoff],dir=[0,Math.sin(PL.tilt),Math.cos(PL.tilt)],Pm=persp(.42,VW/VH,.5,400),top=(($('drawer')&&$('drawer').offsetHeight||66)+14)/VH*2,bot=(PL.portrait?170:122)/VH*2;
   const B=PL.bench,bench=[[B.x0,0,B.z0],[B.x1,0,B.z0],[B.x0,0,B.z1],[B.x1,0,B.z1]].map(p=>P2W(...p));
   const all=[...bench,...Object.values(PL.grid).flatMap(g=>[[g.ox,BH+.6,g.oz+PL.zoff],[g.ox+4,BH+.6,g.oz+PL.zoff]])];
   const fitOf=(pts,anchor)=>{const vpAt=d=>{const e=tgt.map((v,i)=>v+dir[i]*d);return mul(Pm,look(e,tgt,[0,1,0]));};let d=8;
     for(;d<300;d+=.25){const vp=vpAt(d);if(pts.every(p=>{const c=xf(vp,[...p,1]),x=c[0]/c[3],y=c[1]/c[3];return Math.abs(x)<.96&&y<1-top&&y>-1+bot;}))break;}
     const vp=vpAt(d);let y0=1,y1=-1;for(const p of pts){const c=xf(vp,[...p,1]),y=c[1]/c[3];y0=Math.min(y0,y);y1=Math.max(y1,y);}
-    return{d,ty:anchor?(-1+bot)-y0:((1-top)+(-1+bot))/2-(y0+y1)/2};};
-  POT.cam={tgt,dir,Pm,fits:[fitOf(bench,true),fitOf(all,false)]};}
+    return{d,ty:anchor==='top'?(1-top)-y1:anchor?(-1+bot)-y0:((1-top)+(-1+bot))/2-(y0+y1)/2};};
+  POT.cam={tgt,dir,Pm,fits:[fitOf(bench,true),fitOf(all,'top')]};}
 function potCam(){const c=POT.cam;POT.view+=(POT.viewTo-POT.view)*.2;const v=Math.max(0,Math.min(1,POT.view)),e=v*v*(3-2*v),f=c.fits,d=f[0].d+(f[1].d-f[0].d)*e,ty=f[0].ty+(f[1].ty-f[0].ty)*e;
   EYE=c.tgt.map((w,i)=>w+c.dir[i]*d);const Tm=I4();Tm[13]=ty;VPm=mul(Tm,mul(c.Pm,look(EYE,c.tgt,[0,1,0])));}
 // the point on a level plane under a screen point
@@ -1702,7 +1704,7 @@ function spotFor(sh,bt){const b=bt.b,[w,h]=dims(sh),ax=Math.max(b.x0,Math.min(b.
 function dip(fn){const f=$('pfade');f.style.transition='opacity .14s';f.style.opacity=1;setTimeout(()=>{fn();requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0;});},150);}
 function openPot(trId){if(TUNE.open){TUNE.open=false;$('tune').hidden=true;}$('tuneb').hidden=true;hideBub();G.carry&&syncCarry();PL=potLayout(VW/VH<.85);buildPotMeshes();
   POT={mat:[null,null,null],sel:trId??potDefault(),view:0,viewTo:1,fly:[],drag:null,press:null,pan:null};POT.view=POT.viewTo;potFits();
-  $('potui').hidden=false;$('drawer').classList.remove('shut');potHud();potChips();potSlip();toast('Potting: fill a tray, then drag it onto a bench');}
+  $('potui').hidden=false;$('drawer').classList.remove('shut');potHud();potChips();potFits();potSlip();toast('Potting: fill a tray, then drag it onto a bench');}
 function potDefault(){const l=potList();const n=l.filter(needsYou).sort((a,b)=>urgency(a)-urgency(b))[0];return n?n.id:l[0]?l[0].id:null;}
 const potList=()=>G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t&&((POT&&t.id===POT.sel)||cov(t).some(v=>v.n-v.short>0))).sort((a,b)=>a.arr-b.arr);
 function closePot(){$('tbuy').hidden=true;$('tuneb').hidden=!tuneOn();for(const t of POT.mat)if(t)G.trays[t.shape]++;for(const o of G.orders)if(o.fresh)delete o.fresh;POT=null;$('potui').hidden=true;$('plugG').style.display='none';setPClip(false);size();render();}
