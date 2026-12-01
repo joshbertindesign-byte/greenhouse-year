@@ -103,8 +103,10 @@ button{font:inherit;cursor:pointer}
 #pdone{font:inherit;font-weight:900;font-size:17px;padding:12px 8px;border-radius:14px;border:3px solid var(--ink,#2c3b31);background:#5cc27c;color:#123b20;box-shadow:0 5px 0 #2a7a45;cursor:pointer;white-space:nowrap}
 #potui.clipup #drawer,#potui.clipup #phint,#potui.clipup #plugG{opacity:0;pointer-events:none;transition:opacity .15s}
 #phint{font-weight:800;font-size:11px;line-height:1.25;color:#2c3b31;background:rgba(255,250,240,.9);border:2px solid #2c3b31;border-radius:10px;padding:3px 8px;align-self:flex-start}
-/* the plugs: a shelf of crops along the top of the potting view (Josh, Nov 30: the side drawer covered the trays and the benches); the scene is framed below it */
-#drawer{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;align-items:flex-start;z-index:8;max-width:calc(100% - 12px)}
+/* the plugs: a shelf of crops along the top of the potting view, shown only while a tray on the mat needs plants (Josh, Nov 30: the side drawer covered the trays
+   and benches, and a shelf that's always there would steal the height that six benches need); while it's up the camera is in close on the potting bench */
+#drawer{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;align-items:flex-start;z-index:8;max-width:calc(100% - 12px);transition:transform .25s,opacity .2s}
+#drawer.hid{transform:translate(-50%,-120%);opacity:0;pointer-events:none}
 #drawer #handle{display:none}
 #drawer.shut{transform:translateX(-50%)}
 #handle{width:24px;height:64px;margin-top:14px;background:#8a5a2b;border:2.5px solid #2c3b31;border-right:0;border-radius:12px 0 0 12px;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -1680,14 +1682,14 @@ function buildPotMeshes(){cellMeshes();
   // the benches, built the same way as in the greenhouse
   {const m=new Mesh();for(const bb of BENCHES){const g=PL.grid[bb.id];benchInto(m,g.ox+bb.w/2,g.oz+bb.h/2+PL.zoff,bb.w,bb.h,BENCHWOOD);}BENCHM=m.up();}}
 // the camera: from the potting bench toward the benches; drag on empty space to pull back and see them all
-function potFits(){const tgt=[0,BH,PL.zoff],dir=[0,Math.sin(PL.tilt),Math.cos(PL.tilt)],Pm=persp(.42,VW/VH,.5,400),top=(($('drawer')&&$('drawer').offsetHeight||66)+14)/VH*2,bot=(PL.portrait?170:122)/VH*2;
+function potFits(){const tgt=[0,BH,PL.zoff],dir=[0,Math.sin(PL.tilt),Math.cos(PL.tilt)],Pm=persp(.42,VW/VH,.5,400),topShelf=(($('drawer')&&$('drawer').offsetHeight||74)+14)/VH*2,topAll=12/VH*2,bot=(PL.portrait?170:122)/VH*2;
   const B=PL.bench,bench=[[B.x0,0,B.z0],[B.x1,0,B.z0],[B.x0,0,B.z1],[B.x1,0,B.z1]].map(p=>P2W(...p));
   const all=[...bench,...Object.values(PL.grid).flatMap(g=>[[g.ox,BH+.6,g.oz+PL.zoff],[g.ox+4,BH+.6,g.oz+PL.zoff]])];
-  const fitOf=(pts,anchor)=>{const vpAt=d=>{const e=tgt.map((v,i)=>v+dir[i]*d);return mul(Pm,look(e,tgt,[0,1,0]));};let d=8;
+  const fitOf=(pts,anchor,top)=>{const vpAt=d=>{const e=tgt.map((v,i)=>v+dir[i]*d);return mul(Pm,look(e,tgt,[0,1,0]));};let d=8;
     for(;d<300;d+=.25){const vp=vpAt(d);if(pts.every(p=>{const c=xf(vp,[...p,1]),x=c[0]/c[3],y=c[1]/c[3];return Math.abs(x)<.96&&y<1-top&&y>-1+bot;}))break;}
     const vp=vpAt(d);let y0=1,y1=-1;for(const p of pts){const c=xf(vp,[...p,1]),y=c[1]/c[3];y0=Math.min(y0,y);y1=Math.max(y1,y);}
     return{d,ty:anchor==='top'?(1-top)-y1:anchor?(-1+bot)-y0:((1-top)+(-1+bot))/2-(y0+y1)/2};};
-  POT.cam={tgt,dir,Pm,fits:[fitOf(bench,true),fitOf(all,'top')]};}
+  POT.cam={tgt,dir,Pm,fits:[fitOf(bench,true,topShelf),fitOf(all,'top',topAll)]};}
 function potCam(){const c=POT.cam;POT.view+=(POT.viewTo-POT.view)*.2;const v=Math.max(0,Math.min(1,POT.view)),e=v*v*(3-2*v),f=c.fits,d=f[0].d+(f[1].d-f[0].d)*e,ty=f[0].ty+(f[1].ty-f[0].ty)*e;
   EYE=c.tgt.map((w,i)=>w+c.dir[i]*d);const Tm=I4();Tm[13]=ty;VPm=mul(Tm,mul(c.Pm,look(EYE,c.tgt,[0,1,0])));}
 // the point on a level plane under a screen point
@@ -1703,7 +1705,7 @@ function spotFor(sh,bt){const b=bt.b,[w,h]=dims(sh),ax=Math.max(b.x0,Math.min(b.
 // ---- the session ----
 function dip(fn){const f=$('pfade');f.style.transition='opacity .14s';f.style.opacity=1;setTimeout(()=>{fn();requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0;});},150);}
 function openPot(trId){if(TUNE.open){TUNE.open=false;$('tune').hidden=true;}$('tuneb').hidden=true;hideBub();G.carry&&syncCarry();PL=potLayout(VW/VH<.85);buildPotMeshes();
-  POT={mat:[null,null,null],sel:trId??potDefault(),view:0,viewTo:1,fly:[],drag:null,press:null,pan:null};POT.view=POT.viewTo;potFits();
+  POT={mat:[null,null,null],sel:trId??potDefault(),view:0,viewTo:1,fly:[],drag:null,press:null,pan:null,filling:false};POT.view=POT.viewTo;potFits();
   $('potui').hidden=false;$('drawer').classList.remove('shut');potHud();potChips();potFits();potSlip();toast('Potting: fill a tray, then drag it onto a bench');}
 function potDefault(){const l=potList();const n=l.filter(needsYou).sort((a,b)=>urgency(a)-urgency(b))[0];return n?n.id:l[0]?l[0].id:null;}
 const potList=()=>G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t&&((POT&&t.id===POT.sel)||cov(t).some(v=>v.n-v.short>0))).sort((a,b)=>a.arr-b.arr);
@@ -1730,7 +1732,14 @@ function drawPotTray(t,x,y,z,s,opt={}){const sh=trayShape(t),[w,h]=dims(sh),now=
 // an outline around a group of tiles on a bench, raised to sit on top of the flat (so neighbours read as separate flats)
 function tileOutline(cells,col,y,inset=.07,map=(a,b)=>[wx(a),wz(b)]){const set=new Set(cells.map(c=>c+''));for(const[x,yy]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])if(!set.has([x+dx,yy+dy]+'')){const[X,Z]=map(x,yy);
   drawMesh(CUBE,MM(TR(X+dx*(.5-inset),y,Z+dy*(.5-inset)),SC(dx?.09:1-inset*2+.09,.06,dy?.09:1-inset*2+.09)),{over:[...col,1]});}}
-function drawPot(now,pot1){const ms=performance.now();if(ms-(POT.slipT||0)>150){POT.slipT=ms;potSlip();}drawMesh(PBENCHM,I4());
+// filling a tray (one on the mat isn't full): the plug shelf is up and the camera comes in on the potting bench; otherwise the shelf
+// is away and the camera shows every bench. Dragging a tray always puts the shelf away. The hint says the next step.
+function potMode(){const P=POT,filling=!!(P.mat.some(t=>t&&!trayFull(t))||(P.drag&&P.drag.type==='plug')),shelf=filling&&!(P.drag&&P.drag.type==='tray');
+  $('drawer').classList.toggle('hid',!shelf);
+  if(filling!==P.filling){P.filling=filling;if(!P.drag)P.viewTo=filling?0:1;}
+  const h=!P.mat.some(Boolean)?'drag an empty tray onto the mat':filling?'drag plugs from the top onto the tray':'drag the full tray onto a bench';
+  if(h!==P.hint){P.hint=h;$('phint').innerHTML=h;}}
+function drawPot(now,pot1){potMode();const ms=performance.now();if(ms-(POT.slipT||0)>150){POT.slipT=ms;potSlip();}drawMesh(PBENCHM,I4());
   drawMesh(BENCHM,I4());
   for(const o of placed()){for(const[x,y]of o.cells){const[X,Z]=potXZ(x,y);pot1(TR(X,BH,Z),o);}
     if(o.fresh)tileOutline(o.cells,[.18,.45,.95],BH+.52,.07,potXZ);else tileOutline(o.cells,hx(CROPS[o.crop].col),BH+.33,.06,potXZ);}
