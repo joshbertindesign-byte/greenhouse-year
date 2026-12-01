@@ -1213,12 +1213,18 @@ function drawGrowerSprite(p,px,pz,now,sorted){const S=SPRITE;if(!S.prog)spriteIn
   // zooms in or the grower walks to the front of the house, and flattens out when the camera pulls back. Taper = strength on that difference.
   let upv=[0,0,0,0],szv=[0,0],tpv=1;
   if(S.mode==='up'){const dx=px-EYE[0],dy=-EYE[1],dz=pz-EYE[2],dl=Math.hypot(dx,dy,dz),d=[dx/dl,dy/dl,dz/dl];
-    let r=[-d[2],0,d[0]];const rl=Math.hypot(r[0],r[2]);r=[r[0]/rl,0,r[2]/rl];const u=[r[1]*d[2]-r[2]*d[1],r[2]*d[0]-r[0]*d[2],r[0]*d[1]-r[1]*d[0]];
+    // his height is measured along the camera's own up (square to the camera's forward axis, so the top sits at the same depth as the feet);
+    // measured square to the eye→feet ray instead, a grower low on screen with the camera zoomed in (the dial) could get his top behind the feet's depth and flip upside down
+    const fl=Math.hypot(VPm[3],VPm[7],VPm[11]),fw=[VPm[3]/fl,VPm[7]/fl,VPm[11]/fl],u0=[-fw[0]*fw[1],1-fw[1]*fw[1],-fw[2]*fw[1]],ul=Math.hypot(...u0),u=u0.map(v=>v/ul);
     const cl=pt=>{const c=xf(VPm,[...pt,1]);return[c[0]/c[3],c[1]/c[3],c[2]/c[3]];},f=cl([px,0,pz]),t=cl([px+u[0]*H,u[1]*H,pz+u[2]*H]);
     const hpx=Math.hypot((t[0]-f[0])*VW,(t[1]-f[1])*VH)/2,fd=cl([px-d[0]*.45,0,pz-d[2]*.45]);
     upv=[f[0],f[1],fd[2],1];szv=[hpx*S.FW/S.FH*2/VW,hpx*2/VH];
-    if(CAMP.taper){const wF=xf(VPm,[px,0,pz,1])[3],wH=xf(VPm,[px,H,pz,1])[3],ratio=wH>.01?wF/wH:1;
-      tpv=Math.max(.35,Math.min(3.2,1+(ratio-1)*CAMP.taper));S.ratio=ratio;S.tpv=tpv;}}
+    if(CAMP.taper){const dr=V=>{const a=xf(V,[px,0,pz,1])[3],b=xf(V,[px,H,pz,1])[3];return a>.05&&b>.05?a/b:1;},
+        ratio=dr(VPm),r0=BASE&&BASE.vp?dr(BASE.vp):ratio;
+      // the tuned look at this spot from the resting camera (strength × that view's real depth difference), then only the real 3D change on top
+      // as the camera moves in or out (×ratio/r0, unamplified): the strength scaling a zoomed-in ratio blew the head up to fill the screen
+      tpv=Math.max(.35,Math.min(3.2,Math.max(.35,1+(r0-1)*CAMP.taper)*ratio/r0));S.ratio=ratio;S.r0=r0;S.tpv=tpv;}
+    S.dbg=[f[1],t[1],hpx];}
   gl.useProgram(S.prog);gl.uniformMatrix4fv(S.uni.vp,false,VPm);gl.uniformMatrix4fv(S.uni.m,false,M);gl.uniform4fv(S.uni.up,upv);gl.uniform2fv(S.uni.sz,szv);gl.uniform1f(S.uni.tp,tpv);
   gl.uniform4fv(S.uni.fr,[col/S.COLS,row/S.ROWS,1/S.COLS,1/S.ROWS]);gl.uniform1f(S.uni.fl,flip);gl.uniform4fv(S.uni.tint,TINTV);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.uniform1i(S.uni.tex,0);
