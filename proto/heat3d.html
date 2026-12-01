@@ -602,7 +602,7 @@ const daysTxt=n=>n===1?'1 day':`${n} days`;
 
 // ============ 3D drawing (plain WebGL), with a flat 2D layer on top for labels and buttons ============
 const glc=document.getElementById('gl'),ov=document.getElementById('ov'),ox=ov.getContext('2d');
-const gl=glc.getContext('webgl',{antialias:true});
+const gl=glc.getContext('webgl',{antialias:true,stencil:true});
 let T=26,VW=1,VH=1,DPR=1,VPm=null,EYE=[0,0,0];
 const BH=2.3; // bench top height; one tile is one flat
 const wx=x=>x+.5-W/2,wz=y=>y+.5-H/2; // tile centre to world
@@ -703,7 +703,7 @@ function benchInto(s,cx0,cz0,w,h,col,solid){
   const gc=col.map(v=>v*(solid?.5:.74));for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(cx0-w/2+i,BH+.017,cz0),SC(.035,.012,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,cz0-h/2+j),SC(w,.012,.035)),gc);
   const rc=col.map(v=>v*.42);for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2-.03),BH+.03,cz0),SC(.1,.06,h+.04)),rc);s.add(GEO.box,MM(TR(cx0,BH+.03,cz0+e*(h/2-.03)),SC(w+.04,.06,.1)),rc);}}
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,RACKM,ENVM,SIGNM,TAGMS={},FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
+let STATIC,RACKM,ENVM,BENCHMS={},INCM,SIGNM,TAGMS={},FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
 // the staging rack: its frame stands full height from the start, but only the shelves you have are built (more come with upgrades)
 function buildRack(){const s=new Mesh();
   {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
@@ -758,12 +758,14 @@ function buildScene(){
     const x=W/2-.15;s.add(GEO.box,MM(TR(x,4.4+rise/2,(z0+zm)/2),RX(-ang),SC(.12,.12,len)),post,.3);s.add(GEO.box,MM(TR(x,4.4+rise/2,(zm+z1)/2),RX(ang),SC(.12,.12,len)),post,.3);
     s.add(GEO.box,MM(TR(x,4.4+rise/2,zm),SC(.1,rise,.1)),post,.3);}
   // benches: a slatted top on legs; the Incoming table is darker
-  const bench=(x0,y0,w,h,col,solid)=>benchInto(s,wx(x0)+(w-1)/2,wz(y0)+(h-1)/2,w,h,col,solid);
-  for(const b of BENCHES)bench(b.x0,b.y0,b.w,b.h,wood);
-  bench(INC.x0,INC.y0,INC.w,INC.h,INCWOOD,true);
-  {const x0=wx(INC.x0),z0=wz(INC.y0);s.add(GEO.sph2,MM(TR(x0+.6,BH+.05,z0+.8),SC(.75,.32,.6)),hx('#4a3526'));s.add(GEO.sph2,MM(TR(x0+1.1,BH+.02,z0+1.5),SC(.5,.18,.45)),hx('#53402e'));
+  // (each bench and the potting bench is its own mesh, so the 2D grower can be drawn in front of or behind each one as a whole)
+  const bench=(m,x0,y0,w,h,col,solid)=>benchInto(m,wx(x0)+(w-1)/2,wz(y0)+(h-1)/2,w,h,col,solid);
+  BENCHMS={};for(const b of BENCHES){const m=new Mesh();bench(m,b.x0,b.y0,b.w,b.h,wood);BENCHMS[b.id]=m.up();}
+  const im=new Mesh();bench(im,INC.x0,INC.y0,INC.w,INC.h,INCWOOD,true);
+  {const s=im,x0=wx(INC.x0),z0=wz(INC.y0);s.add(GEO.sph2,MM(TR(x0+.6,BH+.05,z0+.8),SC(.75,.32,.6)),hx('#4a3526'));s.add(GEO.sph2,MM(TR(x0+1.1,BH+.02,z0+1.5),SC(.5,.18,.45)),hx('#53402e'));
     for(const[dx,dz]of[[2.4,.3],[2.9,.6],[2.5,1.7]])for(let k=0;k<5;k++)s.add(cyl(.17,.22,.28,10,true),MM(TR(x0+dx,BH+.02+k*.07,z0+dz)),hx('#1c1f1d'),.3);
     s.add(GEO.box,MM(TR(x0+1.6,BH+.06,z0+.7),SC(.9,.12,.6)),hx('#2b2e2a'),.2);}
+  INCM=im.up();
   {const b=new Mesh();const M=I4(),wood=hx('#6e4f33');for(const lx of[-1.42,1.42]){b.add(GEO.box,MM(M,TR(lx,1.7,0),SC(.12,3.4,.12)),wood);b.add(GEO.box,MM(M,TR(lx,.03,0),SC(.14,.06,.9)),wood);}
     b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
     for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
@@ -1016,7 +1018,7 @@ function spriteInit(){const S=SPRITE,sh=(t,src)=>{const o=gl.createShader(t);gl.
   for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   S.shadow=new Mesh().add(cyl(1,1,.01,24,true),I4(),[0,0,0]).up();}
 // draws the grower; returns where carried flats ride (in the sprite's hands)
-function drawGrowerSprite(p,px,pz,now){const S=SPRITE;if(!S.prog)spriteInit();
+function drawGrowerSprite(p,px,pz,now,sorted){const S=SPRITE;if(!S.prog)spriteInit();
   const ang=Math.atan2(EYE[0]-px,EYE[2]-pz),rx=Math.cos(ang),rz=-Math.sin(ang); // the camera's right, along the floor
   // face left or right on screen by the way they walk; straight toward or away from the camera keeps the last facing
   if(p.path.length&&p.face!=null){const sd=Math.sin(p.face)*rx+Math.cos(p.face)*rz;if(sd>.2)p.sflip=0;else if(sd<-.2)p.sflip=1;}
@@ -1044,23 +1046,29 @@ function drawGrowerSprite(p,px,pz,now){const S=SPRITE;if(!S.prog)spriteInit();
   gl.useProgram(S.prog);gl.uniformMatrix4fv(S.uni.vp,false,VPm);gl.uniformMatrix4fv(S.uni.m,false,M);gl.uniform4fv(S.uni.up,upv);gl.uniform2fv(S.uni.sz,szv);gl.uniform1f(S.uni.tp,tpv);
   gl.uniform4fv(S.uni.fr,[col/S.COLS,row/S.ROWS,1/S.COLS,1/S.ROWS]);gl.uniform1f(S.uni.fl,flip);gl.uniform4fv(S.uni.tint,TINTV);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.uniform1i(S.uni.tex,0);
-  gl.bindBuffer(gl.ARRAY_BUFFER,S.buf);gl.enableVertexAttribArray(S.loc.q);gl.vertexAttribPointer(S.loc.q,2,gl.FLOAT,false,0,0);
-  gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(S.loc.q);gl.useProgram(PG);
+  const quad=()=>{gl.bindBuffer(gl.ARRAY_BUFFER,S.buf);gl.enableVertexAttribArray(S.loc.q);gl.vertexAttribPointer(S.loc.q,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.disableVertexAttribArray(S.loc.q);};
+  if(!sorted)quad();
+  else{// over the house where nothing sorted is in front (by depth at the feet), and over every object behind him (always); depth isn't written yet,
+    // so objects in front still cover him whole; afterwards depthPass() writes his depth where he still shows, for what's drawn later
+    gl.depthMask(false);gl.stencilFunc(gl.EQUAL,4,3);quad();gl.depthFunc(gl.ALWAYS);gl.stencilFunc(gl.EQUAL,5,3);quad();gl.depthFunc(gl.LESS);gl.depthMask(true);
+    S.depthPass=()=>{gl.useProgram(S.prog);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.colorMask(false,false,false,false);gl.depthFunc(gl.ALWAYS);gl.stencilFunc(gl.EQUAL,4,4);gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);
+      quad();gl.depthFunc(gl.LESS);gl.colorMask(true,true,true,true);gl.useProgram(PG);};}
+  gl.useProgram(PG);
   // the hands, held out on the side the grower faces, a little toward the camera so the flats sit in front of the figure
   const side=flip?-1:1,tx=Math.sin(ang),tz=Math.cos(ang);
   return[px+rx*side*.78+tx*.35,pz+rz*side*.78+tz*.35,2.4];} // just above bench height, where the hands are
 
 function draw(){
   if(!G||!VPm)return;camUpdate();const base=wxNow(),now=performance.now()/1000;
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);gl.uniform4fv(UNI.tint,[1,1,1,0]);// the warm or cool cast over the greenhouse while the heater-fan runs (a white-balance shift; overlays like outlines and the glow are left alone)
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);gl.uniform4fv(UNI.tint,[1,1,1,0]);// the warm or cool cast over the greenhouse while the heater-fan runs (a white-balance shift; overlays like outlines and the glow are left alone)
   {const ms=performance.now(),dt=G.lastDk?Math.min(.1,(ms-G.lastDk)/1000):0;G.lastDk=ms;const sg=segAt(G.t),f=sg.phase==='day'?(G.t-sg.d0)/(sg.d1-sg.d0):1,dusk=sg.phase==='day'?Math.max(0,(f-.82)/.18):0;
     G.dark+=((sg.phase==='night'?1:0)-G.dark)*Math.min(1,dt*1.6);const dk=POT?0:G.dark,du=POT?0:dusk*(1-dk);
     const sky=[[.86,.92,.94],[.98,.84,.7],[.1,.13,.25]],c=[0,1,2].map(i=>sky[0][i]+(sky[1][i]-sky[0][i])*du*.7+(sky[2][i]-sky[0][i])*dk);gl.clearColor(c[0],c[1],c[2],1);
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
     const tcol=G.tin<1?HVTINT[2]:HVTINT[1],ta=POT?0:TINT*Math.min(1,Math.abs(G.tin-1)),nm=[.38,.42,.62],dm=[1,.9,.8];
     TINTV=[0,1,2].map(i=>(1+(tcol[i]-1)*ta)*(1+(nm[i]-1)*dk)*(1+(dm[i]-1)*du)).concat([1]);gl.uniform4fv(UNI.tint,TINTV);}
   gl.disable(gl.BLEND);gl.depthMask(true);
-  if(!POT){if(ENVM)drawMesh(ENVM,I4());drawMesh(STATIC,I4());drawMesh(RACKM,I4());drawHeater();G.signSpots=signSpots();for(const sp of G.signSpots)drawMesh(SIGNM,MM(TR(sp.ex,0,sp.ez),RY(sp.ang)));}
+  if(!POT){if(ENVM)drawMesh(ENVM,I4());drawMesh(STATIC,I4());drawHeater();G.signSpots=signSpots();}
   const stageOf=o=>Math.min(5,Math.floor(Math.min(1,o.prog/o.need)*5.999));
   const leafT=o=>{const y=1-Math.max(0,Math.min(1,(o.health??100)/100));let t=[1+.6*y,1+.12*y,1-.85*y];
     if(o.state==='placed'&&o.trend<0&&o.cause==='cold'){const k=.5+.12*Math.sin(performance.now()/260);t=t.map((v,i)=>v+([2.6,1.65,3.6][i]-v)*k);}return t;};
@@ -1070,28 +1078,44 @@ function draw(){
     drawMesh(CELLM,M,{tray:trayOf(o)});drawMesh(SOILM,M);drawMesh(PLANTM,MM(M,SC(g*(1+.14*wilt),g*(1-.45*wilt),g*(1+.14*wilt))),{bloom:bd,leaf:leafT(o)});};
   if(performance.now()-COVT>200){COV=coverage();COVT=performance.now();}boardLayout();
   if(POT){drawPot(now,pot1);drawPSlip();potOverlay(now);return;}
-  for(const o of placed()){const st=stageOf(o),lt=leafT(o),bc=hx(crop(o).col);for(const[x,y]of o.cells)pot1(TR(wx(x),BH,wz(y)),o);const tg=tagSpot(o);drawMesh(TAGMS[gradeOf(Math.max(0,Math.min(100,o.health??100)))],MM(TR(tg.x,BH,tg.z),RY(tg.ang)));}
-  // each order reads as one group: a line in the crop's colour around its outline on the bench, and one plant tag in a corner
-  for(const o of placed()){const col=hx(crop(o).col),ov={over:[...col,1]};
+  const drawOrder=o=>{for(const[x,y]of o.cells)pot1(TR(wx(x),BH,wz(y)),o);const tg=tagSpot(o);drawMesh(TAGMS[gradeOf(Math.max(0,Math.min(100,o.health??100)))],MM(TR(tg.x,BH,tg.z),RY(tg.ang)));
+    // each order reads as one group: a line in the crop's colour around its outline on the bench, and one plant tag in a corner
+    const col=hx(crop(o).col),ov={over:[...col,1]};
     if(!o.fresh)tileOutline(o.cells,col,BH+.33,.06);
     const[tx,ty]=o.cells.slice().sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0],sx=wx(tx)+.34,sz=wz(ty)+.34;
     drawMesh(CUBE,MM(TR(sx,BH+.32,sz),SC(.045,.64,.025)),{over:[.95,.95,.92,1]});
-    drawMesh(CUBE,MM(TR(sx,BH+.6,sz),RY(.7),SC(.2,.22,.03)),ov);}
+    drawMesh(CUBE,MM(TR(sx,BH+.6,sz),RY(.7),SC(.2,.22,.03)),ov);};
+  const onBench=(o,b)=>{const[x,y]=o.cells[0];return x>=b.x0&&x<b.x0+b.w&&y>=b.y0&&y<b.y0+b.h;};
+  // flats waiting on the staging rack
+  const drawStaged=()=>{const t=LOAD.tiles,xs=t.map(c=>c[0]),ys=t.map(c=>c[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,along=h>=w,L=Math.max(w,h),per=SHELF_N;
+    const fr=-(along?(cx>0?1:-1):(cz>0?1:-1))*.12; // nudge flats toward the open face of the rack
+    G.stage.forEach((f,i)=>{const tier=shelves()-1-Math.floor(i/per),k=i%per,off=(k-(per-1)/2)*L/per,sc=.34,sh=f.shape,[sw,shh]=dims(sh);
+      for(const[a,b]of sh){const la=(a-(sw-1)/2)*sc,lb=(b-(shh-1)/2)*sc;pot1(MM(TR(cx+(along?fr+la:off+la),STAGE_Y[Math.max(0,tier)],cz+(along?off+lb:fr+lb)),SC(sc,sc,sc)),f);}});};
+  const rectOf=cells=>{const xs=cells.map(c=>wx(c[0])),zs=cells.map(c=>wz(c[1]));return[Math.min(...xs)-.5,Math.min(...zs)-.5,Math.max(...xs)+.5,Math.max(...zs)+.5];};
+  const OBJS=[...BENCHES.map(b=>({rect:rectOf([[b.x0,b.y0],[b.x0+b.w-1,b.y0+b.h-1]]),draw:()=>{drawMesh(BENCHMS[b.id],I4());for(const sp of G.signSpots)if(sp.b===b)drawMesh(SIGNM,MM(TR(sp.ex,0,sp.ez),RY(sp.ang)));for(const o of placed())if(onBench(o,b))drawOrder(o);}})),
+    {rect:rectOf([[INC.x0,INC.y0],[INC.x0+INC.w-1,INC.y0+INC.h-1]]),draw:()=>drawMesh(INCM,I4())},
+    {rect:rectOf(LOAD.tiles),draw:()=>{drawMesh(RACKM,I4());drawStaged();}}];
+  for(const o of placed())if(!BENCHES.some(b=>onBench(o,b)))drawOrder(o);
   // the grower faces the way they walk, bobbing a little; carried flats ride in front of them in the order's shape
   const p=G.pl,px=wx(p.x),pz=wz(p.y);if(lastPos){const dx=px-lastPos[0],dz=pz-lastPos[1];if(Math.hypot(dx,dz)>.001)p.face=Math.atan2(dx,dz);}lastPos=[px,pz];
   const face=p.face||Math.PI,bob=p.path.length?Math.abs(Math.sin(now*12))*.06:0;
   // the grower: a flat 2D sprite facing the camera (the placeholder test), or the 3D figure (🎥 panel: Grower 2D / 3D)
+  // The upright sprite is sorted against each bench, the potting bench and the rack as a whole, by where its feet are (Josh, Nov 30):
+  // an object whose nearest point is in front of the feet is drawn over the grower; one behind them is drawn under him, never through him.
+  // Walls, posts, the floor and the truck still go by depth at the feet. (Stencil: 0 the house, 1 an object behind him; +4 where he's drawn; 8 an object in front.)
   let hx0=px,hz0=pz,hy=2.15+bob;
-  if(!p.away){if(SPRITE.on){const h=drawGrowerSprite(p,px,pz,now);hx0=h[0];hz0=h[1];hy=h[2];}else drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));}
+  const sorted=SPRITE.on&&SPRITE.mode==='up'&&!p.away;
+  if(!sorted)OBJS.forEach(o=>o.draw());
+  else{const dl=Math.hypot(px-EYE[0],pz-EYE[2]),dhx=(px-EYE[0])/dl,dhz=(pz-EYE[2])/dl;
+    const inFront=o=>{const[x0,z0,x1,z1]=o.rect,cx=Math.max(x0,Math.min(x1,px)),cz=Math.max(z0,Math.min(z1,pz));return(px-cx)*dhx+(pz-cz)*dhz>1e-6;};
+    gl.enable(gl.STENCIL_TEST);gl.stencilMask(0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);gl.stencilFunc(gl.ALWAYS,1,0xff);
+    G.sortFront=OBJS.filter(inFront);for(const o of OBJS)if(!G.sortFront.includes(o))o.draw();
+    gl.stencilFunc(gl.ALWAYS,0,0xff);}
+  if(!p.away){if(SPRITE.on){const h=drawGrowerSprite(p,px,pz,now,sorted);hx0=h[0];hz0=h[1];hy=h[2];}else drawMesh(PERSON,MM(TR(px,bob,pz),RY(face),SC(1.7,1.7,1.7)));}
+  if(sorted){gl.stencilFunc(gl.ALWAYS,8,0xff);G.sortFront.forEach(o=>o.draw());SPRITE.depthPass();gl.disable(gl.STENCIL_TEST);}
   // the stack in the grower's arms, each flat in its own shape, the top one as it would be set down
   if(!p.away)G.stack.forEach((o,i)=>{const sh=i===G.stack.length-1&&G.carry?G.carry.shape:o.shape,[w,h]=dims(sh),st=stageOf(o),sc=.38;
     for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=(SPRITE.on?0:.95)+(b-(h-1)/2)*sc*1.02;pot1(MM(TR(hx0,hy+i*.5,hz0),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),o);}});
-  // flats waiting on the load-out cart
-  const stOf=stageOf;
-  {const t=LOAD.tiles,xs=t.map(c=>c[0]),ys=t.map(c=>c[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,along=h>=w,L=Math.max(w,h),per=SHELF_N;
-    const fr=-(along?(cx>0?1:-1):(cz>0?1:-1))*.12; // nudge flats toward the open face of the rack
-    G.stage.forEach((f,i)=>{const tier=shelves()-1-Math.floor(i/per),k=i%per,off=(k-(per-1)/2)*L/per,sc=.34,sh=f.shape,[sw,shh]=dims(sh);
-      for(const[a,b]of sh){const la=(a-(sw-1)/2)*sc,lb=(b-(shh-1)/2)*sc;pot1(MM(TR(cx+(along?fr+la:off+la),STAGE_Y[Math.max(0,tier)],cz+(along?off+lb:fr+lb)),SC(sc,sc,sc)),f);}});}
   // the truck drives in, waits at the door, and drives off
   if(!POT){const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
     if(TV.tr){if(!TV.leaving)TV.x=Math.min(0,TV.x+dt*Math.max(1.5,Math.min(16,-TV.x*1.6)));else{TV.x+=dt*(3+TV.x*1.4);if(TV.x>28){TV.tr=null;TV.leaving=0;}}
