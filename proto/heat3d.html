@@ -850,8 +850,8 @@ function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of ce
 const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1];
 // ?syaw= ?spitch= ?sfov= ?sroll= (degrees), ?szoom= ?spx= ?spz= try other camera settings
 // the cozy view's camera, as Josh set it with the tuner (on a 390×632 phone screen)
-const CAM0={yaw:54,pitch:44,fov:65,roll:-5,zoom:1.33,px:-1.4,pz:3.1};
-const CAMP={yaw:num('syaw',CAM0.yaw),pitch:num('spitch',CAM0.pitch),fov:num('sfov',CAM0.fov),roll:num('sroll',CAM0.roll),zoom:num('szoom',CAM0.zoom),px:num('spx',CAM0.px),pz:num('spz',CAM0.pz)};
+const CAM0={yaw:54,pitch:44,fov:65,roll:-5,zoom:1.33,px:-1.4,pz:3.1,taper:1};
+const CAMP={yaw:num('syaw',CAM0.yaw),pitch:num('spitch',CAM0.pitch),fov:num('sfov',CAM0.fov),roll:num('sroll',CAM0.roll),zoom:num('szoom',CAM0.zoom),px:num('spx',CAM0.px),pz:num('spz',CAM0.pz),taper:num('staper',CAM0.taper)};
 function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,yaw=CAMP.yaw*D2R,dir=[-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)],tgt=[0,BH*.6,0];
   // framed on what you play with (bench slots, the potting bench, the rack), letting the glass corners run off screen
   const cont=[];{const add=(x0,y0,w,h)=>{for(const[x,y]of[[x0,y0],[x0+w,y0],[x0,y0+h],[x0+w,y0+h]])for(const yy of[BH*.5,BH+.7])cont.push([x-W/2,yy,y-H/2]);};
@@ -1004,12 +1004,12 @@ function makeGrowerSheet(){const{FW,FH,COLS,ROWS}=SPRITE,cv=document.createEleme
   return cv;}
 function spriteInit(){const S=SPRITE,sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;};
   S.prog=gl.createProgram();
-  gl.attachShader(S.prog,sh(gl.VERTEX_SHADER,`attribute vec2 q;uniform mat4 vp,m;uniform vec4 fr,up;uniform vec2 sz;uniform float fl;varying vec2 vUV;
+  gl.attachShader(S.prog,sh(gl.VERTEX_SHADER,`attribute vec2 q;uniform mat4 vp,m;uniform vec4 fr,up;uniform vec2 sz;uniform float fl,tp;varying vec2 vUV;
     void main(){float u=q.x+.5;if(fl>.5)u=1.-u;vUV=fr.xy+vec2(u,1.-q.y)*fr.zw;
-      if(up.w>.5)gl_Position=vec4(up.x+q.x*sz.x,up.y+q.y*sz.y,up.z,1.);else gl_Position=vp*m*vec4(q,0.,1.);}`));
+      if(up.w>.5){float w=mix(1.,1./tp,q.y);gl_Position=vec4(up.x+q.x*sz.x*mix(1.,tp,q.y),up.y+q.y*sz.y,up.z,1.)*w;}else gl_Position=vp*m*vec4(q,0.,1.);}`));
   gl.attachShader(S.prog,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D tex;uniform vec4 tint;varying vec2 vUV;
     void main(){vec4 c=texture2D(tex,vUV);if(c.a<.5)discard;vec3 col=c.rgb*mix(vec3(1.),tint.rgb,tint.a)*.96;gl_FragColor=vec4(pow(col,vec3(.93)),1.);}`));
-  gl.linkProgram(S.prog);S.loc.q=gl.getAttribLocation(S.prog,'q');for(const u of['vp','m','fr','fl','tex','tint','up','sz'])S.uni[u]=gl.getUniformLocation(S.prog,u);
+  gl.linkProgram(S.prog);S.loc.q=gl.getAttribLocation(S.prog,'q');for(const u of['vp','m','fr','fl','tex','tint','up','sz','tp'])S.uni[u]=gl.getUniformLocation(S.prog,u);
   S.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,0,.5,0,.5,1,-.5,0,.5,1,-.5,1]),gl.STATIC_DRAW);
   S.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeGrowerSheet());gl.generateMipmap(gl.TEXTURE_2D);
@@ -1030,13 +1030,18 @@ function drawGrowerSprite(p,px,pz,now){const S=SPRITE;if(!S.prog)spriteInit();
   const H=S.H,W=H*S.FW/S.FH,M=MM(TR(px,0,pz),RY(ang),SC(W,H,1));
   // upright: the feet's point on screen; the height a figure H tall would have there, measured square-on to the camera (so not squashed by looking down);
   // the whole figure at the depth of a point a little in front of the feet (so it doesn't sink into the floor)
-  let upv=[0,0,0,0],szv=[0,0];
+  // taper (🎥 Taper): the head drawn narrower than the feet, as much as the floor itself shrinks between the feet and the spot on the floor
+  // that shows at the head's height on screen, so it's strong near the front of the house and slight at the back (0 = none, 1 = matched to the floor)
+  let upv=[0,0,0,0],szv=[0,0],tpv=1;
   if(S.mode==='up'){const dx=px-EYE[0],dy=-EYE[1],dz=pz-EYE[2],dl=Math.hypot(dx,dy,dz),d=[dx/dl,dy/dl,dz/dl];
     let r=[-d[2],0,d[0]];const rl=Math.hypot(r[0],r[2]);r=[r[0]/rl,0,r[2]/rl];const u=[r[1]*d[2]-r[2]*d[1],r[2]*d[0]-r[0]*d[2],r[0]*d[1]-r[1]*d[0]];
     const cl=pt=>{const c=xf(VPm,[...pt,1]);return[c[0]/c[3],c[1]/c[3],c[2]/c[3]];},f=cl([px,0,pz]),t=cl([px+u[0]*H,u[1]*H,pz+u[2]*H]);
     const hpx=Math.hypot((t[0]-f[0])*VW,(t[1]-f[1])*VH)/2,fd=cl([px-d[0]*.45,0,pz-d[2]*.45]);
-    upv=[f[0],f[1],fd[2],1];szv=[hpx*S.FW/S.FH*2/VW,hpx*2/VH];}
-  gl.useProgram(S.prog);gl.uniformMatrix4fv(S.uni.vp,false,VPm);gl.uniformMatrix4fv(S.uni.m,false,M);gl.uniform4fv(S.uni.up,upv);gl.uniform2fv(S.uni.sz,szv);
+    upv=[f[0],f[1],fd[2],1];szv=[hpx*S.FW/S.FH*2/VW,hpx*2/VH];
+    if(CAMP.taper>0){const hl=Math.hypot(d[0],d[2]),hx=d[0]/hl,hz=d[2]/hl,wid=(x,z)=>{const a=cl([x,0,z]),b=cl([x+r[0],0,z+r[2]]);return Math.hypot((b[0]-a[0])*VW,(b[1]-a[1])*VH);};
+      let lo=0,hi=60;for(let i=0;i<22;i++){const mid=(lo+hi)/2,y=cl([px+hx*mid,0,pz+hz*mid])[1];if(y<t[1])lo=mid;else hi=mid;}
+      const ratio=wid(px+hx*lo,pz+hz*lo)/wid(px,pz);tpv=Math.max(.35,Math.min(1.3,1-(1-ratio)*CAMP.taper));}}
+  gl.useProgram(S.prog);gl.uniformMatrix4fv(S.uni.vp,false,VPm);gl.uniformMatrix4fv(S.uni.m,false,M);gl.uniform4fv(S.uni.up,upv);gl.uniform2fv(S.uni.sz,szv);gl.uniform1f(S.uni.tp,tpv);
   gl.uniform4fv(S.uni.fr,[col/S.COLS,row/S.ROWS,1/S.COLS,1/S.ROWS]);gl.uniform1f(S.uni.fl,flip);gl.uniform4fv(S.uni.tint,TINTV);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.uniform1i(S.uni.tex,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,S.buf);gl.enableVertexAttribArray(S.loc.q);gl.vertexAttribPointer(S.loc.q,2,gl.FLOAT,false,0,0);
@@ -1789,12 +1794,12 @@ function initPotUI(){
 
 // ============ camera tuner: sliders, drag to pan, pinch to zoom, settings to copy ============
 const TUNE={open:false,ptrs:new Map(),pan:null,pinch:null};
-const TROWS=[['yaw','Turn',0,90,1,'°'],['pitch','Down',10,85,1,'°'],['fov','Lens',8,110,1,'°'],['roll','Tilt',-60,60,1,'°'],['zoom','Zoom',.4,3,.01,'×']];
+const TROWS=[['yaw','Turn',0,90,1,'°'],['pitch','Down',10,85,1,'°'],['fov','Lens',8,110,1,'°'],['roll','Tilt',-60,60,1,'°'],['zoom','Zoom',.4,3,.01,'×'],['taper','Taper',0,2,.05,'×']];
 const tuneOn=()=>true;
 function camRefresh(){isoCam();const a=proj(1,BH,0),b=proj(0,BH,0);if(a&&b)T=Math.max(14,Math.hypot(a[0]-b[0],a[1]-b[1]));tuneOut();draw();}
-function tuneSettings(){const r=v=>Math.round(v*100)/100;return`syaw=${r(CAMP.yaw)}&spitch=${r(CAMP.pitch)}&sfov=${r(CAMP.fov)}&sroll=${r(CAMP.roll)}&szoom=${r(CAMP.zoom)}&spx=${r(CAMP.px)}&spz=${r(CAMP.pz)}`;}
+function tuneSettings(){const r=v=>Math.round(v*100)/100;return`syaw=${r(CAMP.yaw)}&spitch=${r(CAMP.pitch)}&sfov=${r(CAMP.fov)}&sroll=${r(CAMP.roll)}&szoom=${r(CAMP.zoom)}&spx=${r(CAMP.px)}&spz=${r(CAMP.pz)}&staper=${r(CAMP.taper)}`;}
 function tuneOut(){if(!TUNE.open)return;$('tuneo').textContent=`${tuneSettings()} · screen ${Math.round(VW)}×${Math.round(VH)}`;
-  for(const[k]of TROWS){const i=$('tr_'+k),v=$('tv_'+k);if(i&&document.activeElement!==i)i.value=CAMP[k];if(v)v.textContent=(k==='zoom'?CAMP[k].toFixed(2):Math.round(CAMP[k]))+TROWS.find(r=>r[0]===k)[5];}}
+  for(const[k]of TROWS){const i=$('tr_'+k),v=$('tv_'+k);if(i&&document.activeElement!==i)i.value=CAMP[k];if(v)v.textContent=(k==='zoom'||k==='taper'?CAMP[k].toFixed(2):Math.round(CAMP[k]))+TROWS.find(r=>r[0]===k)[5];}}
 function initTune(){if(!tuneOn())return;$('tuneb').hidden=false;
   $('tuner').innerHTML=TROWS.map(([k,l,a,b,st])=>`<div class="r"><span>${l}</span><input type="range" id="tr_${k}" min="${a}" max="${b}" step="${st}" value="${CAMP[k]}"><span class="v" id="tv_${k}"></span></div>`).join('');
   for(const[k]of TROWS)$('tr_'+k).addEventListener('input',e=>{CAMP[k]=+e.target.value;camRefresh();});
