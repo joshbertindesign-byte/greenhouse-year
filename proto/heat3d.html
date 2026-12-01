@@ -1716,7 +1716,7 @@ function potFits(){const yw=num('pyaw',-9)*Math.PI/180,tl=PL.tilt-num('pdown',.0
     for(;d<300;d+=.25){const vp=vpAt(d);if(pts.every(p=>{const c=xf(vp,[...p,1]),x=c[0]/c[3],y=c[1]/c[3];return Math.abs(x)<num('pfitx',1.08)&&y<1-top&&y>-1+bot;}))break;}
     const vp=vpAt(d);let y0=1,y1=-1;for(const p of pts){const c=xf(vp,[...p,1]),y=c[1]/c[3];y0=Math.min(y0,y);y1=Math.max(y1,y);}
     return{d,ty:anchor==='top'?(1-top)-y1:anchor?(-1+bot)-y0:((1-top)+(-1+bot))/2-(y0+y1)/2};};
-  POT.cam={tgt,dir,Pm,fits:[fitOf(bench,true,topShelf),fitOf(all,'top',topAll)]};}
+  POT.cam={tgt,dir,Pm,fits:[fitOf(bench,true,topShelf),fitOf(all,true,topAll)]};}
 function potCam(){const c=POT.cam;POT.view+=(POT.viewTo-POT.view)*.2;const v=Math.max(0,Math.min(1,POT.view)),e=v*v*(3-2*v),f=c.fits,d=f[0].d+(f[1].d-f[0].d)*e,ty=f[0].ty+(f[1].ty-f[0].ty)*e;
   EYE=c.tgt.map((w,i)=>w+c.dir[i]*d);const Tm=I4();Tm[13]=ty;VPm=mul(Tm,mul(c.Pm,look(EYE,c.tgt,[0,1,0])));}
 // the point on a level plane under a screen point
@@ -1842,7 +1842,7 @@ let pclipBig=false;function setPClip(b){pclipBig=b;$('pclip').classList.toggle('
 const PPW=480,PPH=620,ppcv=document.createElement('canvas');ppcv.width=PPW;ppcv.height=PPH;const ppx=ppcv.getContext('2d');
 const PS={t:0,last:0,drawn:0,M:null,tex:null,hits:[]};
 function psLayout(big){const Hb=Math.min(VH*.8,VW*.9*1.36),Hr=Math.max(250,Math.min(340,VH*.44)),Wr=Hr/1.36;
-  return big?{Hp:Hb,cx:VW/2,cy:VH/2,rz:.02}:{Hp:Hr,cx:VW-Wr*.4,cy:VH-Hr*.3,rz:.1};}
+  return big?{Hp:Hb,cx:VW/2,cy:VH/2,rz:.02}:{Hp:Hr,cx:VW-Wr*.4,cy:VH-Hr*num('pcliprest',.02),rz:.1};}
 function psMatrix(){const e=easeO(PS.t),a=psLayout(false),b=psLayout(true),L={Hp:a.Hp+(b.Hp-a.Hp)*e,cx:a.cx+(b.cx-a.cx)*e,cy:a.cy+(b.cy-a.cy)*e,rz:a.rz+(b.rz-a.rz)*e};
   const d=3,ppu=VH/(2*d*Math.tan(CFOV/2)),sc=L.Hp/ppu/1.36;return MM(TR((L.cx-VW/2)/ppu,(VH/2-L.cy)/ppu,-d),RZ(L.rz),RX(-.1),SC(sc,sc,sc));}
 // the sheet: tabs along the top (one per order, coloured by urgency; a gold speech bubble on a trade), the slip below, and the flip row
