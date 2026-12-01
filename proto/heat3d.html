@@ -902,7 +902,7 @@ function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of ce
 const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1];
 // ?syaw= ?spitch= ?sfov= ?sroll= (degrees), ?szoom= ?spx= ?spz= try other camera settings
 // the cozy view's camera, as Josh set it with the tuner (on a 390×632 phone screen)
-const CAM0={yaw:54,pitch:44,fov:65,roll:-5,zoom:1.33,px:-1.4,pz:3.1,taper:-2};
+const CAM0={yaw:54,pitch:44,fov:65,roll:-5,zoom:1.33,px:-1.4,pz:3.1,taper:-4};
 const CAMP={yaw:num('syaw',CAM0.yaw),pitch:num('spitch',CAM0.pitch),fov:num('sfov',CAM0.fov),roll:num('sroll',CAM0.roll),zoom:num('szoom',CAM0.zoom),px:num('spx',CAM0.px),pz:num('spz',CAM0.pz),taper:num('staper',CAM0.taper)};
 function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,yaw=CAMP.yaw*D2R,dir=[-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)],tgt=[0,BH*.6,0];
   // framed on what you play with (bench slots, the potting bench, the rack), letting the glass corners run off screen
@@ -916,8 +916,24 @@ function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,y
   // then the tuner's zoom (closer or farther than that fit) and pan (sliding the point looked at across the floor)
   {let y0=1,y1=-1;for(const c of corners){const q=xf(VPm,[...c,1]);y0=Math.min(y0,q[1]/q[3]);y1=Math.max(y1,q[1]/q[3]);}const Tm=I4();Tm[13]=-(y0+y1)/2;
     const t2=[tgt[0]+CAMP.px,tgt[1],tgt[2]+CAMP.pz],d2=hi/Math.max(.1,CAMP.zoom);EYE=t2.map((v,i)=>v+dir[i]*d2);
-    VPm=mul(Tm,mul(persp(fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(RL,look(EYE,t2,[0,1,0]))));}
+    VPm=mul(Tm,mul(persp(fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(RL,look(EYE,t2,[0,1,0]))));CAMK={dir,tgt,hi,fov,RL,Tm};}
   BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};}
+// ============ a light camera engine (Josh, Nov 30): small, slow moves on top of the tuned view, nothing jarring ============
+// A customer's pickup or the supplier's truck pulling in: the view eases out a little and slides toward the bay to show it, holds a moment
+// after it parks, and eases back. Nightfall (the grower goes home): the view eases out a touch; morning: back in.
+// Off while the camera tuner is open. The moves: CE.zoom multiplies the tuned zoom; CE.px/CE.pz slide the point looked at.
+let CAMK=null;const CE={zoom:1,px:0,pz:0,last:0,tr:null,parkT:0},CE_TRUCK={zoom:.84,px:-.4,pz:1.5,hold:2200},CE_NIGHT={zoom:.9},CE_TAU=.7;
+function camEngine(){const ms=performance.now(),dt=CE.last?Math.min(.1,(ms-CE.last)/1000):0;CE.last=ms;
+  // which truck is coming in (a customer's first, then the supplier's), and whether we're still showing it
+  const tv=TV.tr&&!TV.leaving?{key:TV.tr,x:TV.x}:DV&&DV.phase!=='out'?{key:DV,x:DV.x}:null;
+  if(tv&&tv.key!==CE.tr){CE.tr=tv.key;CE.parkT=0;}if(tv&&tv.x>-.05&&!CE.parkT)CE.parkT=ms;
+  const showTruck=!!tv&&(!CE.parkT||ms-CE.parkT<CE_TRUCK.hold),night=G&&G.dark>.5;
+  const tz=Math.min(showTruck?CE_TRUCK.zoom:1,night?CE_NIGHT.zoom:1),tpx=showTruck?CE_TRUCK.px:0,tpz=showTruck?CE_TRUCK.pz:0,k=1-Math.exp(-dt/CE_TAU);
+  CE.zoom+=(tz-CE.zoom)*k;CE.px+=(tpx-CE.px)*k;CE.pz+=(tpz-CE.pz)*k;
+  if(TUNE.open||!CAMK)return false;if(Math.abs(CE.zoom-1)<.001&&Math.abs(CE.px)<.002&&Math.abs(CE.pz)<.002)return false;
+  const K=CAMK,t2=[K.tgt[0]+CAMP.px+CE.px,K.tgt[1],K.tgt[2]+CAMP.pz+CE.pz],d2=K.hi/Math.max(.1,CAMP.zoom*CE.zoom);EYE=t2.map((v,i)=>v+K.dir[i]*d2);
+  VPm=mul(K.Tm,mul(persp(K.fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(K.RL,look(EYE,t2,[0,1,0]))));return true;}
+const camEngineBusy=()=>Math.abs(CE.zoom-1)>.001||Math.abs(CE.px)>.002||Math.abs(CE.pz)>.002;
 function isoCam(){sideCam();}
 // ---- zooming in on the order board ----
 let BASE=null;const ZM={t:0,want:0,last:0};
@@ -926,7 +942,7 @@ function zoomOut(){if(!ZM.want)return;ZM.want=0;hideBub();for(const o of G.board
 const zoomBusy=()=>ZM.t!==ZM.want||(ZM.t>0&&Math.abs((ZM.s||0)-(CLIP.want&&VW/VH>1.05?1:0))>.002);
 function camUpdate(){if(POT){potCam();return;}const ms=performance.now(),dt=ZM.last?Math.min(.1,(ms-ZM.last)/1000):0;ZM.last=ms;
   if(ZM.t<ZM.want)ZM.t=Math.min(1,ZM.t+dt/.45);else if(ZM.t>ZM.want)ZM.t=Math.max(0,ZM.t-dt/.4);
-  if(!BASE)return;if(ZM.t<=0){VPm=BASE.vp;EYE=BASE.eye;return;}
+  if(!BASE)return;if(ZM.t<=0){if(!camEngine()){VPm=BASE.vp;EYE=BASE.eye;}return;}
   // close up: square on to the cork, filling the screen with a little margin
   const M=boardM(),c=xf(M,[0,2.35,0,1]),nr=xf(M,[0,0,1,0]),up0=xf(M,[0,1,0,0]),nl=Math.hypot(nr[0],nr[1],nr[2]),n=[nr[0]/nl,nr[1]/nl,nr[2]/nl],ul=Math.hypot(up0[0],up0[1],up0[2]),up=[up0[0]/ul,up0[1]/ul,up0[2]/ul];
   const F=.6,tn=Math.tan(F/2),a=VW/VH,bw=3.1*1.2,bh=2.14*1.2,d=Math.max(bh/2*1.12/tn,bw/2*1.08/(tn*a));
@@ -2247,7 +2263,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
       // dusk waits for the grower to finish what they're doing: the clock holds just before night until then
       {const sg=segAt(G.t);if(sg.phase==='day'&&G.t+st>=sg.d1&&growerBusy())st=Math.max(0,sg.d1-1e-4-G.t);}
       const nb=nextBeat();if(nb&&G.t+st>=beatT(nb)){tick(Math.max(0,beatT(nb)-G.t));openBeat(nb);}else tick(st);}if(G.phase==='week'){hudLive();fc();draw();}}
-  else if(G&&(POT||TUNE.open||TDIAL.open||TDIAL.t>0||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
+  else if(G&&(POT||TUNE.open||TDIAL.open||TDIAL.t>0||camEngineBusy()||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
