@@ -850,7 +850,7 @@ function cellsBox(cells,h){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of ce
 const ortho=(l,r,b,t,n,f)=>[2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1];
 // ?syaw= ?spitch= ?sfov= ?sroll= (degrees), ?szoom= ?spx= ?spz= try other camera settings
 // the cozy view's camera, as Josh set it with the tuner (on a 390×632 phone screen)
-const CAM0={yaw:54,pitch:44,fov:65,roll:-5,zoom:1.33,px:-1.4,pz:3.1,taper:1};
+const CAM0={yaw:54,pitch:44,fov:65,roll:-5,zoom:1.33,px:-1.4,pz:3.1,taper:-2};
 const CAMP={yaw:num('syaw',CAM0.yaw),pitch:num('spitch',CAM0.pitch),fov:num('sfov',CAM0.fov),roll:num('sroll',CAM0.roll),zoom:num('szoom',CAM0.zoom),px:num('spx',CAM0.px),pz:num('spz',CAM0.pz),taper:num('staper',CAM0.taper)};
 function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,yaw=CAMP.yaw*D2R,dir=[-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)],tgt=[0,BH*.6,0];
   // framed on what you play with (bench slots, the potting bench, the rack), letting the glass corners run off screen
@@ -1038,9 +1038,9 @@ function drawGrowerSprite(p,px,pz,now){const S=SPRITE;if(!S.prog)spriteInit();
     const cl=pt=>{const c=xf(VPm,[...pt,1]);return[c[0]/c[3],c[1]/c[3],c[2]/c[3]];},f=cl([px,0,pz]),t=cl([px+u[0]*H,u[1]*H,pz+u[2]*H]);
     const hpx=Math.hypot((t[0]-f[0])*VW,(t[1]-f[1])*VH)/2,fd=cl([px-d[0]*.45,0,pz-d[2]*.45]);
     upv=[f[0],f[1],fd[2],1];szv=[hpx*S.FW/S.FH*2/VW,hpx*2/VH];
-    if(CAMP.taper>0){const hl=Math.hypot(d[0],d[2]),hx=d[0]/hl,hz=d[2]/hl,wid=(x,z)=>{const a=cl([x,0,z]),b=cl([x+r[0],0,z+r[2]]);return Math.hypot((b[0]-a[0])*VW,(b[1]-a[1])*VH);};
+    if(CAMP.taper){const hl=Math.hypot(d[0],d[2]),hx=d[0]/hl,hz=d[2]/hl,wid=(x,z)=>{const a=cl([x,0,z]),b=cl([x+r[0],0,z+r[2]]);return Math.hypot((b[0]-a[0])*VW,(b[1]-a[1])*VH);};
       let lo=0,hi=60;for(let i=0;i<22;i++){const mid=(lo+hi)/2,y=cl([px+hx*mid,0,pz+hz*mid])[1];if(y<t[1])lo=mid;else hi=mid;}
-      const ratio=wid(px+hx*lo,pz+hz*lo)/wid(px,pz);tpv=Math.max(.35,Math.min(1.3,1-(1-ratio)*CAMP.taper));}}
+      const ratio=wid(px+hx*lo,pz+hz*lo)/wid(px,pz);tpv=Math.max(.35,Math.min(3,1-(1-ratio)*CAMP.taper));S.ratio=ratio;}}
   gl.useProgram(S.prog);gl.uniformMatrix4fv(S.uni.vp,false,VPm);gl.uniformMatrix4fv(S.uni.m,false,M);gl.uniform4fv(S.uni.up,upv);gl.uniform2fv(S.uni.sz,szv);gl.uniform1f(S.uni.tp,tpv);
   gl.uniform4fv(S.uni.fr,[col/S.COLS,row/S.ROWS,1/S.COLS,1/S.ROWS]);gl.uniform1f(S.uni.fl,flip);gl.uniform4fv(S.uni.tint,TINTV);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex);gl.uniform1i(S.uni.tex,0);
@@ -1794,7 +1794,7 @@ function initPotUI(){
 
 // ============ camera tuner: sliders, drag to pan, pinch to zoom, settings to copy ============
 const TUNE={open:false,ptrs:new Map(),pan:null,pinch:null};
-const TROWS=[['yaw','Turn',0,90,1,'°'],['pitch','Down',10,85,1,'°'],['fov','Lens',8,110,1,'°'],['roll','Tilt',-60,60,1,'°'],['zoom','Zoom',.4,3,.01,'×'],['taper','Taper',0,2,.05,'×']];
+const TROWS=[['yaw','Turn',0,90,1,'°'],['pitch','Down',10,85,1,'°'],['fov','Lens',8,110,1,'°'],['roll','Tilt',-60,60,1,'°'],['zoom','Zoom',.4,3,.01,'×'],['taper','Taper',-6,2,.1,'×']];
 const tuneOn=()=>true;
 function camRefresh(){isoCam();const a=proj(1,BH,0),b=proj(0,BH,0);if(a&&b)T=Math.max(14,Math.hypot(a[0]-b[0],a[1]-b[1]));tuneOut();draw();}
 function tuneSettings(){const r=v=>Math.round(v*100)/100;return`syaw=${r(CAMP.yaw)}&spitch=${r(CAMP.pitch)}&sfov=${r(CAMP.fov)}&sroll=${r(CAMP.roll)}&szoom=${r(CAMP.zoom)}&spx=${r(CAMP.px)}&spz=${r(CAMP.pz)}&staper=${r(CAMP.taper)}`;}
