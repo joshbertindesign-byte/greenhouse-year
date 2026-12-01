@@ -440,7 +440,7 @@ const isNight=()=>!!G&&segAt(G.t).phase==='night';
 const outOf=s=>s.phase==='day'?(s.type==='cold'?0:s.type==='sunny'?2:1):(s.cold?0:1);
 // how many game days pass per real second right now (daylight is slower than night)
 const dayRate=()=>isNight()?(1-DAYF)/NIGHT_REAL:DAYF/DAY_REAL;
-function newGame(seed,si=0,keep={}){
+function newGame(seed,si=0,keep={}){DQ=[];DV=null;
   SEASON=SEASONS[si]||SEASONS[0];DAYS=SEASON.days;WEEK=SEASON.week;
   const S=makeSeason(seed);
   setBenches(keep.benches??START_BENCHES);buildScene();
@@ -507,7 +507,7 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
 function newDay(d){
   for(const o of placed())if(o.hurt){G.st.hurtDays++;o.hurt=0;}
   const fresh=G.trucks.filter(t=>t.vis<=d&&!t.shown);fresh.forEach(t=>t.shown=1);
-  const msg=[];for(const dl of G.season.dels)if(dl.day===d){for(const k in dl.add)G.trays[k]+=dl.add[k];if(d>0)msg.push(`📦 Free trays arrived: ${Object.values(dl.add).reduce((a,b)=>a+b,0)}, on the potting bench`);}
+  const msg=[];for(const dl of G.season.dels)if(dl.day===d){for(const k in dl.add)G.trays[k]+=dl.add[k];if(d>0)DQ.push(Object.entries(dl.add).flatMap(([k,n])=>Array(n).fill(k)));if(d>0)msg.push(`📦 Free trays arrived: ${Object.values(dl.add).reduce((a,b)=>a+b,0)}, on the potting bench`);}
   if(fresh.length&&d>0)msg.push(fresh.length>1?`🛻 ${fresh.length} new pickups booked`:`🛻 New pickup booked: ${fresh[0].cust}, ${dateOf(fresh[0].day)}`);
   if(d>0)msg.unshift(`☀️ Good morning · ${SEASON.name} ${d+1}`);
   if(msg.length)toast(msg.join(' · '));}
@@ -540,6 +540,10 @@ function leaveTruck(tr,why){if(tr.state!=='here')return;tr.state='gone';G.truck=
   toast(fill>=1?`✅ ${tr.cust} got the full order${extra?` plus ${extra} extra`:''}: ${fmt(tr.paid)}${st}`:got?`⚠️ ${tr.cust} left ${tot-got} short (${got} of ${tot}${extra?`, ${extra} extra`:''}): ${fmt(tr.paid)}${st}`:`❌ ${tr.cust} left empty-handed${st}`);}
 // the truck's drive in and out (world units along x, eased)
 const TV={tr:null,x:0,dir:0,leaving:0,last:0};
+// the tray delivery (Josh, Nov 30): on a delivery morning the supplier's green pickup pulls into the bay, the trays hop one by one
+// from its bed onto the potting bench's tray stack, and it drives off. Only a show: the trays are already counted. It waits for
+// the bay to be free, and hurries off (landing what's left) if a customer pulls in.
+let DQ=[],DV=null;
 
 // ============ commands: the grower walks over, then does the job ============
 function cmd(goals,act,fn){
@@ -740,7 +744,7 @@ function benchInto(s,cx0,cz0,w,h,col,solid){
   const gc=col.map(v=>v*(solid?.5:.74));for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(cx0-w/2+i,BH+.017,cz0),SC(.035,.012,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,cz0-h/2+j),SC(w,.012,.035)),gc);
   const rc=col.map(v=>v*.42);for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2-.03),BH+.03,cz0),SC(.1,.06,h+.04)),rc);s.add(GEO.box,MM(TR(cx0,BH+.03,cz0+e*(h/2-.03)),SC(w+.04,.06,.1)),rc);}}
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,RACKM,ENVM,BENCHMS={},INCM,SIGNM,TAGMS={},FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM;
+let STATIC,RACKM,ENVM,BENCHMS={},INCM,SIGNM,TAGMS={},FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM,DELIVM;
 // the staging rack: its frame stands full height from the start, but only the shelves you have are built (more come with upgrades)
 function buildRack(){const s=new Mesh();
   {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
@@ -812,7 +816,7 @@ function buildScene(){
   for(const g in TAG_COL){const m=new Mesh(),w=hx(TAG_COL[g]);m.add(GEO.box,MM(TR(0,TAG_Y/2,0),SC(.05,TAG_Y,.02)),w.map(v=>v*.85),.2);m.add(GEO.box,MM(TR(0,TAG_Y,0),SC(TAG_W,TAG_H,.02)),w,.3);
     m.add(GEO.box,MM(TR(0,TAG_Y+TAG_H/2+.02,0),RZ(Math.PI/4),SC(TAG_W*.5,TAG_W*.5,.02)),w,.3);TAGMS[g]=m.up();}
   // the customer's pickup: a barn-red pickup, cab at the front (+x), an open wooden bed at the back that the flats ride in
-  {const t=new Mesh(),dark=hx('#1f2326'),red=hx('#c9473a'),redD=hx('#a8392e'),chrome=hx('#d4d8da'),glass=hx('#a9cfe0'),wood=hx('#8a6438');
+  const pickup=(red,redD)=>{const t=new Mesh(),dark=hx('#1f2326'),chrome=hx('#d4d8da'),glass=hx('#a9cfe0'),wood=hx('#8a6438');
     t.add(GEO.box,MM(TR(0,.5,0),SC(4.4,.24,1.7)),dark);
     t.add(GEO.box,MM(TR(1.62,.98,0),SC(1.16,.66,1.82)),red,.35);                            // hood
     t.add(GEO.box,MM(TR(.55,1.28,0),SC(1.05,1.26,1.82)),red,.35);                           // cab
@@ -826,7 +830,10 @@ function buildScene(){
     t.add(GEO.box,MM(TR(2.24,.62,0),SC(.1,.24,1.84)),chrome,.7);t.add(GEO.box,MM(TR(-2.36,.62,0),SC(.1,.2,1.84)),chrome,.7);
     for(const z of[-.6,.6])t.add(GEO.box,MM(TR(2.21,.98,z),SC(.04,.18,.3)),hx('#ffe9a8'),.8);
     for(const x of[-1.45,1.45])for(const z of[-.82,.82]){t.add(cyl(.4,.4,.3,16,true),MM(TR(x,.4,z-.15),RX(Math.PI/2)),dark,.2);t.add(cyl(.18,.18,.32,12,true),MM(TR(x,.4,z-.16),RX(Math.PI/2)),chrome,.5);}
-    TRUCKM=t.up();}
+    return t.up();};
+  TRUCKM=pickup(hx('#c9473a'),hx('#a8392e'));
+  // the nursery supplier's truck that brings the free trays: the same pickup in green
+  DELIVM=pickup(hx('#3f7d52'),hx('#2f6340'));
   // one flat per bench square, in six growth stages: a black tray of four pots, leaves filling in, blooms from stage 3
   const leafC=[hx('#4c8a3a'),hx('#3a7330')];
   for(let st=0;st<=5;st++){const m=new Mesh();sd=101+st;
@@ -1153,6 +1160,30 @@ function draw(){
   // the stack in the grower's arms, each flat in its own shape, the top one as it would be set down
   if(!p.away)G.stack.forEach((o,i)=>{const sh=i===G.stack.length-1&&G.carry?G.carry.shape:o.shape,[w,h]=dims(sh),st=stageOf(o),sc=.38;
     for(const[a,b]of sh){const lx=(a-(w-1)/2)*sc*1.02,lz=(SPRITE.on?0:.95)+(b-(h-1)/2)*sc*1.02;pot1(MM(TR(hx0,hy+i*.5,hz0),RY(face),TR(lx,0,lz),SC(sc,sc,sc)),o);}});
+  // the tray stack on the potting bench: the trays you have (the top few), with any still riding the supplier's truck left off
+  {const x0=wx(INC.x0),z0=wz(INC.y0),sx=x0+.85,sz=z0+2.05,sc=.3,stp=.1,all=[];for(const k of POT_SHAPES)for(let i=0;i<(G.trays[k]||0);i++)all.push(k);
+    const pend=DV?DV.list.length-DV.landed:0,shown=all.slice(0,Math.max(0,all.length-pend)).slice(-8);G.trayStack={x:sx,z:sz,y:BH+shown.length*stp,sc,stp};
+    shown.forEach((k,i)=>{const sh=SHAPES[k],w=Math.max(...sh.map(a=>a[0]))+1,h=Math.max(...sh.map(a=>a[1]))+1,rot=i%2?.35:-.2;
+      for(const[a,b]of sh)drawMesh(CELLM,MM(TR(sx,BH+i*stp,sz),RY(rot),TR((a-(w-1)/2)*sc,0,(b-(h-1)/2)*sc),SC(sc,sc,sc)));});}
+  if(!POT){const ms=performance.now(),dt=DV&&DV.last?Math.min(.1,(ms-DV.last)/1000):0;
+    if(!DV&&DQ.length&&!TV.tr)DV={list:DQ.shift(),x:-34,phase:'in',landed:0,fly:[],last:ms,next:0};
+    if(DV){DV.last=ms;const tp=truckAt(0);
+      if(TV.tr&&DV.phase!=='out'){DV.landed=DV.list.length;DV.fly=[];DV.phase='out';}
+      if(DV.phase==='in'){DV.x=Math.min(0,DV.x+dt*Math.max(1.5,Math.min(16,-DV.x*1.6)));if(DV.x>-.05){DV.phase='unload';DV.next=ms+350;}}
+      else if(DV.phase==='unload'){const sent=DV.landed+DV.fly.length;if(sent<DV.list.length&&ms>=DV.next){DV.fly.push({k:DV.list[sent],t0:ms});DV.next=ms+380;}
+        if(DV.landed>=DV.list.length&&!DV.fly.length){DV.phase='wait';DV.next=ms+700;}}
+      else if(DV.phase==='wait'){if(ms>=DV.next)DV.phase='out';}
+      else{DV.x+=dt*(3+DV.x*1.4);if(DV.x>28)DV=null;}
+      if(DV){const T0=MM(TR(tp.x+DV.x,0,tp.z));drawMesh(DELIVM,T0);
+        // trays still in the bed
+        const left=DV.list.length-DV.landed-DV.fly.length,sc=.3;
+        for(let i=0;i<left;i++){const k=DV.list[DV.list.length-1-i],sh=SHAPES[k],w=Math.max(...sh.map(a=>a[0]))+1,h=Math.max(...sh.map(a=>a[1]))+1;
+          for(const[a,b]of sh)drawMesh(CELLM,MM(T0,TR(-1.15+(a-(w-1)/2)*sc,.78+i*.1,(b-(h-1)/2)*sc),SC(sc,sc,sc)));}
+        // trays hopping over to the potting bench, in an arc
+        const bed=xf(T0,[-1.15,.9,0,1]),st=G.trayStack;
+        DV.fly=DV.fly.filter(f=>{const u=Math.min(1,(ms-f.t0)/650);if(u>=1){DV.landed++;return false;}const e=u*u*(3-2*u),sh=SHAPES[f.k],w=Math.max(...sh.map(a=>a[0]))+1,h=Math.max(...sh.map(a=>a[1]))+1;
+          const x=bed[0]+(st.x-bed[0])*e,z=bed[2]+(st.z-bed[2])*e,y=bed[1]+(st.y-bed[1])*e+Math.sin(u*Math.PI)*2.4,spin=u*Math.PI*2;
+          for(const[a,b]of sh)drawMesh(CELLM,MM(TR(x,y,z),RY(spin),TR((a-(w-1)/2)*sc,0,(b-(h-1)/2)*sc),SC(sc,sc,sc)));return true;});}}}
   // the truck drives in, waits at the door, and drives off
   if(!POT){const ms=performance.now(),dt=TV.last?Math.min(.1,(ms-TV.last)/1000):0;TV.last=ms;
     if(TV.tr){if(!TV.leaving)TV.x=Math.min(0,TV.x+dt*Math.max(1.5,Math.min(16,-TV.x*1.6)));else{TV.x+=dt*(3+TV.x*1.4);if(TV.x>28){TV.tr=null;TV.leaving=0;}}
@@ -1214,7 +1245,7 @@ function overlay(base,now){
       items.push({b,by,ks:Object.keys(by),no:b.id+1});}
     drawBenchSigns(items,ft,now);}
   // the next truck's warning at the dock: when, who, and what it's picking up against what you have ready
-  G.nextR=null;{const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const tp=truckAt(0),q=proj(tp.x,.6,tp.z);if(q){const d=Math.floor(nt.arr)-today(),when=d<=0?'today':d===1?'tomorrow':`in ${d} days`,sp=nt.arr-G.t<1?9:nt.arr-G.t<2.5?6:3.5,flash=.5+.5*Math.sin(now*sp);
+  G.nextR=null;{const nt=!TV.tr&&!DV&&nextTruck();if(nt&&nt.arr-G.t<=5){const tp=truckAt(0),q=proj(tp.x,.6,tp.z);if(q){const d=Math.floor(nt.arr)-today(),when=d<=0?'today':d===1?'tomorrow':`in ${d} days`,sp=nt.arr-G.t<1?9:nt.arr-G.t<2.5?6:3.5,flash=.5+.5*Math.sin(now*sp);
     const r=Math.max(16,Math.min(24,T*.5)),iw=r*3.6,w=Math.max(nt.wants.length*iw+18,r*9),h=r*2.1+38,x=Math.max(4,Math.min(VW-w-4,q[0]-w/2)),y=Math.max(4,q[1]-h-6);
     ox.fillStyle='#fffdf6';ox.strokeStyle=`rgba(230,140,20,${.5+.5*flash})`;ox.lineWidth=3+2*flash;rr2(x,y,w,h,12);ox.fill();ox.stroke();
     ox.fillStyle=`rgba(230,140,20,${.85+.15*flash})`;rr2(x,y,w,22,10);ox.fill();ox.fillStyle='#fff';ox.font=`900 ${Math.round(fs*.78)}px system-ui`;ox.fillText(`🛻 NEXT TRUCK ${when.toUpperCase()}`,x+9,y+16);
