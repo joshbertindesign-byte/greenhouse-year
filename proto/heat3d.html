@@ -79,6 +79,12 @@ button{font:inherit;cursor:pointer}
 
 /* ---- potting: the crop drawer on the right, the order on a clipboard in the corner, Done at the bottom ---- */
 #potui[hidden]{display:none}
+/* free trays coming: a card under the weather line when you tap a delivery's box */
+#tdel{position:fixed;z-index:40;width:min(300px,82vw);background:#fffaf0;border:3px solid #2c3b31;border-radius:16px;padding:10px 12px 12px;box-shadow:0 5px 0 rgba(0,0,0,.18);color:#2c3b31;text-align:center}
+#tdel[hidden]{display:none}
+#tdel .t{font-weight:900;font-size:16px}
+#tdel .s{font-weight:700;font-size:12px;color:#6b6250;margin-top:3px;line-height:1.3}
+#tdel canvas{width:100%;height:auto;display:block;margin:6px 0 2px}
 /* buying a tray pack: a card that shows exactly what you get */
 #tbuy{position:absolute;inset:0;z-index:30;background:rgba(30,40,32,.35);display:flex;align-items:center;justify-content:center}
 #tbuy[hidden]{display:none}
@@ -139,7 +145,7 @@ button{font:inherit;cursor:pointer}
 <body>
 <div id="app">
   <div id="hud"></div>
-  <canvas id="tl"></canvas>
+  <canvas id="tl"></canvas><div id="tdel" hidden><div class="t" id="tdt"></div><canvas id="tdcv" width="560" height="150"></canvas><div class="s" id="tds"></div></div>
   <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunespr">Grower</button><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="tbuy" hidden><div class="card"><div class="t" id="tbt"></div><div class="s" id="tbs"></div><canvas id="tbcv" width="560" height="180"></canvas><div class="l1" id="tbl1"></div><div class="l2" id="tbl2"></div><div class="bt"><button id="tbno">Not now</button><button id="tbyes" class="go"></button></div></div></div><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
 <div id="drawer"><div id="handle">⟩</div><div id="chips"></div></div>
 <div id="pclip"><div class="pboard"><div class="pclamp"></div><div id="ptabs"></div><canvas id="slipc"></canvas><div class="pflip"><b data-flip="-1">◀</b><span id="pN"></span><b data-flip="1">▶</b></div></div></div></div><img id="plugG" alt=""><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
@@ -501,7 +507,7 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
 function newDay(d){
   for(const o of placed())if(o.hurt){G.st.hurtDays++;o.hurt=0;}
   const fresh=G.trucks.filter(t=>t.vis<=d&&!t.shown);fresh.forEach(t=>t.shown=1);
-  const msg=[];for(const dl of G.season.dels)if(dl.day===d){for(const k in dl.add)G.trays[k]+=dl.add[k];if(d>0)msg.push(`📦 Trays delivered: ${Object.values(dl.add).reduce((a,b)=>a+b,0)} trays`);}
+  const msg=[];for(const dl of G.season.dels)if(dl.day===d){for(const k in dl.add)G.trays[k]+=dl.add[k];if(d>0)msg.push(`📦 Free trays arrived: ${Object.values(dl.add).reduce((a,b)=>a+b,0)}, on the potting bench`);}
   if(fresh.length&&d>0)msg.push(fresh.length>1?`🛻 ${fresh.length} new pickups booked`:`🛻 New pickup booked: ${fresh[0].cust}, ${dateOf(fresh[0].day)}`);
   if(d>0)msg.unshift(`☀️ Good morning · ${SEASON.name} ${d+1}`);
   if(msg.length)toast(msg.join(' · '));}
@@ -2031,6 +2037,11 @@ function wGoal(c,x,y,r,g,pin){c.fillStyle=g.hidden?'#efeadc':g.done?'#e6f4ea':g.
   if(g.failed){c.strokeStyle='#c9473a';c.lineWidth=2.5;c.beginPath();c.moveTo(x-r*.7,y-r*.7);c.lineTo(x+r*.7,y+r*.7);c.moveTo(x+r*.7,y-r*.7);c.lineTo(x-r*.7,y+r*.7);c.stroke();}
   if(g.done){c.fillStyle='#24924a';c.beginPath();c.arc(x+r*.85,y-r*.85,r*.5,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.8;c.beginPath();c.moveTo(x+r*.62,y-r*.85);c.lineTo(x+r*.8,y-r*.66);c.lineTo(x+r*1.1,y-r*1.05);c.stroke();}
   if(pin){c.fillStyle='#8b8574';c.beginPath();c.moveTo(x+r+3,y-4);c.lineTo(x+r+8,y);c.lineTo(x+r+3,y+4);c.closePath();c.fill();}}
+// free trays arriving: a cardboard box above the line on the morning they come
+function wBox(c,x,y,r){c.fillStyle='#fff';c.beginPath();c.arc(x,y,r+2.5,0,7);c.fill();c.fillStyle='#f3e6c8';c.beginPath();c.arc(x,y,r,0,7);c.fill();
+  const b=r*.62;c.fillStyle='#c8955a';c.fillRect(x-b,y-b*.55,b*2,b*1.45);c.fillStyle='#b07c44';c.beginPath();c.moveTo(x-b,y-b*.55);c.lineTo(x-b*1.15,y-b*1.05);c.lineTo(x-b*.05,y-b*1.05);c.lineTo(x,y-b*.55);c.closePath();c.fill();
+  c.beginPath();c.moveTo(x+b,y-b*.55);c.lineTo(x+b*1.15,y-b*1.05);c.lineTo(x+b*.05,y-b*1.05);c.lineTo(x,y-b*.55);c.closePath();c.fill();
+  c.fillStyle='#e9d6a8';c.fillRect(x-b*.18,y-b*.55,b*.36,b*1.45);c.strokeStyle='#7a5230';c.lineWidth=1.2;c.strokeRect(x-b,y-b*.55,b*2,b*1.45);}
 // a speech bubble: someone has something to say at this point in the season
 function wChat(c,x,y,r,req){const w=r*2.3,h=r*1.7;c.fillStyle=req?'#ffd76a':'#fffdf6';c.strokeStyle='#2c3b31';c.lineWidth=2;
   c.beginPath();c.moveTo(x-w/2+h/2,y-h/2);c.arcTo(x+w/2,y-h/2,x+w/2,y+h/2,h/2);c.arcTo(x+w/2,y+h/2,x-w/2,y+h/2,h/2);c.lineTo(x-r*.15,y+h/2);c.lineTo(x-r*.55,y+h/2+r*.55);c.lineTo(x-r*.6,y+h/2);c.arcTo(x-w/2,y+h/2,x-w/2,y-h/2,h/2);c.arcTo(x-w/2,y-h/2,x+w/2,y-h/2,h/2);c.closePath();c.fill();c.stroke();
@@ -2055,6 +2066,7 @@ const segKind=s=>s.phase==='night'?(s.cold?'coldnight':'night'):(s.type==='cold'
 tl.addEventListener('pointerdown',e=>{if(!G||G.phase!=='week')return;const r=tl.getBoundingClientRect(),sx=e.clientX-r.left;
   {const sy=e.clientY-r.top,gh=(G.goalR||[]).find(m=>Math.hypot(m.x-sx,m.y-sy)<18);if(gh){const g=gh.g,who=(CHARS[g.who]||{}).name||'';
     toast(g.mag&&!g.done&&!g.failed?`Best Homes and Gardens rates your ${SEASON.name.toLowerCase()} at its end. You need ${SEASON.magazine.need}★ to finish it.`:g.hidden?`A goal for this ${SEASON.name.toLowerCase()}: you'll hear about it on ${dateOf(g.intro)}`:g.done?`${g.icon} Done: ${g.text}`:g.failed?`${g.icon} Missed: ${g.text}`:`${g.icon} Needed by ${dateOf(g.due)}: ${g.text}${who?` (${who})`:''}`);return;}}
+  {const sy=e.clientY-r.top,dh=(G.delR||[]).find(m=>Math.hypot(m.x-sx,m.y-sy)<18);if(dh){showDelivery(dh.dl,r.left+dh.x,r.bottom);return;}}
   let best=null,bd=24;for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const d=Math.abs(lineX(tr.arr)-sx);if(d<bd){bd=d;best=tr;}}
   const sy=e.clientY-r.top;for(const m of G.lineTrays||[]){const d=Math.hypot(m.x-sx,m.y-sy);if(d<bd){bd=d;best=m.tr;}}
   if(!best)return;best.seen=1;showBub(best,'truck');draw();fc();});
@@ -2077,6 +2089,10 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
     gl.forEach((g,i)=>{const gx=gx0+i*step;wGoal(c,gx,gy,11,g,false);G.goalR.push({x:gx,y:gy,g});});}
   // story beats ahead: a speech bubble above the line
   for(const b of beatsAhead()){const x=X(beatT(b));if(x<LX0-10||x>w+30)continue;const near=beatT(b)-G.t<.3;wChat(c,Math.max(LX0,x),y-27+(near?Math.sin(now*6)*1.5:0),near?10.5:9.5,beatReq(b));}
+  // free tray deliveries still to come (Josh, Nov 30: players didn't know free trays arrive); nudged left if a truck shares the spot
+  G.delR=[];for(const dl of G.season.dels){if(dl.day<=G.t||dl.day<=0)continue;let x=X(dl.day);if(x<LX0-10||x>w+30)continue;
+    if(G.trucks.some(tr=>tr.state!=='gone'&&tr.vis<=G.t&&Math.abs(X(tr.arr)-x)<26))x-=26;const near=dl.day-G.t<.3;
+    wBox(c,Math.max(LX0,x),y-27+(near?Math.sin(now*6)*1.5:0),near?10.5:9.5);G.delR.push({x:Math.max(LX0,x),y:y-27,dl});}
   const selT=G.bub&&G.bub.kind==='truck'?G.bub.o:null;
   for(const tr of G.trucks){if(tr.state==='gone'||tr.vis>G.t)continue;const x=X(tr.arr);if(x<LX0-20||x>w+30)continue;const near=tr.arr-G.t<.3||tr.state==='here',yy=y-27+(near?Math.sin(now*9)*1.5:0);
     if(tr===selT){c.strokeStyle='#1d5fd1';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(x,yy+10);c.lineTo(x,y+12);c.stroke();c.setLineDash([]);}
@@ -2084,6 +2100,17 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
   c.fillStyle='#2c3b31';c.beginPath();c.moveTo(LX0-7,y-20);c.lineTo(LX0+7,y-20);c.lineTo(LX0,y-11);c.closePath();c.fill();
   c.font='800 10px system-ui';c.textAlign='right';c.fillText('today',LX0-9,y+4);c.textAlign='left';}
 function render(){if(!G)return;hud();fc();draw();}
+// what a delivery brings: each tray shape drawn as black plastic cells, with how many
+function showDelivery(dl,ax,ay){const el=$('tdel'),ks=Object.keys(dl.add).filter(k=>dl.add[k]>0),tot=ks.reduce((a,k)=>a+dl.add[k],0);
+  $('tdt').textContent=`📦 Free trays · ${dateOf(dl.day)}`;
+  const cv=$('tdcv'),c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);const slot=cv.width/Math.max(3,ks.length);
+  ks.forEach((k,i)=>{const sh=SHAPES[k],w=Math.max(...sh.map(a=>a[0]))+1,h=Math.max(...sh.map(a=>a[1]))+1,cs=Math.min(30,(slot-30)/w,90/h),cx=slot*i+slot/2,x0=cx-w*cs/2-14,y0=(cv.height-h*cs)/2;
+    for(const[a,b]of sh){const x=x0+a*cs,y=y0+b*cs;c.fillStyle='#24272a';c.strokeStyle='#0d0f10';c.lineWidth=2.5;c.beginPath();c.roundRect?c.roundRect(x+1.5,y+1.5,cs-3,cs-3,5):c.rect(x+1.5,y+1.5,cs-3,cs-3);c.fill();c.stroke();c.fillStyle='#4b3a2b';c.beginPath();c.arc(x+cs/2,y+cs/2,cs*.26,0,7);c.fill();}
+    c.fillStyle='#2c3b31';c.font='900 26px system-ui';c.textAlign='left';c.fillText('×'+dl.add[k],x0+w*cs+6,cv.height/2+9);});
+  $('tds').innerHTML=`${tot} tray${tot>1?'s':''}, free. They're on the potting bench's piles that morning.<br>Run out before then and you can buy a pack of 3 at the potting bench.`;
+  el.hidden=false;const bw=el.offsetWidth;el.style.left=Math.max(8,Math.min(innerWidth-bw-8,ax-bw/2))+'px';el.style.top=(ay+6)+'px';}
+addEventListener('pointerdown',e=>{const el=$('tdel');if(el&&!el.hidden&&e.target!==tl&&!el.contains(e.target))el.hidden=true;},true);
+tl.addEventListener('pointerdown',()=>{const el=$('tdel');if(el)el.hidden=true;},true);
 
 // ============ loop ============
 let last=performance.now();
