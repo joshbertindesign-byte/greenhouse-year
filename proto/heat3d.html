@@ -75,6 +75,15 @@ button{font:inherit;cursor:pointer}
 .btn.go{background:var(--go);color:#fff}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .note{font-size:13px;color:var(--mute)}
+/* the shop */
+.shop .sh{margin-bottom:8px}.shop .sh h2{margin:0}.shop .sh span{font-size:13px;color:#6b6250}
+.shopi{display:flex;align-items:center;gap:10px;border:2px solid #2c3b31;border-radius:14px;padding:8px 10px;margin:8px 0;background:#fffdf6}
+.shopi canvas{width:44px;height:44px;flex:none;background:#f3ead6;border-radius:10px}
+.shopi .sx{flex:1;display:flex;flex-direction:column;font-size:13px;line-height:1.3;color:#4a4436}.shopi .sx b{font-size:15px;color:#2c3b31}
+.shopi .sb .btn{white-space:nowrap;padding:8px 10px;font-size:14px}.shopi .sb .btn:disabled{opacity:.55}
+.shopi.owned{background:#eef6ea;border-color:#7fb08a}.shopi.locked{opacity:.55}
+.shopi .own{font-weight:800;font-size:12px;color:#2f7a48;white-space:nowrap}.shopi .later{font-weight:700;font-size:12px;color:#8b8574}
+.shop .shd{margin:12px 0 0;font-weight:800;font-size:13px;color:#6b6250}
 #mbox textarea{width:100%;height:190px;font:12px/1.35 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);padding:8px}
 
 /* ---- potting: the crop drawer on the right, the order on a clipboard in the corner, Done at the bottom ---- */
@@ -277,7 +286,7 @@ const SEASONS=[
 // final ask you're warned it's the last chance. On the final ask the offer's checks are tested (by default: enough cash); if they
 // fail there's no button to press, the season simply can't be finished. Optional offers just take a yes or a no.
 const OFFERS={
-  lumber:{who:'hank',cost:500,effects:{shelves:2},flag:'lumber',required:true,goal:'two more rack shelves',icon:'🪵',
+  lumber:{who:'hank',cost:500,gives:['shelf3','shelf4'],flag:'lumber',required:true,goal:'two more rack shelves',icon:'🪵',
     q:"Two more shelves for your staging rack. $500 and I'll put 'em up today. Deal?",
     yes:"Pleasure doing business! They're up. Room for eight more flats.",
     later:"No rush. I'll swing back by.",
@@ -287,9 +296,28 @@ const OFFERS={
 // pickup, marked with a gold speech bubble. He takes what's staged when he comes; the full order gets the upgrade. A required
 // trade is a season goal: coming up short means the season can't be finished.
 const TRADES={
-  bench3:{who:'hank',effects:{benches:1},required:true,goal:'a third bench',icon:'🪵',
+  bench3:{who:'hank',gives:'bench3',required:true,goal:'a third bench',icon:'🪵',
     thanks:["Now those are some fine marigolds! She's going to love 'em.","And here's your bench, as promised. Plenty more room to grow."],
     short:["Hmm. That's not six marigolds, friend.","Can't trade a whole bench for less. Guess the lumber stays in my shed."]}};
+// ============ upgrades (Josh, Nov 30): real things you own ============
+// Each has an id, a name, an icon (as goal icons: an emoji, a crop, or 'bench'/'shelves'/'cash'/'star'), what it does, and a shop price
+// (none: it only comes through the story). needs: upgrades it comes after. The story gives them by id (gives: on trades, offers and
+// options), the shop between seasons sells the ones you can get, and the game reads what you own (owns(id)) for its numbers.
+const UPGRADES={
+  bench3:{name:'Bench 3',icon:'bench',kind:'bench',n:3,text:'A third bench, in the next slot back.'},
+  bench4:{name:'Bench 4',icon:'bench',kind:'bench',n:4,price:450,needs:['bench3'],text:'A fourth bench. Room for another 16 plants.'},
+  bench5:{name:'Bench 5',icon:'bench',kind:'bench',n:5,price:550,needs:['bench4'],text:'A fifth bench, at the back of the house.'},
+  bench6:{name:'Bench 6',icon:'bench',kind:'bench',n:6,price:650,needs:['bench5'],text:'The sixth and last bench. The house is full.'},
+  shelf3:{name:'Rack shelf',icon:'shelves',kind:'shelf',n:3,price:150,text:'A third shelf on the staging rack: room for four more flats.'},
+  shelf4:{name:'Top rack shelf',icon:'shelves',kind:'shelf',n:4,price:200,needs:['shelf3'],text:'The fourth and top shelf on the staging rack.'},
+  thermostat:{name:'Thermostat',icon:'🌡️',price:350,text:'An Auto setting on the dial: it heats frosty nights and cools sunny days by itself. Costs the same to run.'},
+  mat4:{name:'Bigger potting mat',icon:'🪴',price:250,text:'A fourth spot on the potting mat, so you can fill four trays at once.'}};
+const owns=id=>!!(G&&G.owned&&G.owned[id]);
+// what you own sets the numbers: benches and rack shelves (the most of each you own), the thermostat's Auto, the mat's spots
+function applyUpgrades(){let nb=START_BENCHES,ns=START_SHELVES;for(const id in G.owned){const u=UPGRADES[id];if(!u)continue;if(u.kind==='bench')nb=Math.max(nb,u.n);if(u.kind==='shelf')ns=Math.max(ns,u.n);}
+  if(BENCHES.length!==nb){setBenches(nb);buildScene();}if(G.shelves!==ns){G.shelves=Math.min(STAGE_TIERS,ns);buildRack();}
+  if(!owns('thermostat')&&HV.mode===3)HV.mode=0;}
+function grantUpgrade(id){if(!UPGRADES[id]||owns(id))return;G.owned[id]=1;applyUpgrades();}
 // the people who drop by
 const CHARS={hank:{name:'Hank',hat:'#f2c230',shirt:'#c9473a'},narrator:{name:'',narrator:true}};
 let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
@@ -463,18 +491,20 @@ const growerBusy=()=>{const p=G.pl;return!!(p.job||p.work>0);};
 const segAt=d=>{const sp=G.season.sp;return sp.find(s=>d>=s.d0&&d<s.d1)||sp[sp.length-1];};
 const isNight=()=>!!G&&segAt(G.t).phase==='night';
 const outOf=s=>s.phase==='day'?(s.type==='cold'?0:s.type==='sunny'?2:1):(s.cold?0:1);
+// what the heater-fan is doing right now: its mode, or with the thermostat on Auto (3), heat when it's cold out, cool when it's sunny, else off
+const hvEff=()=>{if(HV.mode!==3)return HV.mode;if(!G||!G.season)return 0;const o=outOf(segAt(G.t));return o===0?1:o===2?2:0;};
 // how many game days pass per real second right now (daylight is slower than night)
 const dayRate=()=>isNight()?(1-DAYF)/NIGHT_REAL:DAYF/DAY_REAL;
 function newGame(seed,si=0,keep={}){DQ=[];DV=null;if(typeof TUT!=='undefined'){TUT.hl=null;CE.focus=null;}
   SEASON=SEASONS[si]||SEASONS[0];DAYS=SEASON.days;WEEK=SEASON.week;
   const S=makeSeason(seed);
-  setBenches(keep.benches??START_BENCHES);buildScene();
+  setBenches(START_BENCHES);buildScene();
   const c0=keep.cash??(Q.has('cash')?START_CASH:SEASON.startCash??START_CASH);
-  G={seed,si,t:0,tin:1,dark:0,cash:c0,cash0:c0,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:keep.shelves??START_SHELVES,flags:{...(keep.flags||{})},beats:{},extra:[],passed:{},failed:null,lastStars:keep.lastStars,trades:{...(keep.trades||{})},offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
+  G={seed,si,t:0,tin:1,dark:0,cash:c0,cash0:c0,keep0:JSON.parse(JSON.stringify(keep)),tries:1,shelves:START_SHELVES,owned:{...(keep.owned||{})},flags:{...(keep.flags||{})},beats:{},extra:[],passed:{},failed:null,lastStars:keep.lastStars,trades:{...(keep.trades||{})},offers:{...(keep.offers||{})},phase:'week',season:S,trucks:S.trucks,truck:null,orders:[],stack:[],stage:[],trays:Object.fromEntries(POT_SHAPES.map(k=>[k,0])),dial:[1,1,1],want:[1,1,1],cust:Object.fromEntries(CUST.map(c=>[c,3])),ff:1,
     potSel:{id:-1,tr:null,crop:'pansy',shape:'sq',lines:[]},boardList:[],filedList:[],bubR:[],
     pl:{x:DOOR.x,y:H-2,path:[],job:null,work:0},carry:null,bub:null,
     st:{rev:0,plugs:0,run:0,potted:0,shipped:0,shippedUnready:0,given:0,full:0,partial:0,missed:0,wanted:0,steps:0,acts:{},real0:performance.now(),dialChanges:0,moves:0,hurtDays:0,grades:{A:0,B:0,C:0,X:0}}};
-  newDay(0);buildRack();render();
+  applyUpgrades();newDay(0);buildRack();render();
 }
 const today=()=>Math.min(DAYS-1,Math.floor(G.t));
 const wxNow=()=>G.season.wd[today()];
@@ -516,7 +546,7 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
   for(let d=Math.floor(t0)+1;d<=Math.floor(G.t)&&d<DAYS;d++)newDay(d);
   grow(dd/WEEK);
   let run=0;G.dial.forEach(x=>run+=DIAL[x].cost);if(run){const c=run*dd/7;G.cash-=c;G.st.run+=c;}
-  {const sg=segAt(G.t),u=HV.mode===1?1:HV.mode===2?-1:0,target=Math.max(0,Math.min(2,outOf(sg)+u));G.tin+=(target-G.tin)*Math.min(1,dd*14);
+  {const sg=segAt(G.t),he=hvEff(),u=he===1?1:he===2?-1:0,target=Math.max(0,Math.min(2,outOf(sg)+u));G.tin+=(target-G.tin)*Math.min(1,dd*14);
     const off=Math.abs(G.tin-1),bad=off>.45;if(bad)G.st.offDays=(G.st.offDays||0)+dd;else G.st.okDays=(G.st.okDays||0)+dd;
     // plant health (0–100) reacts to inclement temperatures in the house: frost hurts fast, heat slower; comfort mends slowly
     const rate=bad?(G.tin<1?HURT_COLD:HURT_HOT)*(off-.25):-HEAL;
@@ -526,8 +556,8 @@ function tick(dd){if(dd<=0)return;const t0=G.t;G.t=Math.min(DAYS,G.t+dd);
     // at night the grower locks up and goes home (out the door); in the morning they're back at the door
     if(nt&&!G.wasNight){const p=G.pl,path=pathTo([[DOOR.x,DOOR.y-1]]);p.job=null;p.work=0;p.path=path||[];p.leaving=1;}
     if(!nt&&G.wasNight){const p=G.pl;p.away=0;p.leaving=0;p.x=DOOR.x;p.y=DOOR.y-1;p.path=[];}
-    if(nt&&!G.wasNight)toast(HV.mode===1?'🌙 Locked up for the night · heater on':HV.mode===2?'🌙 Locked up for the night · cooling on':'🌙 Locked up for the night');G.wasNight=nt;}
-  if(HV.mode){G.hvAcc=(G.hvAcc||0)+HVCOST[HV.mode]*dd;while(G.hvAcc>=HVSTEP){G.hvAcc-=HVSTEP;G.cash-=HVSTEP;G.st.run+=HVSTEP;const nw=performance.now(),lf=HVF[HVF.length-1];if(!lf||nw-lf.t0>800)HVF.push({t0:nw,dz:(Math.random()-.5)*.6});}}
+    if(nt&&!G.wasNight)toast(HV.mode===3?'🌙 Locked up for the night · thermostat on Auto':HV.mode===1?'🌙 Locked up for the night · heater on':HV.mode===2?'🌙 Locked up for the night · cooling on':'🌙 Locked up for the night');G.wasNight=nt;}
+  if(hvEff()){G.hvAcc=(G.hvAcc||0)+HVCOST[hvEff()]*dd;while(G.hvAcc>=HVSTEP){G.hvAcc-=HVSTEP;G.cash-=HVSTEP;G.st.run+=HVSTEP;const nw=performance.now(),lf=HVF[HVF.length-1];if(!lf||nw-lf.t0>800)HVF.push({t0:nw,dz:(Math.random()-.5)*.6});}}
   if(!G.truck){const tr=G.trucks.find(t=>t.state==='future'&&G.t>=t.arr);if(tr)arrive(tr);}
   if(G.t>=DAYS&&!G.truck)finish();
 }
@@ -771,7 +801,7 @@ function benchInto(s,cx0,cz0,w,h,col,solid){
   const gc=col.map(v=>v*(solid?.5:.74));for(let i=1;i<w;i++)s.add(GEO.box,MM(TR(cx0-w/2+i,BH+.017,cz0),SC(.035,.012,h)),gc);for(let j=1;j<h;j++)s.add(GEO.box,MM(TR(cx0,BH+.017,cz0-h/2+j),SC(w,.012,.035)),gc);
   const rc=col.map(v=>v*.42);for(const e of[-1,1]){s.add(GEO.box,MM(TR(cx0+e*(w/2-.03),BH+.03,cz0),SC(.1,.06,h+.04)),rc);s.add(GEO.box,MM(TR(cx0,BH+.03,cz0+e*(h/2-.03)),SC(w+.04,.06,.1)),rc);}}
 // ---- the greenhouse: floor, knee walls, glazing posts, benches, the Incoming table, thermostat boxes ----
-let STATIC,STATICBG,RACKM,ENVM,BENCHMS={},INCM,SIGNM,TAGMS={},FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM,DELIVM;
+let STATIC,STATICBG,GLASSM,GLINTM,RACKM,ENVM,BENCHMS={},INCM,SIGNM,TAGMS={},FLAT=[],PERSON,CUBE,PIN,OBMESH,THBACK,TUBEM,GEO_BULB,TRUCKM,DELIVM;
 // the staging rack: its frame stands full height from the start, but only the shelves you have are built (more come with upgrades)
 function buildRack(){const s=new Mesh();
   {const xs=LOAD.tiles.map(t=>t[0]),ys=LOAD.tiles.map(t=>t[1]),cx=(wx(Math.min(...xs))+wx(Math.max(...xs)))/2,cz=(wz(Math.min(...ys))+wz(Math.max(...ys)))/2,
@@ -839,6 +869,16 @@ function buildScene(){
   {const b=new Mesh();const M=I4(),wood=hx('#6e4f33');for(const lx of[-1.42,1.42]){b.add(GEO.box,MM(M,TR(lx,1.7,0),SC(.12,3.4,.12)),wood);b.add(GEO.box,MM(M,TR(lx,.03,0),SC(.14,.06,.9)),wood);}
     b.add(GEO.box,MM(M,TR(0,2.35,0),SC(2.96,1.96,.06)),hx('#b98a58'),.02);
     for(const[y,h]of[[3.37,.1],[1.33,.1]])b.add(GEO.box,MM(M,TR(0,y,.01),SC(3.1,h,.1)),wood,.1);for(const x of[-1.5,1.5])b.add(GEO.box,MM(M,TR(x,2.35,.01),SC(.1,2.14,.1)),wood,.1);OBMESH=b.up();}
+  // glass in the walls you can see (the right wall and the back): a pane between each pair of posts, above the knee wall to the roof
+  // line, and a couple of faint diagonal glints on each (Josh, Nov 30)
+  {const g=new Mesh(),gl2=new Mesh(),y0=.97,y1=4.32,ym=(y0+y1)/2,hh=y1-y0,x=W/2-.15,z=-H/2+.15;
+    const zs=[];for(let v=-H/2;v<=H/2+.01;v+=2.5)zs.push(v);if(zs[zs.length-1]<H/2-.01)zs.push(H/2);
+    for(let i=0;i+1<zs.length;i++){const a=zs[i]+.09,b=zs[i+1]-.09,w=b-a;if(w<.2)continue;g.add(GEO.box,MM(TR(x,ym,(a+b)/2),SC(.03,hh,w)),[1,1,1]);
+      for(const[f,k]of[[.3,1],[.55,.6]])gl2.add(GEO.box,MM(TR(x-.03,ym+hh*(f-.45)*.3,a+w*f),RX(.7),SC(.02,hh*.45*k,.07)),[1,1,1]);}
+    const xs=[];for(let v=-W/2;v<=W/2+.01;v+=2.6)xs.push(v);if(xs[xs.length-1]<W/2-.01)xs.push(W/2);
+    for(let i=0;i+1<xs.length;i++){const a=xs[i]+.09,b=Math.min(xs[i+1],W/2-.25)-.09,w=b-a;if(w<.2)continue;g.add(GEO.box,MM(TR((a+b)/2,ym,z),SC(w,hh,.03)),[1,1,1]);
+      for(const[f,k]of[[.3,1],[.55,.6]])gl2.add(GEO.box,MM(TR(a+w*f,ym+hh*(f-.45)*.3,z+.03),RZ(-.7),SC(.07,hh*.45*k,.02)),[1,1,1]);}
+    GLASSM=g.up();GLINTM=gl2.up();}
   STATIC=SA.up();STATICBG=SB.up();buildHeater();buildRack();if(!ENVM)buildEnv();
   {const m=new Mesh();m.add(GEO.box,MM(TR(0,SIGN_Y/2,-.03),SC(.09,SIGN_Y,.09)),hx('#6b4423'));m.add(GEO.box,MM(TR(0,SIGN_Y,-.035),SC(SIGN_W+.08,SIGN_H+.08,.04)),hx('#5c3d22'));
     m.add(GEO.box,MM(TR(0,SIGN_Y,0),SC(SIGN_W,SIGN_H,.06)),hx('#d3a068'),.06);SIGNM=m.up();}
@@ -1291,7 +1331,7 @@ function draw(){
   // see-through layers:
   // each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  drawHeaterGlow();
+  drawHeaterGlow();drawGlass(I4());
   if(!POT&&!isNight()){const lf=soonestPot();if(lf<1){const pl=.5+.5*Math.sin(performance.now()/180);for(let x=INC.x0;x<INC.x0+INC.w;x++)for(let y=INC.y0;y<INC.y0+INC.h;y++)drawMesh(CUBE,MM(TR(wx(x),BH+.06,wz(y)),SC(.98,.04,.98)),{over:[1,.55+.15*pl,.12,.22+.25*pl]});}}
   for(const o of placed())if(G.bub&&G.bub.kind==='bench'&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});
   // where the flat in your arms sat: a soft gold glow on the bench top and a gold outline, pulsing gently (Josh, Nov 30: instead of the boxes)
@@ -1744,6 +1784,7 @@ function potLayout(portrait){
       piles:POT_SHAPES.map((k,i)=>i<4?{k,x:-3.15+i*2.1,z:2.7}:{k,x:-2.1+(i-4)*2.1,z:4.3})}
     :{portrait,mat:{w:10.4,d:4},slots:[-3.4,0,3.4],slotW:3.2,ms:.95,ts:.42,bench:{x0:-5.7,x1:5.7,z0:-2.4,z1:4.6},tilt:.72,
       piles:POT_SHAPES.map((k,i)=>({k,x:-4.65+i*1.55,z:3.4}))};
+  if(owns('mat4'))Object.assign(L,portrait?{slots:[-3.15,-1.05,1.05,3.15],slotW:2.0,ms:.62}:{slots:[-3.9,-1.3,1.3,3.9],slotW:2.5,ms:.78});
   L.zoff=H/2+.6-L.bench.z0;
   const near=L.bench.z0-1.1,xs0=Math.min(...BENCHES.map(b=>b.x0)),xs1=Math.max(...BENCHES.map(b=>b.x0+b.w)),ymax=Math.max(...BENCHES.map(b=>b.y0+b.h));L.grid={};
   for(const b of BENCHES)L.grid[b.id]={ox:b.x0-(xs0+xs1)/2-(portrait?.5:0),oz:near-(ymax-b.y0)};
@@ -1807,7 +1848,7 @@ function spotFor(sh,bt){const b=bt.b,[w,h]=dims(sh),ax=Math.max(b.x0,Math.min(b.
 // ---- the session ----
 function dip(fn){const f=$('pfade');f.style.transition='opacity .14s';f.style.opacity=1;setTimeout(()=>{fn();requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0;});},150);}
 function openPot(trId){if(TUNE.open){TUNE.open=false;$('tune').hidden=true;}$('tuneb').hidden=true;hideBub();G.carry&&syncCarry();PL=potLayout(VW/VH<.85);buildPotMeshes();
-  POT={mat:[null,null,null],sel:trId??potDefault(),view:0,viewTo:1,fly:[],drag:null,press:null,pan:null,filling:false};POT.view=POT.viewTo;potFits();
+  POT={mat:PL.slots.map(()=>null),sel:trId??potDefault(),view:0,viewTo:1,fly:[],drag:null,press:null,pan:null,filling:false};POT.view=POT.viewTo;potFits();
   $('potui').hidden=false;$('drawer').classList.remove('shut');potHud();potChips();potFits();potSlip();toast('Potting: fill a tray, then drag it onto a bench');beatOn('pot',650);if(TUT.hl==='potbench')TUT.hl=null;}
 function potDefault(){const l=potList();const n=l.filter(needsYou).sort((a,b)=>urgency(a)-urgency(b))[0];return n?n.id:l[0]?l[0].id:null;}
 const potList=()=>G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t&&((POT&&t.id===POT.sel)||cov(t).some(v=>v.n-v.short>0))).sort((a,b)=>a.arr-b.arr);
@@ -1844,7 +1885,10 @@ function potMode(){const P=POT,filling=!!(P.mat.some(t=>t&&!trayFull(t))||(P.dra
 // the real greenhouse and its grounds behind the potting view, lined up and to scale (Josh, Nov 30: to get a sense of how the finish will
 // render): the house without its front wall, the outside, the staging rack and the heater with its dial. The benches are the potting view's own.
 function drawPotBG(){if(!POTBGON()||!PL.bg)return;const M=TR(...PL.bg);if(ENVM)drawMesh(ENVM,M);drawMesh(STATICBG,M);drawMesh(RACKM,M);drawMesh(HVBOX,M);drawMesh(HVPLATE,M);
-  drawMesh(HVFAN,MM(M,TR(HVX-.4,HVY,HVZ),RX(HV.ang||0)));drawDial(MM(M,TR(DWX,DWY,DWZ),RY(-Math.PI/2),SC(DWS,DWS,DWS)),VPm,HV.kang||0);}
+  drawMesh(HVFAN,MM(M,TR(HVX-.4,HVY,HVZ),RX(HV.ang||0)));drawDial(MM(M,TR(DWX,DWY,DWZ),RY(-Math.PI/2),SC(DWS,DWS,DWS)),VPm,HV.kang||0);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawGlass(M);gl.depthMask(true);gl.disable(gl.BLEND);}
+// the glass: a faint cool tint over what's behind it, and soft glints (dimmer at night)
+function drawGlass(M){if(!GLASSM)return;const dk=POT?0:(G&&G.dark)||0;drawMesh(GLASSM,M,{over:[.78,.9,.95,.17*(1-.5*dk)]});drawMesh(GLINTM,M,{over:[1,1,1,.32*(1-.6*dk)]});}
 function drawPot(now,pot1){potMode();drawPotBG();POT.tutArea=TUT.on&&TUT.on.startsWith('pot:')?potArea(TUT.on):null;const ms=performance.now();if(ms-(POT.slipT||0)>150){POT.slipT=ms;potSlip();}drawMesh(PBENCHM,I4());
   drawMesh(BENCHM,I4());
   for(const o of placed()){for(const[x,y]of o.cells){const[X,Z]=potXZ(x,y);pot1(TR(X,BH,Z),o);}
@@ -1965,7 +2009,7 @@ function potDown(e){const[sx,sy]=scr(e);if(pslipTap(sx,sy))return;if(pclipBig){s
   {const b=(P.rotR||[]).find(b=>Math.hypot(sx-b.x,sy-b.y)<b.r);if(b){const t=P.mat[b.slot];if(t){t.rel=turnShape(trayShape(t));t.spinT=performance.now();if(navigator.vibrate)navigator.vibrate(8);potHud();}return;}}
   for(const q of PL.piles)if(inPR(p,q.x,q.z,PL.ts*1.75,PL.ts*1.75)){if(G.trays[q.k]-((POT.landing||{})[q.k]||0)<1){if(!(POT.landing||{})[q.k])trayBuyCard(q.k);return;}
     P.drag={type:'tray',from:'pile',tray:{shape:q.k,plants:SHAPES[q.k].map(()=>null),pt:SHAPES[q.k].map(()=>0)},lift:LIFTP(e)};P.drag.at=onPlaneY(sx,sy-P.drag.lift,BH+1.3);return;}
-  for(let i=0;i<3;i++){const t=P.mat[i];if(t&&inPR(p,PL.slots[i],0,PL.slotW/2,PL.mat.d/2)){P.press={kind:'mat',slot:i,x0:sx,y0:sy,lift:LIFTP(e)};return;}}
+  for(let i=0;i<PL.slots.length;i++){const t=P.mat[i];if(t&&inPR(p,PL.slots[i],0,PL.slotW/2,PL.mat.d/2)){P.press={kind:'mat',slot:i,x0:sx,y0:sy,lift:LIFTP(e)};return;}}
   const bt=benchTile(p),o=bt&&flatAt(bt.x,bt.y);if(o&&o.state==='placed'){if(o.fresh){P.press={kind:'flat',o,x0:sx,y0:sy,lift:LIFTP(e)};return;}toast('Potted earlier: that one stays put');return;}
   P.pan={y0:sy,v0:P.viewTo};}
 function potMove(e){const P=POT,[sx,sy]=scr(e);if(P.pan){P.viewTo=Math.max(0,Math.min(1,P.pan.v0+(sy-P.pan.y0)/(VH*.45)));return;}
@@ -2085,22 +2129,23 @@ function buildHeater(){const hous=hx('#e4e7e1'),trim=hx('#8d958f');
 // On the wall beside the heater-fan: a round dial whose face is split into Cool (blue, left), Off (grey, top) and Heat (red, right), with a knob
 // whose pointer shows the mode. Tap the dial or the heater: the same dial comes up big in the middle of the screen, in 3D; tap a colour and
 // the knob turns to it, the dial goes back to the wall, and the grower walks over and turns the real one.
-const DIALANG=[0,55*Math.PI/180,-55*Math.PI/180],DWX=W/2-.33,DWY=2.15,DWZ=HVW/2+1.05,DWS=.6;
+const DIALANG=[0,55*Math.PI/180,-55*Math.PI/180,Math.PI],DWX=W/2-.33,DWY=2.15,DWZ=HVW/2+1.05,DWS=.6;
 const TDIAL={open:false,t:0,last:0,pick:null,kang:0,kTarget:0,M:null,closeAt:0,from:null};
 let DIALBODY,DIALKNOB,DIALSHAD,DIALFACE=null;
-function dialFaceCanvas(){const S=512,R=S/2,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d'),cx=R,cy=R;
+function dialFaceCanvas(auto){const S=512,R=S/2,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d'),cx=R,cy=R;
   c.fillStyle='#f6f0e0';c.beginPath();c.arc(cx,cy,R,0,7);c.fill();
   const zone=(a0,a1,col)=>{const b0=a0-Math.PI/2,b1=a1-Math.PI/2;c.fillStyle=col;c.beginPath();c.arc(cx,cy,R*.95,b0,b1);c.arc(cx,cy,R*.5,b1,b0,true);c.closePath();c.fill();};
-  const d=Math.PI/180;zone(-82*d,-27*d,'#3a8ee6');zone(-27*d,27*d,'#b9b6ad');zone(27*d,82*d,'#e0523e');
+  const d=Math.PI/180;zone(-82*d,-27*d,'#3a8ee6');zone(-27*d,27*d,'#b9b6ad');zone(27*d,82*d,'#e0523e');if(auto)zone(148*d,212*d,'#4f9a5c');
   c.strokeStyle='#f6f0e0';c.lineWidth=7;for(const a of[-27,27]){const b=a*d-Math.PI/2;c.beginPath();c.moveTo(cx+Math.cos(b)*R*.48,cy+Math.sin(b)*R*.48);c.lineTo(cx+Math.cos(b)*R*.97,cy+Math.sin(b)*R*.97);c.stroke();}
   // ticks round the rim
-  c.strokeStyle='#8d958f';c.lineWidth=4;for(let k=0;k<48;k++){const b=k/48*Math.PI*2;if(Math.abs(Math.atan2(Math.sin(b+Math.PI/2),Math.cos(b+Math.PI/2)))<82*d)continue;c.beginPath();c.moveTo(cx+Math.cos(b)*R*.86,cy+Math.sin(b)*R*.86);c.lineTo(cx+Math.cos(b)*R*.94,cy+Math.sin(b)*R*.94);c.stroke();}
+  c.strokeStyle='#8d958f';c.lineWidth=4;for(let k=0;k<48;k++){const b=k/48*Math.PI*2,fa=Math.abs(Math.atan2(Math.sin(b+Math.PI/2),Math.cos(b+Math.PI/2)));if(fa<82*d||auto&&fa>148*d)continue;c.beginPath();c.moveTo(cx+Math.cos(b)*R*.86,cy+Math.sin(b)*R*.86);c.lineTo(cx+Math.cos(b)*R*.94,cy+Math.sin(b)*R*.94);c.stroke();}
   // each zone's sign and name
   const at=(a,r)=>[cx+Math.sin(a*d)*R*r,cy-Math.cos(a*d)*R*r];c.fillStyle='#fff';c.strokeStyle='#fff';c.lineCap='round';c.textAlign='center';c.font='900 29px system-ui';
   {const[x,y]=at(-56,.64),[tx,ty]=at(-50,.8);c.lineWidth=6;for(let k=0;k<3;k++){const a=k*Math.PI/3;c.beginPath();c.moveTo(x-Math.cos(a)*22,y-Math.sin(a)*22);c.lineTo(x+Math.cos(a)*22,y+Math.sin(a)*22);c.stroke();}c.fillText('COOL',tx,ty+12);}
   {const[x,y]=at(0,.66),[tx,ty]=at(0,.86);c.lineWidth=9;c.beginPath();c.moveTo(x-22,y);c.lineTo(x+22,y);c.stroke();c.fillText('OFF',tx,ty+12);}
   {const[x,y]=at(56,.64),[tx,ty]=at(50,.8);c.beginPath();c.moveTo(x,y-28);c.bezierCurveTo(x+24,y,x+20,y+24,x,y+26);c.bezierCurveTo(x-20,y+24,x-24,y,x-6,y-14);c.bezierCurveTo(x-4,y-4,x+2,y-8,x,y-28);c.fill();c.fillText('HEAT',tx,ty+12);}
-  c.fillStyle='#8d958f';c.font='800 30px system-ui';c.fillText('tap a color',cx,cy+R*.6);
+  if(auto){const[x,y]=at(180,.64),[tx,ty]=at(180,.84);c.fillStyle='#fff';c.font='900 29px system-ui';c.fillText('AUTO',tx,ty+12);c.font='900 30px system-ui';c.fillText('A',x,y+11);c.lineWidth=4;c.strokeStyle='#fff';c.beginPath();c.arc(x,y,22,0,7);c.stroke();}
+  else{c.fillStyle='#8d958f';c.font='800 30px system-ui';c.fillText('tap a color',cx,cy+R*.6);}
   return cv;}
 function buildDial(){if(DIALBODY)return;
   const b=new Mesh();b.add(cyl(1.08,1.06,.32,48,true),MM(TR(0,0,-.31),RX(Math.PI/2)),hx('#8d958f'),.4);b.add(cyl(.98,.98,.3,48,false),MM(TR(0,0,-.29),RX(Math.PI/2)),hx('#e8e1cf'),.2);DIALBODY=b.up();
@@ -2109,13 +2154,13 @@ function buildDial(){if(DIALBODY)return;
   // the face: a disc carrying the printed face, as a texture
   const P=[],U=[],N=48,z=CB.pz;for(let j=0;j<N;j++){const a0=j/N*6.2832,a1=(j+1)/N*6.2832;for(const[x,y]of[[0,0],[Math.cos(a0),Math.sin(a0)],[Math.cos(a1),Math.sin(a1)]]){P.push(x*.99,y*.99,z);U.push(.5+x*.5,.5-y*.5);}}
   const mk=d=>{const bb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return bb;};
-  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dialFaceCanvas());gl.generateMipmap(gl.TEXTURE_2D);
-  for(const[kk,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,kk,v);
-  DIALFACE={bp:mk(P),bu:mk(U),count:P.length/3,tex};}
+  const face=auto=>{const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dialFaceCanvas(auto));gl.generateMipmap(gl.TEXTURE_2D);
+  for(const[kk,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,kk,v);return tex;};
+  DIALFACE={bp:mk(P),bu:mk(U),count:P.length/3,tex:face(false),texAuto:face(true)};}
 // the dial under a model matrix M, drawn with the view-projection vp; the knob at angle ang (clockwise from up)
 function drawDial(M,vp,ang){drawMesh(DIALBODY,M);drawMesh(DIALKNOB,MM(M,RZ(-ang)));
   for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
-  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,vp);gl.uniformMatrix4fv(PUNI.m,false,M);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,DIALFACE.tex);gl.uniform1i(PUNI.tex,0);gl.uniform4fv(PUNI.uvr,[0,0,1,1]);
+  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,vp);gl.uniformMatrix4fv(PUNI.m,false,M);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,owns('thermostat')?DIALFACE.texAuto:DIALFACE.tex);gl.uniform1i(PUNI.tex,0);gl.uniform4fv(PUNI.uvr,[0,0,1,1]);
   gl.bindBuffer(gl.ARRAY_BUFFER,DIALFACE.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,DIALFACE.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
   gl.drawArrays(gl.TRIANGLES,0,DIALFACE.count);gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);gl.useProgram(PG);}
@@ -2140,7 +2185,7 @@ function drawDialPop(){const ms=performance.now(),dt=TDIAL.last?Math.min(.1,(ms-
   {const z=(TUT.on&&TUT.on.startsWith('dial:'))?TUT.on:(TUT.hl&&String(TUT.hl).startsWith('dial:'))?TUT.hl:null;if(z)dialZoneGlow(M,z.slice(5),ms/1000);}
   gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);gl.uniform4fv(UNI.tint,TINTV);}
 // a gold outline round one of the dial's zones (heat, cool, off) or its knob, on the dial's face
-function dialZoneGlow(M,z,now){const d=Math.PI/180,Z={cool:[-82,-27],off:[-27,27],heat:[27,82]}[z],a=.65+.35*Math.sin(now*4),c=[1,.8,.18],t=.045,zf=CB.pz+.04;
+function dialZoneGlow(M,z,now){const d=Math.PI/180,Z={cool:[-82,-27],off:[-27,27],heat:[27,82],auto:[148,212]}[z],a=.65+.35*Math.sin(now*4),c=[1,.8,.18],t=.045,zf=CB.pz+.04;
   gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);const seg=(x0,y0,x1,y1)=>{const L=Math.hypot(x1-x0,y1-y0);drawMesh(CUBE,MM(M,TR((x0+x1)/2,(y0+y1)/2,zf),RZ(Math.atan2(y1-y0,x1-x0)),SC(L+t,t,.02)),{over:[...c,a]});};
   const pt=(th,r)=>[Math.sin(th*d)*r,Math.cos(th*d)*r];
   if(Z){const[a0,a1]=Z,n=14;for(const r of[.49,.96])for(let i=0;i<n;i++){const p=pt(a0+(a1-a0)*i/n,r),q=pt(a0+(a1-a0)*(i+1)/n,r);seg(p[0],p[1],q[0],q[1]);}
@@ -2149,12 +2194,12 @@ function dialZoneGlow(M,z,now){const d=Math.PI/180,Z={cool:[-82,-27],off:[-27,27
   gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);}
 function dialTap(sx,sy){if(!TDIAL.M||!TDIAL.open)return;if(TDIAL.pick!=null)return;const th=Math.tan(CFOV/2),a=VW/VH,nx=sx/VW*2-1,ny=1-sy/VH*2,Mi=inv(TDIAL.M),o=xf(Mi,[0,0,0,1]),dv=xf(Mi,[nx*th*a,ny*th,-1,0]);
   const t=Math.abs(dv[2])<1e-9?-1:(CB.pz-o[2])/dv[2],x=o[0]+dv[0]*t,y=o[1]+dv[1]*t;if(t<0||Math.hypot(x,y)>1.12){if(String(TUT.hl).startsWith('dial:'))TUT.hl=null;closeDial(null);return;}
-  const ang=Math.atan2(x,y),mode=y<-.2?(x<-.2?2:x>.2?1:null):(ang<-27*Math.PI/180?2:ang>27*Math.PI/180?1:0);if(mode==null)return;
+  const ang=Math.atan2(x,y),auto=owns('thermostat')&&y<-.3&&Math.abs(ang)>148*Math.PI/180,mode=auto?3:y<-.2?(x<-.25?2:x>.25?1:null):(ang<-27*Math.PI/180?2:ang>27*Math.PI/180?1:0);if(mode==null)return;
   if(String(TUT.hl).startsWith('dial:'))TUT.hl=null;TDIAL.pick=mode;TDIAL.kTarget=DIALANG[mode];TDIAL.closeAt=performance.now()+480;if(navigator.vibrate)navigator.vibrate(12);draw();}
-function hvPress(m){HV.mode=m;HV.pressBtn=m;HV.pressT=performance.now();if(m)HV.col=HVCOL[m];if(navigator.vibrate)navigator.vibrate(15);draw();}
+function hvPress(m){HV.mode=m;HV.pressBtn=m;HV.pressT=performance.now();if(hvEff())HV.col=HVCOL[hvEff()];if(navigator.vibrate)navigator.vibrate(15);draw();}
 const INCBUSY=()=>INCF.length>0;const hvBusy=()=>HV.spin>.002||HV.mode||HVF.length||INCF.length||performance.now()-HV.pressT<400||performance.now()-(HV.shake||-1e9)<400;
 function drawHeater(){const ms=performance.now(),dt=HV.last?Math.min(.1,(ms-HV.last)/1000):0;HV.last=ms;
-  HV.spin+=((HV.mode?1:0)-HV.spin)*Math.min(1,dt*(HV.mode?1.4:.9));HV.ang+=HV.spin*dt*16;HV.glow+=((HV.mode?1:0)-HV.glow)*Math.min(1,dt*3);
+  const he=hvEff();if(he)HV.col=HVCOL[he];HV.spin+=((he?1:0)-HV.spin)*Math.min(1,dt*(he?1.4:.9));HV.ang+=HV.spin*dt*16;HV.glow+=((he?1:0)-HV.glow)*Math.min(1,dt*3);
   drawMesh(HVBOX,I4());
   const g=HV.glow*(.88+.12*Math.sin(ms/260)),dark=[.17,.19,.18],ins=HV.col.map((c,i)=>dark[i]+(c-dark[i])*g);drawMesh(HVIN,I4(),{over:[...ins,1]});
   drawMesh(HVFAN,MM(TR(HVX-.4,HVY,HVZ),RX(HV.ang)));
@@ -2387,7 +2432,7 @@ const magCard=m=>`<div class="mag"><div class="mt">Best Homes <i>&amp;</i> Garde
   <div class="mstars">${[0,1,2,3,4].map(i=>`<span class="${i<m.stars?'on':''}" style="animation-delay:${(.3+i*.22).toFixed(2)}s">★</span>`).join('')}</div><div class="msc">Score <b>${m.score}</b></div></div>`;
 // ============ story ============
 // what an option can do; new upgrades add an entry here
-const EFFECTS={shelves:n=>{G.shelves=Math.min(STAGE_TIERS,shelves()+n);buildRack();},cash:n=>{G.cash+=n;},benches:n=>{setBenches(BENCHES.length+n);buildScene();}};
+const EFFECTS={give:v=>[].concat(v).forEach(grantUpgrade),cash:n=>{G.cash+=n;}};
 // the things a story check can test. A condition is {v:name, min, max, of/is}: e.g. {v:'cash',min:500}, {v:'shipped',min:30},
 // {v:'standing',of:"St. Mark's Plant Sale",min:3.5}, {v:'flag',is:'lumber',min:1}, {v:'comfy',min:70}. Add new ones here.
 const VARS={
@@ -2407,7 +2452,8 @@ const VARS={
   flag:     {n:'story flag',f:c=>G.flags[c.is]?1:0},
   offer:    {n:'upgrade bought',f:c=>G.offers[c.is]==='bought'?1:0},
   stars:    {n:'magazine stars (last rating)',f:()=>G.magStars??G.lastStars??0},
-  benches:  {n:'benches',f:()=>BENCHES.length}};
+  benches:  {n:'benches',f:()=>BENCHES.length},
+  owns:     {n:'upgrade owned',f:c=>owns(c.is)?1:0}};
 VARS.trade={n:'',f:()=>0};
 function checkCond(c){const V=VARS[c.v];if(!V)return{ok:false,c,v:null};const v=V.f(c);return{ok:(c.min==null||v>=c.min)&&(c.max==null||v<=c.max),v,c};}
 const checkAll=cs=>(cs||[]).map(checkCond);
@@ -2472,7 +2518,7 @@ function offerAsk(b){const id=b.ask.offer,O=OFFERS[id];G.offers[id]=G.offers[id]
     if(b.final&&O.required)addBtn(bx,'No thanks','',()=>{say(O.fail);STORY.after=()=>seasonFail({id,icon:O.icon,text:O.goal,miss:[]});});
     else addBtn(bx,O.required?'Not yet':'Not now','',()=>passOffer(id));});}
 // buying it: the upgrade goes in right away
-function takeOffer(id){const O=OFFERS[id];for(const k in O.effects||{})EFFECTS[k]&&EFFECTS[k](O.effects[k]);if(O.flag)G.flags[O.flag]=1;
+function takeOffer(id){const O=OFFERS[id];if(O.gives)EFFECTS.give(O.gives);for(const k in O.effects||{})EFFECTS[k]&&EFFECTS[k](O.effects[k]);if(O.flag)G.flags[O.flag]=1;
   G.cash-=O.cost;G.st.story=(G.st.story||0)+O.cost;G.offers[id]='bought';hudTxt='';hudLive();render();say([O.yes]);}
 // "not yet": wait for the next ask. If the next one is the final one, the game warns that it's the last chance.
 function passOffer(id){const O=OFFERS[id];
@@ -2496,9 +2542,9 @@ function seasonFail(f){G.failed=f;G.ff=1;hud();
 // a trade's pickup has left: the full order gets the upgrade; short, and (if it's required) the season can't be finished
 function tradeDone(tr){const T=TRADES[tr.trade],ok=tr.wants.every(w=>w.got>=w.n),miss=tr.wants.filter(w=>w.got<w.n).map(w=>({c:{v:'trade',min:w.n,crop:w.crop},v:w.got}));
   G.extra.push({id:`trade-${tr.trade}-${ok?'ok':'short'}`,day:Math.floor(G.t),at:G.t-Math.floor(G.t),now:true,who:T.who,lines:ok?T.thanks:T.short,
-    apply:ok?T.effects:null,tradeDone:ok?tr.trade:null,failGoal:!ok&&T.required?{id:tr.trade,icon:T.icon,text:T.goal,miss}:null});}
+    apply:ok?{give:T.gives}:null,tradeDone:ok?tr.trade:null,failGoal:!ok&&T.required?{id:tr.trade,icon:T.icon,text:T.goal,miss}:null});}
 function retrySeason(cash){const k={...G.keep0,cash},tries=G.tries;newGame(G.seed,G.si,k);G.tries=tries+1;size();render();}
-function choose(o){if(o.cost){G.cash-=o.cost;G.st.story=(G.st.story||0)+o.cost;}for(const k in o.effects||{})EFFECTS[k]&&EFFECTS[k](o.effects[k]);if(o.flag)G.flags[o.flag]=1;
+function choose(o){if(o.cost){G.cash-=o.cost;G.st.story=(G.st.story||0)+o.cost;}if(o.gives)EFFECTS.give(o.gives);for(const k in o.effects||{})EFFECTS[k]&&EFFECTS[k](o.effects[k]);if(o.flag)G.flags[o.flag]=1;
   hudLive();render();if(o.say)say([o.say]);else closeStory();}
 // ---- scenes between seasons (and the intro): a soft backdrop with the chapter's title, then its beats one after another
 const SCENE={open:false,then:null};
@@ -2537,10 +2583,24 @@ function finish(){if(G.phase==='done'||STORY.open)return;
     <p class="note">Please copy these results and send them along with how it felt to play.</p><textarea id="res" readonly hidden>${txt}</textarea>
     <div class="row"><button class="btn go" id="next">Continue ›</button><button class="btn" id="copy">Copy results</button><button class="btn" id="again">Play again</button></div>`);
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){$('res').select();document.execCommand('copy');toast('Copied');}};
-  $('again').onclick=()=>location.reload();$('next').onclick=()=>{closeModal();const keep={cash:Math.round(G.cash),shelves:G.shelves,benches:BENCHES.length,flags:G.flags,offers:G.offers,trades:G.trades,lastStars:G.magStars},si=G.si,seed=G.seed;
-    playScene(SEASON.after,()=>{if(SEASONS[si+1]){newGame(seed+1,si+1,keep);size();render();playScene(SEASON.before);}
+  $('again').onclick=()=>location.reload();$('next').onclick=()=>{closeModal();const keep={cash:Math.round(G.cash),owned:{...G.owned},flags:G.flags,offers:G.offers,trades:G.trades,lastStars:G.magStars},si=G.si,seed=G.seed;
+    playScene(SEASON.after,()=>{if(SEASONS[si+1]){openShop(keep,SEASONS[si+1],()=>{newGame(seed+1,si+1,keep);size();render();playScene(SEASON.before);});}
       else{modal(`<h2>That's all the seasons for now</h2><p>Thanks for playing! More of the story is on its way.</p><div class="row"><button class="btn go" id="copy2">Copy results</button><button class="btn" id="again2">Play again</button></div>`);
         $('copy2').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied');}catch(e){toast('Copy failed');}};$('again2').onclick=()=>location.reload();}});};render();}
+// ============ the shop between seasons (Josh, Nov 30) ============
+// The supplier's catalog: what you can buy now (its 'needs' owned, and with a price), what you already have, and what comes later.
+// Buying takes the money from what you carry into the next season; the upgrade is in place when it starts.
+function openShop(keep,next,done){const own=keep.owned=keep.owned||{},has=id=>!!own[id];
+  const draw=()=>{const items=Object.entries(UPGRADES).filter(([id,u])=>u.price!=null||has(id)),row=(id,u)=>{const ok=(u.needs||[]).every(has),poor=keep.cash<u.price;
+      const st=has(id)?`<span class="own">✓ in your greenhouse</span>`:!ok?`<span class="later">after ${u.needs.map(n=>UPGRADES[n].name).join(', ')}</span>`:`<button class="btn ${poor?'':'go'}" data-buy="${id}" ${poor?'disabled':''}>${poor?`Need ${fmt(u.price)}`:`Buy · ${fmt(u.price)}`}</button>`;
+      return`<div class="shopi${has(id)?' owned':''}${!ok&&!has(id)?' locked':''}"><canvas data-ic="${u.icon}" width="88" height="88"></canvas><div class="sx"><b>${u.name}</b><span>${u.text}</span></div><div class="sb">${st}</div></div>`;};
+    modal(`<div class="shop"><div class="sh"><h2>Cedar Lane Supply</h2><span>The ${next.name.toLowerCase()} catalog · you have <b>${fmt(keep.cash)}</b></span></div>
+      ${items.filter(([id,u])=>!has(id)).map(([id,u])=>row(id,u)).join('')}${items.some(([id])=>has(id))?`<div class="shd">Already yours</div>${items.filter(([id])=>has(id)).map(([id,u])=>row(id,u)).join('')}`:''}
+      <div class="row"><button class="btn go" id="shopdone">On to ${next.name.toLowerCase()} ›</button></div></div>`);
+    for(const cv of document.querySelectorAll('.shopi canvas')){const c=cv.getContext('2d');goalIcon(c,cv.dataset.ic,44,44,30);}
+    for(const b of document.querySelectorAll('[data-buy]'))b.onclick=()=>{const id=b.dataset.buy,u=UPGRADES[id];if(keep.cash<u.price)return;keep.cash-=u.price;own[id]=1;toast(`${u.name}: it'll be ready for ${next.name.toLowerCase()}`);draw();};
+    $('shopdone').onclick=()=>{closeModal();done();};};
+  draw();}
 // the start: just a big Go button over the greenhouse (the how-to text is set aside while testing)
 function intro(){modal(`<button id="go">Go</button>`);$('modal').classList.add('start');
   $('go').onclick=()=>{closeModal();$('modal').classList.remove('start');newGame(num('seed',1));size();render();playScene(SEASON.before);};}
