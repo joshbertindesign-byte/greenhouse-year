@@ -1131,7 +1131,10 @@ function draw(){
   drawHeaterGlow();
   if(!POT&&!isNight()){const lf=soonestPot();if(lf<1){const pl=.5+.5*Math.sin(performance.now()/180);for(let x=INC.x0;x<INC.x0+INC.w;x++)for(let y=INC.y0;y<INC.y0+INC.h;y++)drawMesh(CUBE,MM(TR(wx(x),BH+.06,wz(y)),SC(.98,.04,.98)),{over:[1,.55+.15*pl,.12,.22+.25*pl]});}}
   for(const o of placed())if(G.bub&&G.bub.kind==='bench'&&G.bub.o===o)for(const[x,y]of o.cells)drawMesh(CUBE,MM(TR(wx(x),BH+.45,wz(y)),SC(1,.92,1)),{over:[.11,.37,.82,.25]});
-  const gc=ghost();if(gc){const ok=ghostOK(),c=ok?[.18,.6,.3]:[.8,.25,.18];for(const[x,y]of gc)if(x>=0&&y>=0&&x<W&&y<H)drawMesh(CUBE,MM(TR(wx(x),BH+.35,wz(y)),SC(.92,.7,.92)),{over:[...c,.45]});}
+  // where the flat in your arms sat: a soft gold glow on the bench top and a gold outline, pulsing gently (Josh, Nov 30: instead of the boxes)
+  const gc=ghost();if(gc){const ok=ghostOK(),pl=.5+.5*Math.sin(now*4),c=ok?[1,.78,.18]:[.85,.25,.18],in_=gc.filter(([x,y])=>x>=0&&y>=0&&x<W&&y<H);
+    for(const[x,y]of in_)drawMesh(CUBE,MM(TR(wx(x),BH+.07,wz(y)),SC(.98,.04,.98)),{over:[...c,.28+.2*pl]});
+    tileOutline(in_,c.map(v=>v*(.85+.15*pl)),BH+.1,.04);}
   gl.depthMask(true);gl.disable(gl.BLEND);
   drawClip(now);ox.clearRect(0,0,VW,VH);ox.save();
   if(CLIP.poly){ox.beginPath();ox.rect(0,0,VW,VH);CLIP.poly.forEach((p,i)=>i?ox.lineTo(p[0],p[1]):ox.moveTo(p[0],p[1]));ox.closePath();ox.clip('evenodd');}
