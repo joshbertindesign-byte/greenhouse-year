@@ -171,6 +171,7 @@ button{font:inherit;cursor:pointer}
 <div id="modal" hidden><div id="mbox"></div></div>
 <div id="inter" hidden><div class="ihead"><div id="ititle"></div><div id="isub"></div></div></div><button id="iskip" hidden>Skip ›</button>
 <div id="story" hidden><div id="sbox"><div id="sfig"></div><span id="sname"></span><p id="stext"></p><div id="sbtns"></div><span id="stap">tap ▸</span></div></div>
+<script src="story.js"></script>
 <script>
 'use strict';
 // ============ settings ============
@@ -181,137 +182,37 @@ const num=(k,d)=>Q.has(k)&&!isNaN(+Q.get(k))?+Q.get(k):d;
 // A story is a list of seasons; for now there's one test spring. Each one says how long it is, how fast crops grow in it
 // (a crop's "week" of growing, in days), its weather (how likely sunny days and cold nights are from its start to its end,
 // and the fronts that roll in), when trucks come and how often trays arrive.
-const SEASONS=[
-  {id:'spring-test',name:'Spring',days:15,week:1,
-   weather:{sunny:[.08,.63],coldNight:[.8,.15],fronts:[{kind:'snap',at:[3,5],len:2},{kind:'wave',at:[9,12],len:2}]},
-   trucks:{first:5,gap:[1,2],peak:[9,12],peakGap:[1,1],ahead:8,
-     // how many flowers a pickup wants: its main crop, and (sometimes) a second; sized so a two-shelf rack can stage a day or two ahead
-     size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
-     pools:[{until:12,crops:['pansy','pansy','snap','marigold','tomato']},{until:17,crops:['petunia','geranium','marigold','tomato','snap','pansy']},{until:99,crops:['petunia','geranium','marigold','petunia','geranium']}]},
-   trays:{every:4},
-   // the cash the first season starts with (later seasons start with what the last one ended with); kept lean so plugs,
-   // heat and trays all compete for it
-   startCash:300,
-   // Best Homes and Gardens rates the season at its end (see magScore): profit is the operating profit that earns full marks,
-   // need is the stars required to finish the season (leave it out for no requirement)
-   magazine:{profit:350,need:3},
-   // the season's map: fixed weather, pickups and tray deliveries, so every play of this season (and every retry) is the same,
-   // and it can be tuned by hand for difficulty. (The weather/trucks/trays settings above only make random seasons, for ?seed=.)
-   // weather: one entry per day: m mild, s sunny, C cold snap, H heat wave; * means a frosty night.
-   // trucks: the day it comes (it pulls up about a third of the way into the day, and shows on the line 12 days ahead), who, and what it wants.
-   // trays: the day trays arrive, and how many of each shape.
-   map:{
-     // a calm spring: frosty nights early on to learn the heater, a few sunny days late, no fronts
-     weather:'m* m* m m* m m m s m m s m m s m',
-     trucks:[
-       {day:6, cust:'Mrs. Albright',wants:[['pansy',4]]},
-       // Hank's trade: shows up once he's asked (see his story beat); pays in a bench, not cash
-       {day:8, cust:'Hank',who:'hank',trade:'bench3',wants:[['marigold',6]]},
-       {day:10,cust:"Rosa's Café",wants:[['petunia',4]]},
-       {day:11,cust:'Mrs. Albright',wants:[['marigold',5]]},
-       {day:13,cust:"St. Mark's Plant Sale",wants:[['geranium',4]]},
-       {day:14,cust:"Rosa's Café",wants:[['pansy',5]]}],
-     // tight on purpose: about 35 cells for 28 flowers, in awkward shapes, so some orders go out with extras or need a bought pack
-     trays:[{day:0,add:{duo:1,tri:1,vee:1,T:1,P:1}},{day:5,add:{L:1,P:1,tri:1}},{day:9,add:{T:1,duo:1}}]},
-   // story beats: a speech bubble rides the weather line to each one; reaching it stops the clock and the character talks.
-   // day + at (a fraction of the day; daylight runs 0 to .8). unless: flags that skip it. ask: a choice; each option can cost cash,
-   // run effects (see EFFECTS) and set a flag. Flags and upgrades carry into the next season.
-   story:[
-     // a tutorial (a "?" on the weather line): the camera comes in on its focus, which glows gold until you use it (see FOCUS)
-     // a line can be an object: {say, focus} points at one thing while it's said (see tutTarget for the names);
-     // hl: what keeps a gold glow after the card closes, until it's used; then: 'dial' opens the thermostat dial afterwards
-     {id:'tut-first',day:0,at:.12,who:'narrator',tut:true,hl:'potbench',lines:[
-       {say:"Your first customer has called. Mrs. Albright wants four pansies, picked up on Spring 7.",focus:'tl:truck:next'},
-       {say:"Pansies take a few days to grow, so pot them soon. Free trays come on Spring 6.",focus:'tl:trays:next'},
-       {say:"Potting happens at the potting bench. Tap it to start.",focus:'potbench'}]},
-     {id:'tut-heat',day:0,at:.5,who:'narrator',tut:true,then:'dial',lines:[
-       {say:"Frost tonight: the first cold night in the old greenhouse.",focus:'tl:night:cold'},
-       {say:"The dial beside the heater sets it. Turn it to Heat before dark, or the cold will hurt your flats.",focus:'dial'},
-       {say:"Red is heat. Tap it, and the grower will go and turn the dial. Heating costs a little, so turn it off in the morning.",focus:'dial'}]},
-     // the first time you open the potting bench
-     {id:'tut-pot',on:'pot',who:'narrator',tut:true,lines:[
-       {say:"This is Mrs. Albright's order, clipped to your board.",focus:'pot:clip'},
-       {say:"These are your empty trays. Each shape holds a set number of plants.",focus:'pot:piles'},
-       {say:"Drag a tray onto the mat, then fill it with plugs from the top.",focus:'pot:mat'},
-       {say:"A full tray goes onto a bench, where it grows until it's ready.",focus:'pot:bench:1'}]},
-     {id:'hank-hello',day:1,at:.12,who:'hank',opens:'bench3',lines:[
-       "Well hey there! Good job getting your greenhouse going!",
-       "Say, I've got lumber for another bench, and my wife's been after me for marigolds for the porch.",
-       "Grow me six marigolds by Spring 9 and the bench is yours. I'll swing by and pick 'em up."]}
-     // a check beat tests conditions (see VARS), e.g.:
-     // {id:'plant-sale',day:18,who:'hank',final:true,check:[{v:'shipped',min:30}],goal:{icon:'💐',text:'30 flowers shipped'},
-     //  lines:["Plant sale's tomorrow. How'd you do?"],pass:["Look at that! You're all set."],fail:["Oof, not enough to go around."]}
-   ],
-   // scenes between seasons, on the same story engine: before plays as the season opens (for the first season, it's the game's
-   // intro), after plays once the season is passed. Each beat: who (a character, or 'narrator') and lines; when: conditions (VARS)
-   // that must hold for the beat to play, so a scene can react to how the season went.
-   before:{title:'Spring',sub:'Chapter 1 · The old greenhouse',bg:['#e6f0da','#f7e8ee'],beats:[
-     {who:'narrator',lines:["The old greenhouse at the end of Cedar Lane is yours now.",
-       "Two benches, a potting bench, a rack by the door, and a heater that rattles when it runs.",
-       "Pot what your customers order, keep the house comfortable, and stage their flowers before the pickups come.",
-       "And at the end of spring, Best Homes and Gardens is sending someone out to take a look."]}]},
-   after:{title:'Spring is done',sub:'Between seasons',bg:['#f3e7cf','#e9eedc'],beats:[
-     {who:'narrator',lines:["The last pickup rattles off down the drive. Spring's done."]},
-     {who:'hank',when:[{v:'stars',min:4}],lines:["Saw you in Best Homes and Gardens! My wife clipped it out for the fridge."]},
-     {who:'hank',when:[{v:'stars',max:3}],lines:["Heard the magazine came by. Not bad at all for a first spring."]},
-     {who:'hank',when:[{v:'benches',min:3}],lines:["And that bench is holding up nice, I see. Told you it was good lumber."]},
-     {who:'hank',lines:["Summer's a whole other animal, though. Sunny days'll cook that greenhouse if you let 'em."]},
-     {who:'narrator',lines:["You sweep out the benches, count what's left of the trays, and take a long Sunday off."]}]}},
-  // a short test summer, so there's something past spring's end: no frost, sunny days that need cooling, a heat wave, more orders
-  {id:'summer-test',name:'Summer',days:15,week:1,
-   weather:{sunny:[.5,.7],coldNight:[0,0],fronts:[{kind:'wave',at:[5,8],len:2}]},
-   trucks:{first:5,gap:[1,2],peak:[9,12],peakGap:[1,1],ahead:8,size:{main:[3,6],peakMain:[3,7],second:[2,4],secondP:.4},
-     pools:[{until:99,crops:['petunia','geranium','marigold','tomato']}]},
-   trays:{every:5},
-   magazine:{profit:500,need:3},
-   map:{
-     weather:'m s s m s H H s m s s m s m s',
-     trucks:[
-       {day:6, cust:"Rosa's Café",wants:[['tomato',4]]},
-       {day:7, cust:'Hendricks Landscaping',wants:[['petunia',5]]},
-       {day:9, cust:'Mrs. Albright',wants:[['geranium',4]]},
-       {day:10,cust:"St. Mark's Plant Sale",wants:[['petunia',4],['marigold',3]]},
-       {day:12,cust:"Rosa's Café",wants:[['geranium',5]]},
-       {day:13,cust:'Hendricks Landscaping',wants:[['tomato',5]]},
-       {day:14,cust:'Mrs. Albright',wants:[['marigold',4]]}],
-     trays:[{day:0,add:{tri:1,sq:1,P:1,T:1,duo:1}},{day:5,add:{L:1,P:1,vee:1,tri:1}},{day:10,add:{T:1,P:1}}]},
-   story:[],
-   before:{title:'Summer',sub:'Chapter 2 · Hot days',bg:['#fff1c9','#ffe0b8'],beats:[
-     {who:'narrator',lines:["Summer comes in hot. No frost to worry about now, but the sunny days will cook the house if you let them.",
-       "More orders this time, and Best Homes and Gardens will be back at the end of the season."]}]},
-   after:{title:'Summer is done',sub:'Between seasons',bg:['#f8e6c8','#efe3d6'],beats:[
-     {who:'narrator',lines:["The heat breaks, and the evenings start coming in cool.","That's as far as the story goes for now. More seasons are on their way."]}]}}];
+// The story's data lives in story.js (window.GH_STORY), made with the timeline editor (heat3d.html?edit). With ?edit (or ?draft) the
+// editor's unsaved draft in this browser is used instead. A season's fields:
+//   id, name, days, week (a crop's "week" of growing, in days), startCash (the first season's; later ones carry cash over)
+//   magazine {profit (the operating profit that earns full marks), need (stars required; leave out for none)}
+//   map: the fixed season, the same every play: weather (one entry per day: m mild, s sunny, C cold snap, H heat wave; * a frosty night),
+//     trucks [{day, cust, wants:[[crop,n]], and for a trade: who, trade}] (it pulls up a third of the way into its day and shows on the
+//     line `trucks.ahead` days before), trays [{day, add:{shape:n}}]
+//   weather / trucks / trays: settings that roll a random season instead, for ?seed=
+//   story: beats {id, day, at (a fraction of the day; daylight runs 0 to .8) or on:'pot' (waits for that), who, lines (a line is a
+//     string, or {say, focus} pointing at one thing while it's said; see tutLine for the names), tut (a "?" on the line), focus, hl
+//     (glows gold until used), then:'dial', opens (a trade or offer), unless / needs (flags), and one of: ask {q, options:[{label,
+//     cost, gives, effects, flag}]}, ask {offer}, check [conditions] with pass / fail lines, final, goal {icon, text}}
+//   before / after: scenes between seasons {title, sub, bg:[two colours], beats:[{who, lines, when:[conditions]}]}
+const SDATA=(()=>{let d=window.GH_STORY;if(Q.has('edit')||Q.has('draft')){try{const t=localStorage.getItem('ghStoryDraft');if(t)d=JSON.parse(t);}catch(e){}}
+  return JSON.parse(JSON.stringify(d));})();
+const SEASONS=SDATA.seasons;
 // offers: upgrades a character sells, asked about in the season's story beats (ask:{offer}). A required one is a goal of the
 // season: later content counts on it (the next rack upgrade assumes these shelves). "Not yet" waits for the next ask; before the
 // final ask you're warned it's the last chance. On the final ask the offer's checks are tested (by default: enough cash); if they
 // fail there's no button to press, the season simply can't be finished. Optional offers just take a yes or a no.
-const OFFERS={
-  lumber:{who:'hank',cost:500,gives:['shelf3','shelf4'],flag:'lumber',required:true,goal:'two more rack shelves',icon:'🪵',
-    q:"Two more shelves for your staging rack. $500 and I'll put 'em up today. Deal?",
-    yes:"Pleasure doing business! They're up. Room for eight more flats.",
-    later:"No rush. I'll swing back by.",
-    fail:["Shoot. I can't hold it any longer, so that lumber's going to the Hendersons.","Can't run a summer on a half-built rack, friend. Spring's not done till those shelves are up."]}};
+const OFFERS=SDATA.offers;
 // (any goal's icon: an emoji, a crop name like 'marigold', or a built-in drawing: 'bench', 'shelves', 'cash'.)
 // trades: a character asks for flowers and pays in an upgrade. The order goes on the clipboard and the weather line like any
 // pickup, marked with a gold speech bubble. He takes what's staged when he comes; the full order gets the upgrade. A required
 // trade is a season goal: coming up short means the season can't be finished.
-const TRADES={
-  bench3:{who:'hank',gives:'bench3',required:true,goal:'a third bench',icon:'🪵',
-    thanks:["Now those are some fine marigolds! She's going to love 'em.","And here's your bench, as promised. Plenty more room to grow."],
-    short:["Hmm. That's not six marigolds, friend.","Can't trade a whole bench for less. Guess the lumber stays in my shed."]}};
+const TRADES=SDATA.trades;
 // ============ upgrades (Josh, Nov 30): real things you own ============
 // Each has an id, a name, an icon (as goal icons: an emoji, a crop, or 'bench'/'shelves'/'cash'/'star'), what it does, and a shop price
 // (none: it only comes through the story). needs: upgrades it comes after. The story gives them by id (gives: on trades, offers and
 // options), the shop between seasons sells the ones you can get, and the game reads what you own (owns(id)) for its numbers.
-const UPGRADES={
-  bench3:{name:'Bench 3',icon:'bench',kind:'bench',n:3,text:'A third bench, in the next slot back.'},
-  bench4:{name:'Bench 4',icon:'bench',kind:'bench',n:4,price:450,needs:['bench3'],text:'A fourth bench. Room for another 16 plants.'},
-  bench5:{name:'Bench 5',icon:'bench',kind:'bench',n:5,price:550,needs:['bench4'],text:'A fifth bench, at the back of the house.'},
-  bench6:{name:'Bench 6',icon:'bench',kind:'bench',n:6,price:650,needs:['bench5'],text:'The sixth and last bench. The house is full.'},
-  shelf3:{name:'Rack shelf',icon:'shelves',kind:'shelf',n:3,price:150,text:'A third shelf on the staging rack: room for four more flats.'},
-  shelf4:{name:'Top rack shelf',icon:'shelves',kind:'shelf',n:4,price:200,needs:['shelf3'],text:'The fourth and top shelf on the staging rack.'},
-  thermostat:{name:'Thermostat',icon:'🌡️',price:350,text:'An Auto setting on the dial: it heats frosty nights and cools sunny days by itself. Costs the same to run.'},
-  mat4:{name:'Bigger potting mat',icon:'🪴',price:250,text:'A fourth spot on the potting mat, so you can fill four trays at once.'}};
+const UPGRADES=SDATA.upgrades;
 const owns=id=>!!(G&&G.owned&&G.owned[id]);
 // what you own sets the numbers: benches and rack shelves (the most of each you own), the thermostat's Auto, the mat's spots
 function applyUpgrades(){let nb=START_BENCHES,ns=START_SHELVES;for(const id in G.owned){const u=UPGRADES[id];if(!u)continue;if(u.kind==='bench')nb=Math.max(nb,u.n);if(u.kind==='shelf')ns=Math.max(ns,u.n);}
@@ -319,7 +220,7 @@ function applyUpgrades(){let nb=START_BENCHES,ns=START_SHELVES;for(const id in G
   if(!owns('thermostat')&&HV.mode===3)HV.mode=0;}
 function grantUpgrade(id){if(!UPGRADES[id]||owns(id))return;G.owned[id]=1;applyUpgrades();}
 // the people who drop by
-const CHARS={hank:{name:'Hank',hat:'#f2c230',shirt:'#c9473a'},narrator:{name:'',narrator:true}};
+const CHARS=SDATA.chars;
 let SEASON=SEASONS[0],DAYS=SEASON.days,WEEK=SEASON.week;
 // each day: daylight for DAYF of it, then night; in real time a day's light lasts DAY_REAL seconds and its night NIGHT_REAL
 const DAYF=.8,DAY_REAL=num('dayreal',25),NIGHT_REAL=num('nightreal',5);
@@ -356,7 +257,7 @@ const SHAPES={
   P:[[0,0],[1,0],[0,1],[1,1],[0,2]],U:[[0,0],[2,0],[0,1],[1,1],[2,1]],bigL:[[0,0],[0,1],[0,2],[1,2],[2,2]]
 };
 const SHAPE_W={duo:1,tri:2,vee:2,sq:2,bar:2,L:3,J:3,T:3,S:3,Z:3,P:2,U:1,bigL:1};
-const CUST=["Rosa's Café",'Hendricks Landscaping','Mrs. Albright',"St. Mark's Plant Sale"];
+const CUST=SDATA.customers;
 const ZN=['House 1','House 2','House 3'];
 
 function rng(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -568,6 +469,13 @@ function newDay(d){
   if(fresh.length&&d>0)msg.push(fresh.length>1?`🛻 ${fresh.length} new pickups booked`:`🛻 New pickup booked: ${fresh[0].cust}, ${dateOf(fresh[0].day)}`);
   if(d>0)msg.unshift(`☀️ Good morning · ${SEASON.name} ${d+1}`);
   if(msg.length)toast(msg.join(' · '));}
+// start partway into the season (the editor's play test): earlier beats count as seen (opening their trades and offers), earlier pickups
+// as gone, earlier free trays as delivered; then the morning of day d
+function jumpTo(d){d=Math.max(0,Math.min(DAYS-1,Math.floor(d)));if(!d)return;G.t=d;
+  for(const b of SEASON.story||[])if(!b.on&&beatT(b)<d){G.beats[b.id]=1;if(b.opens){if(TRADES[b.opens]){G.trades[b.opens]=G.trades[b.opens]||'open';for(const tr of G.trucks)if(tr.trade===b.opens)tr.vis=Math.min(tr.vis,d);}else G.offers[b.opens]=G.offers[b.opens]||'open';}}
+  for(const tr of G.trucks)if(tr.arr<d){tr.state='gone';tr.skipped=1;}
+  for(const dl of G.season.dels)if(dl.day>0&&dl.day<d)for(const k in dl.add)G.trays[k]+=dl.add[k];
+  newDay(d);}
 const nextDelivery=()=>G.season.dels.find(dl=>dl.day>today());
 const gradeOf=s=>s>=85?'A':s>=68?'B':s>=45?'C':'X';
 const PAY={A:1.2,B:1,C:.6,X:0};
@@ -2607,13 +2515,22 @@ function openShop(keep,next,done){const own=keep.owned=keep.owned||{},has=id=>!!
     for(const b of document.querySelectorAll('[data-buy]'))b.onclick=()=>{const id=b.dataset.buy,u=UPGRADES[id];if(keep.cash<u.price)return;keep.cash-=u.price;own[id]=1;toast(`${u.name}: it'll be ready for ${next.name.toLowerCase()}`);draw();};
     $('shopdone').onclick=()=>{closeModal();done();};};
   draw();}
+// ?play: a play test the timeline editor set up (in this browser): which season, from which day, with what cash, upgrades and flags,
+// with or without its opening scene and tutorials
+function playTest(){let P={};try{P=JSON.parse(localStorage.getItem('ghPlay')||'{}');}catch(e){}
+  const si=Math.max(0,Math.min(SEASONS.length-1,P.si|0)),keep={owned:Object.fromEntries((P.owned||[]).map(k=>[k,1])),flags:Object.fromEntries((P.flags||[]).map(k=>[k,1]))};
+  if(P.cash!=null&&P.cash!=='')keep.cash=+P.cash;
+  newGame(num('seed',1),si,keep);if(P.notut)for(const b of SEASON.story||[])if(b.tut)G.beats[b.id]=1;
+  if(P.day>0)jumpTo(P.day);size();render();if(P.scene&&!(P.day>0))playScene(SEASON.before);}
 // the start: just a big Go button over the greenhouse (the how-to text is set aside while testing)
 function intro(){modal(`<button id="go">Go</button>`);$('modal').classList.add('start');
   $('go').onclick=()=>{closeModal();$('modal').classList.remove('start');newGame(num('seed',1));size();render();playScene(SEASON.before);};}
 addEventListener('resize',()=>{if(G){size();if(POT){const pt=VW/VH<.85;if(pt!==PL.portrait){PL=potLayout(pt);buildPotMeshes();}potFits();potSlip();}fc();draw();}});
 initPotUI();initTune();$('iskip').onclick=e=>{e.stopPropagation();skipScene();};$('story').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();storyTap();});
 if(!gl){document.getElementById('mbox').innerHTML='<h2>3D isn’t available</h2><p>This browser has 3D graphics (WebGL) turned off or unavailable.</p>';document.getElementById('modal').hidden=false;}
-else{initGL();buildScene();initClip();intro();}
+else{initGL();buildScene();initClip();if(Q.has('play'))playTest();else intro();}
+// ?edit: the timeline editor (editor.js) over the game
+if(Q.has('edit')){const sc=document.createElement('script');sc.src='editor.js';document.body.appendChild(sc);}
 window.__G=()=>G;
 </script>
 </body>
