@@ -1208,9 +1208,9 @@ function draw(){
     for(const[x,y]of in_)drawMesh(CUBE,MM(TR(wx(x),BH+.07,wz(y)),SC(.98,.04,.98)),{over:[...c,.28+.2*pl]});
     tileOutline(in_,c.map(v=>v*(.85+.15*pl)),BH+.1,.04);}
   gl.depthMask(true);gl.disable(gl.BLEND);
-  drawClip(now);ox.clearRect(0,0,VW,VH);ox.save();
+  drawClip(now);drawDialPop();ox.clearRect(0,0,VW,VH);ox.save();
   if(CLIP.poly){ox.beginPath();ox.rect(0,0,VW,VH);CLIP.poly.forEach((p,i)=>i?ox.lineTo(p[0],p[1]):ox.moveTo(p[0],p[1]));ox.closePath();ox.clip('evenodd');}
-  overlay(base,now);ox.restore();
+  if(TDIAL.t<=.05)overlay(base,now);else ox.clearRect(0,0,VW,VH);ox.restore();
 }
 
 // ---- the 2D layer: labels, badges, thermostat buttons, effects ----
@@ -1962,11 +1962,72 @@ function buildHeater(){const hous=hx('#e4e7e1'),trim=hx('#8d958f');
   const f=new Mesh(),bl=hx('#3d4440');for(let k=0;k<4;k++)f.add(GEO.box,MM(RX(k*Math.PI/2),TR(0,.38,0),RY(.35),SC(.04,.6,.28)),bl,.15);
   f.add(GEO.sph2,MM(SC(.14,.18,.18)),hx('#2c3b31'),.3);HVFAN=f.up();
   // the button's plate on the wall, and the button itself (pressed in when tapped)
-  const pl=new Mesh();pl.add(GEO.box,MM(TR(HVPX+.02,HVPY,HVPZ),SC(.06,3.05,1.2)),hx('#2c3b31'),.2);pl.add(GEO.box,MM(TR(HVPX-.02,HVPY,HVPZ),SC(.04,2.9,1.05)),hx('#cfd4cd'),.2);HVPLATE=pl.up();
+  const pl=new Mesh();pl.add(GEO.box,MM(TR(HVPX+.02,HVPY,HVPZ),SC(.06,1.5,1.5)),hx('#2c3b31'),.2);pl.add(GEO.box,MM(TR(HVPX-.02,HVPY,HVPZ),SC(.04,1.38,1.38)),hx('#cfd4cd'),.2);HVPLATE=pl.up();buildDial();
   // an arrow on a cap (pointing up; turned over for down), and the off button's bar
   HVCHEV=new Mesh().add(GEO.box,MM(TR(-.275,.0,-.095),RX(-Math.PI/4),SC(.02,.08,.3)),[1,1,1]).add(GEO.box,MM(TR(-.275,0,.095),RX(Math.PI/4),SC(.02,.08,.3)),[1,1,1]).up();
   HVBAR=new Mesh().add(GEO.box,MM(TR(-.275,0,0),SC(.02,.08,.34)),[1,1,1]).up();
   HVCAP=new Mesh().add(cyl(.4,.37,.26,24,true),MM(RZ(Math.PI/2)),[1,1,1],.4).add(cyl(.44,.44,.05,24,false),MM(RZ(Math.PI/2)),hx('#2c3b31')).up();}
+// ============ the thermostat dial (Josh, Nov 30: the three buttons were finicky, and the grower standing at them covered them) ============
+// On the wall beside the heater-fan: a round dial whose face is split into Cool (blue, left), Off (grey, top) and Heat (red, right), with a knob
+// whose pointer shows the mode. Tap the dial or the heater: the same dial comes up big in the middle of the screen, in 3D; tap a colour and
+// the knob turns to it, the dial goes back to the wall, and the grower walks over and turns the real one.
+const DIALANG=[0,55*Math.PI/180,-55*Math.PI/180],DWX=W/2-.33,DWY=2.15,DWZ=HVW/2+1.05,DWS=.6;
+const TDIAL={open:false,t:0,last:0,pick:null,kang:0,kTarget:0,M:null,closeAt:0,from:null};
+let DIALBODY,DIALKNOB,DIALSHAD,DIALFACE=null;
+function dialFaceCanvas(){const S=512,R=S/2,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d'),cx=R,cy=R;
+  c.fillStyle='#f6f0e0';c.beginPath();c.arc(cx,cy,R,0,7);c.fill();
+  const zone=(a0,a1,col)=>{const b0=a0-Math.PI/2,b1=a1-Math.PI/2;c.fillStyle=col;c.beginPath();c.arc(cx,cy,R*.95,b0,b1);c.arc(cx,cy,R*.5,b1,b0,true);c.closePath();c.fill();};
+  const d=Math.PI/180;zone(-82*d,-27*d,'#3a8ee6');zone(-27*d,27*d,'#b9b6ad');zone(27*d,82*d,'#e0523e');
+  c.strokeStyle='#f6f0e0';c.lineWidth=7;for(const a of[-27,27]){const b=a*d-Math.PI/2;c.beginPath();c.moveTo(cx+Math.cos(b)*R*.48,cy+Math.sin(b)*R*.48);c.lineTo(cx+Math.cos(b)*R*.97,cy+Math.sin(b)*R*.97);c.stroke();}
+  // ticks round the rim
+  c.strokeStyle='#8d958f';c.lineWidth=4;for(let k=0;k<48;k++){const b=k/48*Math.PI*2;if(Math.abs(Math.atan2(Math.sin(b+Math.PI/2),Math.cos(b+Math.PI/2)))<82*d)continue;c.beginPath();c.moveTo(cx+Math.cos(b)*R*.86,cy+Math.sin(b)*R*.86);c.lineTo(cx+Math.cos(b)*R*.94,cy+Math.sin(b)*R*.94);c.stroke();}
+  // each zone's sign and name
+  const at=(a,r)=>[cx+Math.sin(a*d)*R*r,cy-Math.cos(a*d)*R*r];c.fillStyle='#fff';c.strokeStyle='#fff';c.lineCap='round';c.textAlign='center';c.font='900 29px system-ui';
+  {const[x,y]=at(-56,.64),[tx,ty]=at(-50,.8);c.lineWidth=6;for(let k=0;k<3;k++){const a=k*Math.PI/3;c.beginPath();c.moveTo(x-Math.cos(a)*22,y-Math.sin(a)*22);c.lineTo(x+Math.cos(a)*22,y+Math.sin(a)*22);c.stroke();}c.fillText('COOL',tx,ty+12);}
+  {const[x,y]=at(0,.66),[tx,ty]=at(0,.86);c.lineWidth=9;c.beginPath();c.moveTo(x-22,y);c.lineTo(x+22,y);c.stroke();c.fillText('OFF',tx,ty+12);}
+  {const[x,y]=at(56,.64),[tx,ty]=at(50,.8);c.beginPath();c.moveTo(x,y-28);c.bezierCurveTo(x+24,y,x+20,y+24,x,y+26);c.bezierCurveTo(x-20,y+24,x-24,y,x-6,y-14);c.bezierCurveTo(x-4,y-4,x+2,y-8,x,y-28);c.fill();c.fillText('HEAT',tx,ty+12);}
+  c.fillStyle='#8d958f';c.font='800 30px system-ui';c.fillText('tap a color',cx,cy+R*.6);
+  return cv;}
+function buildDial(){if(DIALBODY)return;
+  const b=new Mesh();b.add(cyl(1.08,1.06,.32,48,true),MM(TR(0,0,-.31),RX(Math.PI/2)),hx('#8d958f'),.4);b.add(cyl(.98,.98,.3,48,false),MM(TR(0,0,-.29),RX(Math.PI/2)),hx('#e8e1cf'),.2);DIALBODY=b.up();
+  const k=new Mesh();k.add(cyl(.33,.29,.24,32,true),MM(TR(0,0,.02),RX(Math.PI/2)),hx('#2c3b31'),.35);
+  k.add(GEO.box,MM(TR(0,.36,.07),SC(.13,.24,.08)),hx('#2c3b31'),.3);k.add(GEO.box,MM(TR(0,.47,.07),RZ(Math.PI/4),SC(.12,.12,.08)),hx('#2c3b31'),.3);k.add(GEO.box,MM(TR(0,.38,.12),SC(.05,.2,.03)),hx('#fff6dc'),.3);DIALSHAD=new Mesh().add(cyl(1.18,1.18,.01,40,true),MM(RX(Math.PI/2)),[0,0,0]).up();k.add(GEO.box,MM(TR(0,.2,.27),SC(.06,.26,.03)),hx('#fff6dc'),.3);DIALKNOB=k.up();
+  // the face: a disc carrying the printed face, as a texture
+  const P=[],U=[],N=48,z=CB.pz;for(let j=0;j<N;j++){const a0=j/N*6.2832,a1=(j+1)/N*6.2832;for(const[x,y]of[[0,0],[Math.cos(a0),Math.sin(a0)],[Math.cos(a1),Math.sin(a1)]]){P.push(x*.99,y*.99,z);U.push(.5+x*.5,.5-y*.5);}}
+  const mk=d=>{const bb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return bb;};
+  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dialFaceCanvas());gl.generateMipmap(gl.TEXTURE_2D);
+  for(const[kk,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,kk,v);
+  DIALFACE={bp:mk(P),bu:mk(U),count:P.length/3,tex};}
+// the dial under a model matrix M, drawn with the view-projection vp; the knob at angle ang (clockwise from up)
+function drawDial(M,vp,ang){drawMesh(DIALBODY,M);drawMesh(DIALKNOB,MM(M,RZ(-ang)));
+  for(let i=0;i<4;i++)gl.disableVertexAttribArray(i);
+  gl.useProgram(PT);gl.uniformMatrix4fv(PUNI.vp,false,vp);gl.uniformMatrix4fv(PUNI.m,false,M);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,DIALFACE.tex);gl.uniform1i(PUNI.tex,0);gl.uniform4fv(PUNI.uvr,[0,0,1,1]);
+  gl.bindBuffer(gl.ARRAY_BUFFER,DIALFACE.bp);gl.enableVertexAttribArray(PLOC.p);gl.vertexAttribPointer(PLOC.p,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,DIALFACE.bu);gl.enableVertexAttribArray(PLOC.uv);gl.vertexAttribPointer(PLOC.uv,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.TRIANGLES,0,DIALFACE.count);gl.disableVertexAttribArray(PLOC.p);gl.disableVertexAttribArray(PLOC.uv);gl.useProgram(PG);}
+// on the wall, under a screen point (the dial, or the heater-fan itself)
+function dialWorldHit(sx,sy){const q=proj(DWX,DWY,DWZ),r=proj(DWX,DWY+DWS,DWZ);if(q){const rad=Math.max(30,r?Math.hypot(r[0]-q[0],r[1]-q[1])*1.5:30);if(Math.hypot(sx-q[0],sy-q[1])<rad)return true;}
+  const h=proj(HVX-HVD/2,HVY,HVZ),ht=proj(HVX-HVD/2,HVY+HVH/2,HVZ);if(h){const rad=Math.max(30,ht?Math.hypot(ht[0]-h[0],ht[1]-h[1])*1.3:30);if(Math.hypot(sx-h[0],sy-h[1])<rad)return true;}return false;}
+function openDial(){hideBub();TDIAL.open=true;TDIAL.pick=null;TDIAL.kang=TDIAL.kTarget=DIALANG[HV.want??HV.mode];TDIAL.from=proj(DWX,DWY,DWZ);draw();}
+function closeDial(mode){TDIAL.open=false;if(mode==null||mode===(HV.want??HV.mode))return;HV.want=mode;
+  const ty=Math.round(HVPZ+H/2-.5),goals=[[W-2,ty],[W-2,ty-1],[W-2,ty+1]].filter(([x,y])=>walk(x,y));cmd(goals,'dial',()=>{HV.want=null;if(!isNight())hvPress(mode);});draw();}
+// up close: the same dial, big in the middle of the screen, tilted a little; tap a colour (the knob turns), or off the dial to put it away
+function drawDialPop(){const ms=performance.now(),dt=TDIAL.last?Math.min(.1,(ms-TDIAL.last)/1000):0;TDIAL.last=ms;
+  if(TDIAL.t<(TDIAL.open?1:0))TDIAL.t=Math.min(1,TDIAL.t+dt/.26);else if(TDIAL.t>(TDIAL.open?1:0))TDIAL.t=Math.max(0,TDIAL.t-dt/.22);
+  if(TDIAL.pick!=null&&TDIAL.open&&ms>TDIAL.closeAt){const m=TDIAL.pick;TDIAL.pick=null;closeDial(m);}
+  if(TDIAL.t<=0)return;const e=easeO(TDIAL.t),d=3,ppu=VH/(2*d*Math.tan(CFOV/2)),Rp=Math.min(VW*.4,VH*.28),f=TDIAL.from||[VW/2,VH/2],cx=f[0]+(VW/2-f[0])*e,cy=f[1]+(VH*.46-f[1])*e,rr=14+(Rp-14)*e,sc=rr/ppu;
+  TDIAL.kang+=(TDIAL.kTarget-TDIAL.kang)*Math.min(1,dt*12);
+  const M=MM(TR((cx-VW/2)/ppu,(VH/2-cy)/ppu,-d),RX(-.22*e),RY(.18*e),SC(sc,sc,sc)),cVP=persp(CFOV,VW/VH,.1,30);TDIAL.M=M;
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,cVP);gl.uniform3fv(UNI.eye,[0,0,0]);gl.uniform4fv(UNI.tint,[1,1,1,0]);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  drawMesh(CUBE,MM(TR(0,0,-d-3),SC(60,60,.01)),{over:[.08,.11,.09,.42*e]});
+  drawMesh(DIALSHAD,MM(M,TR(.1,-.12,-.45)),{over:[0,0,0,.22*e]});gl.depthMask(true);gl.disable(gl.BLEND);
+  drawDial(M,cVP,TDIAL.kang);
+  gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);gl.uniform4fv(UNI.tint,TINTV);}
+function dialTap(sx,sy){if(!TDIAL.M||!TDIAL.open)return;if(TDIAL.pick!=null)return;const th=Math.tan(CFOV/2),a=VW/VH,nx=sx/VW*2-1,ny=1-sy/VH*2,Mi=inv(TDIAL.M),o=xf(Mi,[0,0,0,1]),dv=xf(Mi,[nx*th*a,ny*th,-1,0]);
+  const t=Math.abs(dv[2])<1e-9?-1:(CB.pz-o[2])/dv[2],x=o[0]+dv[0]*t,y=o[1]+dv[1]*t;if(t<0||Math.hypot(x,y)>1.12){closeDial(null);return;}
+  const ang=Math.atan2(x,y),mode=y<-.2?(x<-.2?2:x>.2?1:null):(ang<-27*Math.PI/180?2:ang>27*Math.PI/180?1:0);if(mode==null)return;
+  TDIAL.pick=mode;TDIAL.kTarget=DIALANG[mode];TDIAL.closeAt=performance.now()+480;if(navigator.vibrate)navigator.vibrate(12);draw();}
 function hvPress(m){HV.mode=m;HV.pressBtn=m;HV.pressT=performance.now();if(m)HV.col=HVCOL[m];if(navigator.vibrate)navigator.vibrate(15);draw();}
 const INCBUSY=()=>INCF.length>0;const hvBusy=()=>HV.spin>.002||HV.mode||HVF.length||INCF.length||performance.now()-HV.pressT<400||performance.now()-(HV.shake||-1e9)<400;
 function drawHeater(){const ms=performance.now(),dt=HV.last?Math.min(.1,(ms-HV.last)/1000):0;HV.last=ms;
@@ -1978,9 +2039,9 @@ function drawHeater(){const ms=performance.now(),dt=HV.last?Math.min(.1,(ms-HV.l
   // the buttons: the one in use sits a little in and lit; a tapped one goes all the way in for a moment; at night a tap only rattles them
   const pt=(ms-HV.pressT)/1000,push=pt<.07?pt/.07:pt<.17?1:pt<.35?1-(pt-.17)/.18:0,st=(ms-(HV.shake||-1e9))/1000,shk=st<.35?Math.sin(st*60)*.05*(1-st/.35):0;
   drawMesh(HVPLATE,MM(TR(0,0,shk)));
-  for(const b of HVBTNS){const sel=HV.mode===b.mode||(HV.want===b.mode&&Math.sin(ms/110)>0),p=HV.pressBtn===b.mode?push:0,dx=-.04+(sel?.06:0)+p*.15,col=sel?b.col:b.col.map(v=>v*.55+.2),M=MM(TR(HVPX+dx,b.y,HVPZ+shk));
-    drawMesh(HVCAP,M,{over:[...col.map(v=>v*(1-.3*p)),1]});const ink=sel?[1,1,1,1]:[.92,.92,.9,1];
-    if(b.mode===1)drawMesh(HVCHEV,MM(M,TR(0,-.05,0)),{over:ink});else if(b.mode===2)drawMesh(HVCHEV,MM(M,TR(0,.05,0),RX(Math.PI)),{over:ink});else drawMesh(HVBAR,M,{over:ink});}}
+  // the dial: its pointer turns to the mode in use; while the grower is on the way to change it, the knob jiggles
+  HV.kang=HV.kang??0;HV.kang+=(DIALANG[HV.mode]-HV.kang)*Math.min(1,dt*9);const jig=HV.want!=null&&HV.want!==HV.mode?Math.sin(ms/70)*.07:0;
+  const Mw=MM(TR(DWX,DWY,DWZ+shk),RY(-Math.PI/2),SC(DWS,DWS,DWS));drawDial(Mw,VPm,HV.kang+jig);}
 // the glow spilling out of the opening, layered soft panels (drawn with the see-through layers)
 function drawHeaterGlow(){if(HV.glow<.02)return;const g=HV.glow;
   for(const[k,a]of[[1,.1],[2,.06],[3,.035]])drawMesh(CUBE,MM(TR(HVX-HVD-.06,HVY,HVZ),SC(.01,HVH+k*.45,HVW+k*.45)),{over:[...HV.col,a*g]});
@@ -1999,8 +2060,9 @@ function hideBub(){if(G)G.bub=null;$('bub').hidden=true;closeClip();}
 const inR=(r,x,y)=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
 function scr(e){const r=ov.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];}
 function boardDown(e){if(!G||G.phase!=='week')return;if(POT){potDown(e);return;}const[sx,sy]=scr(e);
-  if(isNight()){const hb=hvHit(sx,sy);if(hb!=null)HV.shake=performance.now();if(!G.nightTold||performance.now()-G.nightTold>1500){toast('🌙 Locked up till morning');G.nightTold=performance.now();}draw();return;}
-  {const hb=hvHit(sx,sy);if(hb!=null){hideBub();HV.want=hb;const ty=Math.round(HVPZ+H/2-.5),goals=[[W-2,ty],[W-2,ty-1],[W-2,ty+1]].filter(([x,y])=>walk(x,y));cmd(goals,'dial',()=>{HV.want=null;if(!isNight())hvPress(hb);});draw();return;}}
+  if(TDIAL.open||TDIAL.t>.3){dialTap(sx,sy);return;}
+  if(isNight()){if(dialWorldHit(sx,sy))HV.shake=performance.now();if(!G.nightTold||performance.now()-G.nightTold>1500){toast('🌙 Locked up till morning');G.nightTold=performance.now();}draw();return;}
+  if(dialWorldHit(sx,sy)){openDial();return;}
   if(G.potBadgeR&&inR(G.potBadgeR,sx,sy)){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   if(G.thinkR&&inR(G.thinkR,sx,sy)){hideBub();cmd(reachOf(INC_CELLS),'pot',()=>dip(()=>openPot()));draw();return;}
   const ch=clipHit(sx,sy);if(ch){clipTap(ch);return;}
@@ -2157,7 +2219,7 @@ tl.addEventListener('pointerdown',()=>{const el=$('tdel');if(el)el.hidden=true;}
 // ============ loop ============
 let last=performance.now();
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
-  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!STORY.open&&!SCENE.open&&!POT&&!TUNE.open){const p=G.pl;
+  if(G&&G.phase==='week'&&!G.paused&&$('modal').hidden&&!STORY.open&&!SCENE.open&&!POT&&!TUNE.open&&!TDIAL.open){const p=G.pl;
     if(p.work>0){p.work-=dt;if(p.work<=0){p.work=0;doJob();}}
     else if(p.leaving&&!p.path.length){p.away=1;p.leaving=0;}
     else if(p.path.length){const[tx2,ty]=p.path[0],dx=tx2-p.x,dy=ty-p.y,d=Math.hypot(dx,dy),s=SPEED*dt;if(d<=s){p.x=tx2;p.y=ty;p.path.shift();G.st.steps++;}else{p.x+=dx/d*s;p.y+=dy/d*s;}}
@@ -2168,7 +2230,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
       // dusk waits for the grower to finish what they're doing: the clock holds just before night until then
       {const sg=segAt(G.t);if(sg.phase==='day'&&G.t+st>=sg.d1&&growerBusy())st=Math.max(0,sg.d1-1e-4-G.t);}
       const nb=nextBeat();if(nb&&G.t+st>=beatT(nb)){tick(Math.max(0,beatT(nb)-G.t));openBeat(nb);}else tick(st);}if(G.phase==='week'){hudLive();fc();draw();}}
-  else if(G&&(POT||TUNE.open||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
+  else if(G&&(POT||TUNE.open||TDIAL.open||TDIAL.t>0||hvBusy()||clipBusy()||zoomBusy()||TV.tr))draw();
   requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
