@@ -921,15 +921,16 @@ function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,y
 // ============ a light camera engine (Josh, Nov 30): small, slow moves on top of the tuned view, nothing jarring ============
 // A customer's pickup or the supplier's truck pulling in: the view eases out a little and slides toward the bay to show it, holds a moment
 // after it parks, and eases back. Nightfall (the grower goes home): the view eases out a touch; morning: back in.
+// The grower: as they walk toward the front or back of the house, the view drifts very gently the same way (?cfollow= sets how much).
 // Off while the camera tuner is open. The moves: CE.zoom multiplies the tuned zoom; CE.px/CE.pz slide the point looked at.
-let CAMK=null;const CE={zoom:1,px:0,pz:0,last:0,tr:null,parkT:0},CE_TRUCK={zoom:.84,px:-.4,pz:1.5,hold:2200},CE_NIGHT={zoom:.9},CE_TAU=.7;
+let CAMK=null;const CE={zoom:1,px:0,pz:0,last:0,tr:null,parkT:0},CE_TRUCK={zoom:.84,px:-.4,pz:1.5,hold:2200},CE_NIGHT={zoom:.9},CE_TAU=.7,CE_FOLLOW={k:num('cfollow',.09),mid:2,max:.9};
 function camEngine(){const ms=performance.now(),dt=CE.last?Math.min(.1,(ms-CE.last)/1000):0;CE.last=ms;
   // which truck is coming in (a customer's first, then the supplier's), and whether we're still showing it
   const tv=TV.tr&&!TV.leaving?{key:TV.tr,x:TV.x}:DV&&DV.phase!=='out'?{key:DV,x:DV.x}:null;
   if(tv&&tv.key!==CE.tr){CE.tr=tv.key;CE.parkT=0;}if(tv&&tv.x>-.05&&!CE.parkT)CE.parkT=ms;
-  const showTruck=!!tv&&(!CE.parkT||ms-CE.parkT<CE_TRUCK.hold),night=G&&G.dark>.5;
-  const tz=Math.min(showTruck?CE_TRUCK.zoom:1,night?CE_NIGHT.zoom:1),tpx=showTruck?CE_TRUCK.px:0,tpz=showTruck?CE_TRUCK.pz:0,k=1-Math.exp(-dt/CE_TAU);
-  CE.zoom+=(tz-CE.zoom)*k;CE.px+=(tpx-CE.px)*k;CE.pz+=(tpz-CE.pz)*k;
+  const showTruck=!!tv&&(!CE.parkT||ms-CE.parkT<CE_TRUCK.hold),night=G&&G.dark>.5,pl=G&&G.pl,follow=pl&&!pl.away?Math.max(-CE_FOLLOW.max,Math.min(CE_FOLLOW.max,(wz(pl.y)-CE_FOLLOW.mid)*CE_FOLLOW.k)):0;
+  const tz=Math.min(showTruck?CE_TRUCK.zoom:1,night?CE_NIGHT.zoom:1),tpx=showTruck?CE_TRUCK.px:0,tpz=(showTruck?CE_TRUCK.pz:0)+follow,k=1-Math.exp(-dt/CE_TAU);
+  CE.zoom+=(tz-CE.zoom)*k;CE.px+=(tpx-CE.px)*k;CE.pz+=(tpz-CE.pz)*k*(showTruck?1:.45);
   if(TUNE.open||!CAMK)return false;if(Math.abs(CE.zoom-1)<.001&&Math.abs(CE.px)<.002&&Math.abs(CE.pz)<.002)return false;
   const K=CAMK,t2=[K.tgt[0]+CAMP.px+CE.px,K.tgt[1],K.tgt[2]+CAMP.pz+CE.pz],d2=K.hi/Math.max(.1,CAMP.zoom*CE.zoom);EYE=t2.map((v,i)=>v+K.dir[i]*d2);
   VPm=mul(K.Tm,mul(persp(K.fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(K.RL,look(EYE,t2,[0,1,0]))));return true;}
@@ -1701,18 +1702,18 @@ function buildPotMeshes(){cellMeshes();
   for(const sx0 of PL.slots){const hw=PL.slotW/2,hd=M.d/2-.2;for(const[cx,cz,sx,sz]of[[-1,-1,1,0],[-1,-1,0,1],[1,-1,-1,0],[1,-1,0,1],[-1,1,1,0],[-1,1,0,-1],[1,1,-1,0],[1,1,0,-1]]){
       b.add(GEO.box,MM(TR(sx0+cx*hw+sx*.3,BH+.095,PL.zoff+cz*hd+sz*.3),SC(sx?.6:.07,.01,sz?.6:.07)),hx('#cfe8d6'));}}
   // the floor under the potting view's benches
-  {const ks=Object.values(PL.grid),x0=Math.min(B.x0,...ks.map(g=>g.ox))-2,x1=Math.max(B.x1,...ks.map(g=>g.ox+4))+2,z0=Math.min(...ks.map(g=>g.oz))-2,z1=B.z1+2;
+  {const ks=Object.values(PL.grid),x0=Math.min(B.x0,...ks.map(g=>g.ox))-40,x1=Math.max(B.x1,...ks.map(g=>g.ox+4))+40,z0=Math.min(...ks.map(g=>g.oz))-40,z1=B.z1+40;
     b.add(GEO.box,MM(TR((x0+x1)/2,-.05,(z0+z1)/2+PL.zoff),SC(x1-x0,.1,z1-z0)),FLOORC);
     for(const g of ks)b.add(GEO.box,MM(TR(g.ox+2,.005,g.oz+2+PL.zoff),SC(4.2,.01,4.2)),FLOORC.map(v=>v*.9));}
   PBENCHM=b.up();
   // the benches, built the same way as in the greenhouse
   {const m=new Mesh();for(const bb of BENCHES){const g=PL.grid[bb.id];benchInto(m,g.ox+bb.w/2,g.oz+bb.h/2+PL.zoff,bb.w,bb.h,BENCHWOOD);}BENCHM=m.up();}}
 // the camera: from the potting bench toward the benches; drag on empty space to pull back and see them all
-function potFits(){const tgt=[0,BH,PL.zoff],dir=[0,Math.sin(PL.tilt),Math.cos(PL.tilt)],Pm=persp(.42,VW/VH,.5,400),topShelf=(($('drawer')&&$('drawer').offsetHeight||74)+14)/VH*2,topAll=12/VH*2,bot=(PL.portrait?170:122)/VH*2;
+function potFits(){const yw=num('pyaw',-9)*Math.PI/180,tl=PL.tilt-num('pdown',.08),tgt=[0,BH,PL.zoff],dir=[Math.sin(yw)*Math.cos(tl),Math.sin(tl),Math.cos(yw)*Math.cos(tl)],Pm=persp(num('pfov',17)*Math.PI/180,VW/VH,.5,800),topShelf=(($('drawer')&&$('drawer').offsetHeight||74)+14)/VH*2,topAll=12/VH*2,bot=(PL.portrait?170:122)/VH*2;
   const B=PL.bench,bench=[[B.x0,0,B.z0],[B.x1,0,B.z0],[B.x0,0,B.z1],[B.x1,0,B.z1]].map(p=>P2W(...p));
   const all=[...bench,...Object.values(PL.grid).flatMap(g=>[[g.ox,BH+.6,g.oz+PL.zoff],[g.ox+4,BH+.6,g.oz+PL.zoff]])];
   const fitOf=(pts,anchor,top)=>{const vpAt=d=>{const e=tgt.map((v,i)=>v+dir[i]*d);return mul(Pm,look(e,tgt,[0,1,0]));};let d=8;
-    for(;d<300;d+=.25){const vp=vpAt(d);if(pts.every(p=>{const c=xf(vp,[...p,1]),x=c[0]/c[3],y=c[1]/c[3];return Math.abs(x)<.96&&y<1-top&&y>-1+bot;}))break;}
+    for(;d<300;d+=.25){const vp=vpAt(d);if(pts.every(p=>{const c=xf(vp,[...p,1]),x=c[0]/c[3],y=c[1]/c[3];return Math.abs(x)<num('pfitx',1.08)&&y<1-top&&y>-1+bot;}))break;}
     const vp=vpAt(d);let y0=1,y1=-1;for(const p of pts){const c=xf(vp,[...p,1]),y=c[1]/c[3];y0=Math.min(y0,y);y1=Math.max(y1,y);}
     return{d,ty:anchor==='top'?(1-top)-y1:anchor?(-1+bot)-y0:((1-top)+(-1+bot))/2-(y0+y1)/2};};
   POT.cam={tgt,dir,Pm,fits:[fitOf(bench,true,topShelf),fitOf(all,'top',topAll)]};}
