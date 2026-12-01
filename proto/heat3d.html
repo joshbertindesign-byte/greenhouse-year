@@ -739,7 +739,7 @@ const TAG_Y=.95,TAG_W=.6,TAG_H=.56,TAG_OFF=.25;
 // plant tags come in coloured plastic, like real nursery tags: green A, yellow B, red C, a dull brown cull tag below that
 const TAG_COL={A:'#3fa451',B:'#e9b820',C:'#d6473a',X:'#7a5a44'}; // a flat's plant tag: centre height above the bench, size, and how far toward its cell's corner
 const SIGN_Y=BH+.6,SIGN_W=1.3,SIGN_H=.86;
-const BENCHWOOD=hx('#c39563'),FLOORC=hx('#cbbd9e'),INCWOOD=hx('#8f6b45');
+const POTBG=hx('#e4d7b2'),BENCHWOOD=hx('#c39563'),FLOORC=hx('#cbbd9e'),INCWOOD=hx('#8f6b45');
 // a bench: legs, a frame, and a top of slats (three to a cell) with shadowed gaps; the cell grid is drawn light over the slats
 function benchInto(s,cx0,cz0,w,h,col,solid){
   s.add(GEO.box,MM(TR(cx0,BH-.12,cz0),SC(w+.2,.1,h+.2)),col.map(v=>v*.8));
@@ -1130,7 +1130,7 @@ function draw(){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);gl.useProgram(PG);gl.uniformMatrix4fv(UNI.vp,false,VPm);gl.uniform3fv(UNI.eye,EYE);gl.uniform4fv(UNI.tint,[1,1,1,0]);// the warm or cool cast over the greenhouse while the heater-fan runs (a white-balance shift; overlays like outlines and the glow are left alone)
   {const ms=performance.now(),dt=G.lastDk?Math.min(.1,(ms-G.lastDk)/1000):0;G.lastDk=ms;const sg=segAt(G.t),f=sg.phase==='day'?(G.t-sg.d0)/(sg.d1-sg.d0):1,dusk=sg.phase==='day'?Math.max(0,(f-.82)/.18):0;
     G.dark+=((sg.phase==='night'?1:0)-G.dark)*Math.min(1,dt*1.6);const dk=POT?0:G.dark,du=POT?0:dusk*(1-dk);
-    const sky=[[.86,.92,.94],[.98,.84,.7],[.1,.13,.25]],c=[0,1,2].map(i=>sky[0][i]+(sky[1][i]-sky[0][i])*du*.7+(sky[2][i]-sky[0][i])*dk);gl.clearColor(c[0],c[1],c[2],1);
+    const sky=[[.86,.92,.94],[.98,.84,.7],[.1,.13,.25]],c=[0,1,2].map(i=>sky[0][i]+(sky[1][i]-sky[0][i])*du*.7+(sky[2][i]-sky[0][i])*dk);gl.clearColor(c[0],c[1],c[2],1);if(POT)gl.clearColor(...POTBG,1);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
     const tcol=G.tin<1?HVTINT[2]:HVTINT[1],ta=POT?0:TINT*Math.min(1,Math.abs(G.tin-1)),nm=[.38,.42,.62],dm=[1,.9,.8];
     TINTV=[0,1,2].map(i=>(1+(tcol[i]-1)*ta)*(1+(nm[i]-1)*dk)*(1+(dm[i]-1)*du)).concat([1]);gl.uniform4fv(UNI.tint,TINTV);}
@@ -1709,7 +1709,7 @@ function buildPotMeshes(){cellMeshes();
   // the benches, built the same way as in the greenhouse
   {const m=new Mesh();for(const bb of BENCHES){const g=PL.grid[bb.id];benchInto(m,g.ox+bb.w/2,g.oz+bb.h/2+PL.zoff,bb.w,bb.h,BENCHWOOD);}BENCHM=m.up();}}
 // the camera: from the potting bench toward the benches; drag on empty space to pull back and see them all
-function potFits(){const yw=num('pyaw',-9)*Math.PI/180,tl=PL.tilt-num('pdown',.08),tgt=[0,BH,PL.zoff],dir=[Math.sin(yw)*Math.cos(tl),Math.sin(tl),Math.cos(yw)*Math.cos(tl)],Pm=persp(num('pfov',17)*Math.PI/180,VW/VH,.5,800),topShelf=(($('drawer')&&$('drawer').offsetHeight||74)+14)/VH*2,topAll=12/VH*2,bot=(PL.portrait?170:122)/VH*2;
+function potFits(){const yw=num('pyaw',-14)*Math.PI/180,tl=PL.tilt-num('pdown',.22),tgt=[0,BH,PL.zoff],dir=[Math.sin(yw)*Math.cos(tl),Math.sin(tl),Math.cos(yw)*Math.cos(tl)],Pm=persp(num('pfov',38)*Math.PI/180,VW/VH,.5,800),topShelf=(($('drawer')&&$('drawer').offsetHeight||74)+14)/VH*2,topAll=12/VH*2,bot=(PL.portrait?170:122)/VH*2;
   const B=PL.bench,bench=[[B.x0,0,B.z0],[B.x1,0,B.z0],[B.x0,0,B.z1],[B.x1,0,B.z1]].map(p=>P2W(...p));
   const all=[...bench,...Object.values(PL.grid).flatMap(g=>[[g.ox,BH+.6,g.oz+PL.zoff],[g.ox+4,BH+.6,g.oz+PL.zoff]])];
   const fitOf=(pts,anchor,top)=>{const vpAt=d=>{const e=tgt.map((v,i)=>v+dir[i]*d);return mul(Pm,look(e,tgt,[0,1,0]));};let d=8;
