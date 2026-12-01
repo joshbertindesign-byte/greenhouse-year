@@ -204,6 +204,11 @@ const SEASONS=[
    // day + at (a fraction of the day; daylight runs 0 to .8). unless: flags that skip it. ask: a choice; each option can cost cash,
    // run effects (see EFFECTS) and set a flag. Flags and upgrades carry into the next season.
    story:[
+     // a tutorial (a "?" on the weather line): the camera comes in on its focus, which glows gold until you use it (see FOCUS)
+     {id:'tut-heat',day:0,at:.5,who:'hank',tut:true,focus:'dial',hl:'dial',lines:[
+       "Brr, feel that? Frost tonight. Your first cold night in the old place.",
+       "See that dial by the heater? Turn it to Heat, the red side, before dark, or the cold will hurt your flats.",
+       "Tap the dial or the heater to set it. Heating costs a little, so turn it off in the morning."]},
      {id:'hank-hello',day:1,at:.12,who:'hank',opens:'bench3',lines:[
        "Well hey there! Good job getting your greenhouse going!",
        "Say, I've got lumber for another bench, and my wife's been after me for marigolds for the porch.",
@@ -444,7 +449,7 @@ const isNight=()=>!!G&&segAt(G.t).phase==='night';
 const outOf=s=>s.phase==='day'?(s.type==='cold'?0:s.type==='sunny'?2:1):(s.cold?0:1);
 // how many game days pass per real second right now (daylight is slower than night)
 const dayRate=()=>isNight()?(1-DAYF)/NIGHT_REAL:DAYF/DAY_REAL;
-function newGame(seed,si=0,keep={}){DQ=[];DV=null;
+function newGame(seed,si=0,keep={}){DQ=[];DV=null;if(typeof TUT!=='undefined'){TUT.hl=null;CE.focus=null;}
   SEASON=SEASONS[si]||SEASONS[0];DAYS=SEASON.days;WEEK=SEASON.week;
   const S=makeSeason(seed);
   setBenches(keep.benches??START_BENCHES);buildScene();
@@ -920,6 +925,23 @@ function sideCam(){const D2R=Math.PI/180,pitch=CAMP.pitch*D2R,fov=CAMP.fov*D2R,y
     const t2=[tgt[0]+CAMP.px,tgt[1],tgt[2]+CAMP.pz],d2=hi/Math.max(.1,CAMP.zoom);EYE=t2.map((v,i)=>v+dir[i]*d2);
     VPm=mul(Tm,mul(persp(fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(RL,look(EYE,t2,[0,1,0]))));CAMK={dir,tgt,hi,fov,RL,Tm};}
   BASE={vp:VPm,eye:EYE.slice(),tgt:tgt.slice(),fov,ortho:0};}
+// ============ things the camera and tutorials can point at (Josh, Nov 30) ============
+// Each has a name, a spot in the world (where the camera centres when it comes in) and a zoom; those with a draw() can be traced
+// with a gold outline (the shape itself, drawn a little larger behind, through the stencil so only the rim shows, over everything).
+// Add more here: a bench (bench:N), a flat's tag (tag:first), the rack, the potting bench, the truck...
+const TUT={hl:null};
+const FOCUS={
+  dial:{at:()=>[DWX,DWY,DWZ],zoom:1.8,draw:(k,opt)=>{const M=MM(TR(DWX,DWY,DWZ),SC(k,k,k),RY(-Math.PI/2),SC(DWS,DWS,DWS));drawMesh(DIALBODY,M,opt);drawMesh(DIALKNOB,MM(M,RZ(-(HV.kang||0))),opt);}},
+  heater:{at:()=>[HVX-HVD/2,HVY,HVZ],zoom:1.8,draw:(k,opt)=>{const c=[HVX-HVD/2,HVY,HVZ];drawMesh(HVBOX,MM(TR(...c),SC(k,k,k),TR(-c[0],-c[1],-c[2])),opt);}},
+  rack:{at:()=>{const t=LOAD.tiles;return[wx(t[0][0]),1.6,(wz(t[0][1])+wz(t[t.length-1][1]))/2];},zoom:1.6},
+  potbench:{at:()=>[wx(INC.x0)+(INC.w-1)/2,BH,wz(INC.y0)+(INC.h-1)/2],zoom:1.7}};
+function goldOutline(name,now){const f=FOCUS[name];if(!f||!f.draw)return;const a=.55+.35*Math.sin(now*4);
+  gl.enable(gl.STENCIL_TEST);gl.disable(gl.DEPTH_TEST);gl.stencilMask(16);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+  gl.stencilFunc(gl.ALWAYS,16,16);gl.colorMask(false,false,false,false);f.draw(1,{});gl.colorMask(true,true,true,true);
+  gl.stencilFunc(gl.NOTEQUAL,16,16);gl.stencilMask(0);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  for(const[k,al]of[[1.36,.3],[1.24,.6],[1.15,1]])f.draw(k,{over:[1,.8,.18,a*al]});gl.disable(gl.BLEND);
+  gl.stencilMask(16);gl.stencilFunc(gl.ALWAYS,0,16);gl.colorMask(false,false,false,false);f.draw(1,{});gl.colorMask(true,true,true,true);
+  gl.stencilMask(0xff);gl.disable(gl.STENCIL_TEST);gl.enable(gl.DEPTH_TEST);}
 // ============ a light camera engine (Josh, Nov 30): small, slow moves on top of the tuned view, nothing jarring ============
 // A customer's pickup or the supplier's truck pulling in: the view eases out a little and slides toward the bay to show it, holds a moment
 // after it parks, and eases back. Nightfall (the grower goes home): the view eases out a touch; morning: back in.
@@ -931,12 +953,13 @@ function camEngine(){const ms=performance.now(),dt=CE.last?Math.min(.1,(ms-CE.la
   const tv=TV.tr&&!TV.leaving?{key:TV.tr,x:TV.x}:DV&&DV.phase!=='out'?{key:DV,x:DV.x}:null;
   if(tv&&tv.key!==CE.tr){CE.tr=tv.key;CE.parkT=0;}if(tv&&tv.x>-.05&&!CE.parkT)CE.parkT=ms;
   const showTruck=!!tv&&(!CE.parkT||ms-CE.parkT<CE_TRUCK.hold),night=G&&G.dark>.5,pl=G&&G.pl,follow=pl&&!pl.away?Math.max(-CE_FOLLOW.max,Math.min(CE_FOLLOW.max,(wz(pl.y)-CE_FOLLOW.mid)*CE_FOLLOW.k)):0;
-  const tz=Math.min(showTruck?CE_TRUCK.zoom:1,night?CE_NIGHT.zoom:1),tpx=showTruck?CE_TRUCK.px:0,tpz=(showTruck?CE_TRUCK.pz:0)+follow,k=1-Math.exp(-dt/CE_TAU);
-  CE.zoom+=(tz-CE.zoom)*k;CE.px+=(tpx-CE.px)*k;CE.pz+=(tpz-CE.pz)*k*(showTruck?1:.45);
-  if(TUNE.open||!CAMK)return false;if(Math.abs(CE.zoom-1)<.001&&Math.abs(CE.px)<.002&&Math.abs(CE.pz)<.002)return false;
+  let tz=Math.min(showTruck?CE_TRUCK.zoom:1,night?CE_NIGHT.zoom:1),tpx=showTruck?CE_TRUCK.px:0,tpz=(showTruck?CE_TRUCK.pz:0)+follow,tsy=0,k=1-Math.exp(-dt/CE_TAU);
+  const fo=CE.focus&&FOCUS[CE.focus];if(fo&&CAMK){const p=fo.at(),d=CAMK.dir,sl=(CAMK.tgt[1]-p[1])/d[1];tz=fo.zoom;tpx=p[0]+d[0]*sl-CAMK.tgt[0]-CAMP.px;tpz=p[2]+d[2]*sl-CAMK.tgt[2]-CAMP.pz;tsy=.28;}
+  CE.zoom+=(tz-CE.zoom)*k;CE.px+=(tpx-CE.px)*k;CE.pz+=(tpz-CE.pz)*k*(showTruck||fo?1:.45);CE.sy=(CE.sy||0)+(tsy-(CE.sy||0))*k;
+  if(TUNE.open||!CAMK)return false;if(Math.abs(CE.zoom-1)<.001&&Math.abs(CE.px)<.002&&Math.abs(CE.pz)<.002&&Math.abs(CE.sy||0)<.002)return false;
   const K=CAMK,t2=[K.tgt[0]+CAMP.px+CE.px,K.tgt[1],K.tgt[2]+CAMP.pz+CE.pz],d2=K.hi/Math.max(.1,CAMP.zoom*CE.zoom);EYE=t2.map((v,i)=>v+K.dir[i]*d2);
-  VPm=mul(K.Tm,mul(persp(K.fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(K.RL,look(EYE,t2,[0,1,0]))));return true;}
-const camEngineBusy=()=>Math.abs(CE.zoom-1)>.001||Math.abs(CE.px)>.002||Math.abs(CE.pz)>.002;
+  const Tm=K.Tm.slice();Tm[13]+=CE.sy||0;VPm=mul(Tm,mul(persp(K.fov,VW/VH,Math.max(.3,d2*.04),d2*4+100),mul(K.RL,look(EYE,t2,[0,1,0]))));return true;}
+const camEngineBusy=()=>!!CE.focus||!!TUT.hl||Math.abs(CE.sy||0)>.002||Math.abs(CE.zoom-1)>.001||Math.abs(CE.px)>.002||Math.abs(CE.pz)>.002;
 function isoCam(){sideCam();}
 // ---- zooming in on the order board ----
 let BASE=null;const ZM={t:0,want:0,last:0};
@@ -1218,6 +1241,8 @@ function draw(){
     // the bay where the next truck will park, flashing amber, faster as it gets close
     const nt=!TV.tr&&nextTruck();if(nt&&nt.arr-G.t<=5){const d=nt.arr-G.t,sp=d<1?9:d<2.5?6:3.5,a=.45+.4*Math.max(0,Math.sin(now*sp)),tp=truckAt(0),bx=tp.x,bz=tp.z,L2=tp.side?2.6:5.6,W2=tp.side?5.6:2.6,cl=[.95*a+.5*(1-a),.62*a+.5*(1-a),.12*a+.45*(1-a),1];
       for(const[dx,dz,sx,sz]of[[0,-W2/2,L2,.12],[0,W2/2,L2,.12],[-L2/2,0,.12,W2],[L2/2,0,.12,W2]])drawMesh(CUBE,MM(TR(bx+(tp.side?0:-.2)+dx,.02,bz+dz),SC(sx,.02,sz)),{over:cl});}}
+  // a tutorial's gold outline; it goes at nightfall
+  if(TUT.hl){if(isNight())TUT.hl=null;else goldOutline(TUT.hl,now);}
   // see-through layers:
   // each zone's temperature on the floor, a pulse over plants being hurt or helped, the placing outline
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -2050,7 +2075,7 @@ function drawDial(M,vp,ang){drawMesh(DIALBODY,M);drawMesh(DIALKNOB,MM(M,RZ(-ang)
 // on the wall, under a screen point (the dial, or the heater-fan itself)
 function dialWorldHit(sx,sy){const q=proj(DWX,DWY,DWZ),r=proj(DWX,DWY+DWS,DWZ);if(q){const rad=Math.max(30,r?Math.hypot(r[0]-q[0],r[1]-q[1])*1.5:30);if(Math.hypot(sx-q[0],sy-q[1])<rad)return true;}
   const h=proj(HVX-HVD/2,HVY,HVZ),ht=proj(HVX-HVD/2,HVY+HVH/2,HVZ);if(h){const rad=Math.max(30,ht?Math.hypot(ht[0]-h[0],ht[1]-h[1])*1.3:30);if(Math.hypot(sx-h[0],sy-h[1])<rad)return true;}return false;}
-function openDial(){hideBub();TDIAL.open=true;TDIAL.pick=null;TDIAL.kang=TDIAL.kTarget=DIALANG[HV.want??HV.mode];TDIAL.from=proj(DWX,DWY,DWZ);draw();}
+function openDial(){hideBub();if(TUT.hl==='dial'||TUT.hl==='heater')TUT.hl=null;TDIAL.open=true;TDIAL.pick=null;TDIAL.kang=TDIAL.kTarget=DIALANG[HV.want??HV.mode];TDIAL.from=proj(DWX,DWY,DWZ);draw();}
 function closeDial(mode){TDIAL.open=false;if(mode==null||mode===(HV.want??HV.mode))return;HV.want=mode;
   const ty=Math.round(HVPZ+H/2-.5),goals=[[W-2,ty],[W-2,ty-1],[W-2,ty+1]].filter(([x,y])=>walk(x,y));cmd(goals,'dial',()=>{HV.want=null;if(!isNight())hvPress(mode);});draw();}
 // up close: the same dial, big in the middle of the screen, tilted a little; tap a colour (the knob turns), or off the dial to put it away
@@ -2188,6 +2213,9 @@ function wBox(c,x,y,r){c.fillStyle='#fff';c.beginPath();c.arc(x,y,r+2.5,0,7);c.f
   const b=r*.62;c.fillStyle='#c8955a';c.fillRect(x-b,y-b*.55,b*2,b*1.45);c.fillStyle='#b07c44';c.beginPath();c.moveTo(x-b,y-b*.55);c.lineTo(x-b*1.15,y-b*1.05);c.lineTo(x-b*.05,y-b*1.05);c.lineTo(x,y-b*.55);c.closePath();c.fill();
   c.beginPath();c.moveTo(x+b,y-b*.55);c.lineTo(x+b*1.15,y-b*1.05);c.lineTo(x+b*.05,y-b*1.05);c.lineTo(x,y-b*.55);c.closePath();c.fill();
   c.fillStyle='#e9d6a8';c.fillRect(x-b*.18,y-b*.55,b*.36,b*1.45);c.strokeStyle='#7a5230';c.lineWidth=1.2;c.strokeRect(x-b,y-b*.55,b*2,b*1.45);}
+// a tutorial coming up: a gold "?" coin
+function wTut(c,x,y,r){c.fillStyle='#fff';c.beginPath();c.arc(x,y,r+2.5,0,7);c.fill();c.fillStyle='#e0a21b';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.strokeStyle='#9a6a10';c.lineWidth=1.5;c.stroke();
+  c.fillStyle='#fff';c.font=`900 ${Math.round(r*1.35)}px system-ui`;c.textAlign='center';c.fillText('?',x,y+r*.47);c.textAlign='left';}
 // a speech bubble: someone has something to say at this point in the season
 function wChat(c,x,y,r,req){const w=r*2.3,h=r*1.7;c.fillStyle=req?'#ffd76a':'#fffdf6';c.strokeStyle='#2c3b31';c.lineWidth=2;
   c.beginPath();c.moveTo(x-w/2+h/2,y-h/2);c.arcTo(x+w/2,y-h/2,x+w/2,y+h/2,h/2);c.arcTo(x+w/2,y+h/2,x-w/2,y+h/2,h/2);c.lineTo(x-r*.15,y+h/2);c.lineTo(x-r*.55,y+h/2+r*.55);c.lineTo(x-r*.6,y+h/2);c.arcTo(x-w/2,y+h/2,x-w/2,y-h/2,h/2);c.arcTo(x-w/2,y-h/2,x+w/2,y-h/2,h/2);c.closePath();c.fill();c.stroke();
@@ -2234,7 +2262,7 @@ function fc(){if(!G)return;const w=tl.clientWidth,h=tl.clientHeight,dp=Math.min(
     if(n){const bx=gx0-17,bw=(n-1)*step+34;c.fillStyle='rgba(251,246,232,.95)';c.beginPath();c.moveTo(bx+15,gy-15);c.arcTo(bx+bw,gy-15,bx+bw,gy+15,15);c.arcTo(bx+bw,gy+15,bx,gy+15,15);c.arcTo(bx,gy+15,bx,gy-15,15);c.arcTo(bx,gy-15,bx+bw,gy-15,15);c.closePath();c.fill();}
     gl.forEach((g,i)=>{const gx=gx0+i*step;wGoal(c,gx,gy,11,g,false);G.goalR.push({x:gx,y:gy,g});});}
   // story beats ahead: a speech bubble above the line
-  for(const b of beatsAhead()){const x=X(beatT(b));if(x<LX0-10||x>w+30)continue;const near=beatT(b)-G.t<.3;wChat(c,Math.max(LX0,x),y-27+(near?Math.sin(now*6)*1.5:0),near?10.5:9.5,beatReq(b));}
+  for(const b of beatsAhead()){const x=X(beatT(b));if(x<LX0-10||x>w+30)continue;const near=beatT(b)-G.t<.3,yy=y-27+(near?Math.sin(now*6)*1.5:0);if(b.tut)wTut(c,Math.max(LX0,x),yy,near?10.5:9.5);else wChat(c,Math.max(LX0,x),yy,near?10.5:9.5,beatReq(b));}
   // free tray deliveries still to come (Josh, Nov 30: players didn't know free trays arrive); nudged left if a truck shares the spot
   G.delR=[];for(const dl of G.season.dels){if(dl.day<=G.t||dl.day<=0)continue;let x=X(dl.day);if(x<LX0-10||x>w+30)continue;
     if(G.trucks.some(tr=>tr.state!=='gone'&&tr.vis<=G.t&&Math.abs(X(tr.arr)-x)<26))x-=26;const near=dl.day-G.t<.3;
@@ -2342,7 +2370,7 @@ function stickman(ch){return `<svg class="sfig" viewBox="0 0 64 110" aria-hidden
   <circle cx="28.5" cy="21" r=".9" fill="#2c3b31"/><circle cx="35.5" cy="21" r=".9" fill="#2c3b31"/><path d="M28 25.5 Q32 28.5 36 25.5"/>
   <path d="M32 30 V68" stroke="${ch.shirt}" stroke-width="4.5"/><path d="M32 40 L19 58"/><g class="arm"><path d="M32 40 L47 26"/></g></g>
   <path d="M32 68 L21 100 M32 68 L43 100"/></g></svg>`;}
-function openBeat(b,after){G.beats[b.id]=1;STORY.after=after||null;STORY.queue=[];
+function openBeat(b,after){G.beats[b.id]=1;STORY.after=after||null;STORY.queue=[];if(b.focus)CE.focus=b.focus;if(b.hl)TUT.hl=b.hl;
   if(b.opens){if(TRADES[b.opens]){G.trades[b.opens]=G.trades[b.opens]||'open';for(const tr of G.trucks)if(tr.trade===b.opens)tr.vis=Math.min(tr.vis,G.t);}else G.offers[b.opens]=G.offers[b.opens]||'open';}
   if(b.apply)for(const k in b.apply)EFFECTS[k]&&EFFECTS[k](b.apply[k]);if(b.tradeDone)G.trades[b.tradeDone]='done';if(b.failGoal)STORY.after=()=>seasonFail(b.failGoal);
   const ch=CHARS[b.who]||{name:b.who,hat:'#999',shirt:'#666'};Object.assign(STORY,{open:true,b,i:0,step:'lines',ch});
@@ -2409,7 +2437,7 @@ function playScene(sc,then){const beats=((sc&&sc.beats)||[]).filter(b=>!b.when||
   const next=()=>{if(!SCENE.open)return;if(i>=beats.length){endScene();return;}const b=beats[i++];openBeat({id:`scene-${sc.title}-${i}`,...b},next);};next();}
 function endScene(){if(!SCENE.open)return;SCENE.open=false;$('inter').hidden=true;$('iskip').hidden=true;$('story').classList.remove('scene');if(STORY.open){STORY.after=null;closeStory();}const t=SCENE.then;SCENE.then=null;render();t&&t();}
 function skipScene(){endScene();}
-function closeStory(){STORY.open=false;clearInterval(STORY.typing);STORY.typing=0;$('sbox').classList.remove('warn');$('story').hidden=true;const a=STORY.after;STORY.after=null;render();if(a)a();}
+function closeStory(){STORY.open=false;CE.focus=null;clearInterval(STORY.typing);STORY.typing=0;$('sbox').classList.remove('warn');$('story').hidden=true;const a=STORY.after;STORY.after=null;render();if(a)a();}
 function modal(h){$('mbox').innerHTML=h;$('modal').hidden=false;}
 function closeModal(){$('modal').hidden=true;}
 let tT=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2000);}
