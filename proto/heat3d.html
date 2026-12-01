@@ -79,6 +79,19 @@ button{font:inherit;cursor:pointer}
 
 /* ---- potting: the crop drawer on the right, the order on a clipboard in the corner, Done at the bottom ---- */
 #potui[hidden]{display:none}
+/* buying a tray pack: a card that shows exactly what you get */
+#tbuy{position:absolute;inset:0;z-index:30;background:rgba(30,40,32,.35);display:flex;align-items:center;justify-content:center}
+#tbuy[hidden]{display:none}
+#tbuy .card{width:min(320px,86%);background:#fffaf0;border:3px solid #2c3b31;border-radius:18px;padding:14px 16px 14px;box-shadow:0 6px 0 rgba(0,0,0,.18);text-align:center;color:#2c3b31}
+#tbuy .t{font-weight:900;font-size:19px}
+#tbuy .s{font-weight:700;font-size:13px;color:#6b6250;margin-top:2px}
+#tbuy canvas{position:static!important;inset:auto!important;width:100%!important;height:auto!important;display:block;margin:6px 0 4px;pointer-events:none}
+#tbuy .l1{font-weight:900;font-size:16px}
+#tbuy .l2{font-weight:700;font-size:13px;color:#6b6250;margin-top:4px;line-height:1.3}
+#tbuy .bt{display:flex;gap:8px;margin-top:12px}
+#tbuy button{flex:1;font:inherit;font-weight:900;font-size:16px;padding:11px 6px;border-radius:12px;border:3px solid #2c3b31;background:#fff;color:#2c3b31;cursor:pointer}
+#tbuy button.go{background:#1d5fd1;color:#fff;box-shadow:0 4px 0 #123f8f}
+#tbuy button.go:disabled{background:#c9c3b4;color:#6b6250;box-shadow:none}
 #pfade{position:absolute;inset:0;background:#e0e8dc;opacity:0;pointer-events:none;z-index:20}
 #pfoot{position:absolute;left:10px;bottom:12px;width:calc(100% - 262px);min-width:124px;max-width:420px;display:flex;flex-direction:column;gap:6px;z-index:7}
 #pdone{font:inherit;font-weight:900;font-size:17px;padding:12px 8px;border-radius:14px;border:3px solid var(--ink,#2c3b31);background:#5cc27c;color:#123b20;box-shadow:0 5px 0 #2a7a45;cursor:pointer;white-space:nowrap}
@@ -127,7 +140,7 @@ button{font:inherit;cursor:pointer}
 <div id="app">
   <div id="hud"></div>
   <canvas id="tl"></canvas>
-  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunespr">Grower</button><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
+  <div id="stage"><div id="pfade"></div><button id="tuneb" hidden title="Camera">🎥</button><div id="tune" hidden><div class="hint">Drag the scene to move it · pinch (or scroll) to zoom</div><div id="tuner"></div><div class="bt"><button id="tunespr">Grower</button><button id="tunereset">Reset</button><button id="tunecopy" class="go">Copy</button><button id="tuneclose">Done</button></div><div id="tuneo"></div></div><div id="potui" hidden><div id="tbuy" hidden><div class="card"><div class="t" id="tbt"></div><div class="s" id="tbs"></div><canvas id="tbcv" width="560" height="180"></canvas><div class="l1" id="tbl1"></div><div class="l2" id="tbl2"></div><div class="bt"><button id="tbno">Not now</button><button id="tbyes" class="go"></button></div></div></div><div id="pfoot"><div id="phint">fill a tray from the drawer,<br>then drag it onto a bench</div><button id="pdone">Done potting</button></div>
 <div id="drawer"><div id="handle">⟩</div><div id="chips"></div></div>
 <div id="pclip"><div class="pboard"><div class="pclamp"></div><div id="ptabs"></div><canvas id="slipc"></canvas><div class="pflip"><b data-flip="-1">◀</b><span id="pN"></span><b data-flip="1">▶</b></div></div></div></div><img id="plugG" alt=""><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="bub" hidden></div><button id="rotb" hidden title="Rotate">⟳</button></div>
 </div>
@@ -362,6 +375,24 @@ const pickW=(r,w)=>{const ks=Object.keys(w),tot=ks.reduce((a,k)=>a+w[k],0);let x
 const flowersOf=fs=>fs.reduce((a,f)=>a+f.shape.length,0);
 // trays can also be bought in packs of 3 of one shape, at a price per cell, any time at the potting bench
 const TRAY_PACK=3,TRAY_CELL=4,packCost=k=>TRAY_PACK*SHAPES[k].length*TRAY_CELL;
+// a pack: TRAY_PACK trays of one shape. Out of a shape at the potting bench, its pile shows the empty shape; tapping it opens this card,
+// which shows the trays you'd get, what they cost, and when free trays come next (Josh, Nov 30: players didn't understand packs, the crate, or what they were buying)
+function trayBuyCard(k){const sh=SHAPES[k],n=sh.length,cost=packCost(k),nd=nextDelivery(),out=!G.trays[k];
+  $('tbt').textContent=out?'Out of these trays':'More of these trays';$('tbs').textContent=`a pack is ${TRAY_PACK} trays of this shape`;
+  const cv=$('tbcv'),c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
+  // three trays fanned out, the cells as black plastic pots
+  const w=Math.max(...sh.map(a=>a[0]))+1,h=Math.max(...sh.map(a=>a[1]))+1,cs=Math.min(46,150/Math.max(w,h)),gap=24,tw=w*cs,th=h*cs,tot=3*tw+2*gap,x0=(cv.width-tot)/2,y0=(cv.height-th)/2;
+  for(let t=0;t<TRAY_PACK;t++){const ox0=x0+t*(tw+gap);for(const[a,b]of sh){const x=ox0+a*cs,y=y0+b*cs;c.fillStyle='#24272a';c.strokeStyle='#0d0f10';c.lineWidth=3;c.beginPath();c.roundRect?c.roundRect(x+2,y+2,cs-4,cs-4,7):c.rect(x+2,y+2,cs-4,cs-4);c.fill();c.stroke();
+      c.fillStyle='#4b3a2b';c.beginPath();c.arc(x+cs/2,y+cs/2,cs*.27,0,7);c.fill();}}
+  $('tbl1').textContent=`${TRAY_PACK} trays · ${n} plants each · ${fmt(cost)}`;
+  $('tbl2').innerHTML=(nd?`Free trays come ${dateOf(nd.day)}${nd.add[k]?` (with ${nd.add[k]} like this)`:' (none like this)'}`:'No more free trays this season')+`<br>You have ${fmt(G.cash)}`;
+  const yes=$('tbyes');yes.disabled=G.cash<cost;yes.textContent=G.cash<cost?`Need ${fmt(cost)}`:`Buy · ${fmt(cost)}`;
+  yes.onclick=()=>{$('tbuy').hidden=true;if(!buyTrays(k))return;trayLand(k);potHud();};
+  $('tbuy').hidden=false;}
+// the bought trays drop onto their pile one by one
+function trayLand(k){if(!POT||!PL)return;const q=PL.piles.find(p=>p.k===k);if(!q)return;const[x,y,z]=P2W(q.x,0,q.z),ms=performance.now();POT.landing=POT.landing||{};
+  for(let i=0;i<TRAY_PACK;i++){const base=Math.max(0,G.trays[k]-TRAY_PACK)+i;POT.landing[k]=(POT.landing[k]||0)+1;
+    POT.fly.push({t:{shape:k},from:[x,y+4.5,z,PL.ts],to:[x,y+Math.min(base,5)*PL.ts*.31,z,PL.ts],t0:ms+i*220,done:()=>{POT.landing[k]--;}});}}
 function buyTrays(k){const c=packCost(k);if(G.cash<c){toast(`A pack of ${TRAY_PACK} costs ${fmt(c)}: not enough cash`);return false;}
   G.cash-=c;G.trays[k]+=TRAY_PACK;G.st.trayBuy=(G.st.trayBuy||0)+c;toast(`Bought ${TRAY_PACK} more ${SHAPES[k].length}-plant trays for ${fmt(c)}`);hud();return true;}
 // standing with a customer (0–5, starting at 3) moves what they pay and how long they'll wait
@@ -1637,7 +1668,7 @@ function openPot(trId){if(TUNE.open){TUNE.open=false;$('tune').hidden=true;}$('t
   $('potui').hidden=false;$('drawer').classList.remove('shut');potHud();potChips();potSlip();toast('Potting: fill a tray, then drag it onto a bench');}
 function potDefault(){const l=potList();const n=l.filter(needsYou).sort((a,b)=>urgency(a)-urgency(b))[0];return n?n.id:l[0]?l[0].id:null;}
 const potList=()=>G.trucks.filter(t=>t.state==='future'&&t.vis<=G.t&&((POT&&t.id===POT.sel)||cov(t).some(v=>v.n-v.short>0))).sort((a,b)=>a.arr-b.arr);
-function closePot(){$('tuneb').hidden=!tuneOn();for(const t of POT.mat)if(t)G.trays[t.shape]++;for(const o of G.orders)if(o.fresh)delete o.fresh;POT=null;$('potui').hidden=true;$('plugG').style.display='none';setPClip(false);size();render();}
+function closePot(){$('tbuy').hidden=true;$('tuneb').hidden=!tuneOn();for(const t of POT.mat)if(t)G.trays[t.shape]++;for(const o of G.orders)if(o.fresh)delete o.fresh;POT=null;$('potui').hidden=true;$('plugG').style.display='none';setPClip(false);size();render();}
 const potTruck=()=>POT&&POT.sel!=null?G.trucks.find(t=>t.id===POT.sel):null;
 const onMatOf=k=>POT.mat.reduce((a,t)=>a+(trayFull(t)&&trayCrop(t)===k?t.plants.length:0),0);
 // lay a full tray on the bench: plugs are paid for now, and it counts for the pickup on the clipboard
@@ -1664,13 +1695,16 @@ function drawPot(now,pot1){const ms=performance.now();if(ms-(POT.slipT||0)>150){
   drawMesh(BENCHM,I4());
   for(const o of placed()){for(const[x,y]of o.cells){const[X,Z]=potXZ(x,y);pot1(TR(X,BH,Z),o);}
     if(o.fresh)tileOutline(o.cells,[.18,.45,.95],BH+.52,.07,potXZ);else tileOutline(o.cells,hx(CROPS[o.crop].col),BH+.33,.06,potXZ);}
-  // tray piles: a real stack per shape, or a crate to buy more when you're out
-  for(const p of PL.piles){const n=G.trays[p.k];const[x,y,z]=P2W(p.x,0,p.z);if(!n){drawMesh(CRATEM,MM(TR(x,y,z),SC(PL.ts/.42,PL.ts/.42,PL.ts/.42)));continue;}
+  // tray piles: a real stack per shape; when you're out, the empty shape, pale, so you can see which tray it is (tap to buy a pack)
+  const pileN=k=>G.trays[k]-((POT.landing||{})[k]||0);
+  for(const p of PL.piles){const n=pileN(p.k);const[x,y,z]=P2W(p.x,0,p.z);
+    if(n<1){if(!(POT.landing||{})[p.k]){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      drawPotTray({shape:p.k},x,y,z,PL.ts,{over:[.98,.95,.86,.5+.12*Math.sin(now*3)]});gl.depthMask(true);gl.disable(gl.BLEND);}continue;}
     for(let j=0;j<Math.min(n,6);j++)drawPotTray({shape:p.k},x,y+j*PL.ts*.31,z,PL.ts);}
   // trays on the mat ease into their spots
   POT.mat.forEach((t,i)=>{if(!t)return;const g=P2W(PL.slots[i],.08,0);t.pos=(t.pos||g).map((v,j)=>v+(g[j]-v)*.25);drawPotTray(t,t.pos[0],t.pos[1],t.pos[2],PL.ms);});
   // trays arcing over to their spots
-  POT.fly=POT.fly.filter(f=>{const u=Math.min(1,(ms-f.t0)/480),e=u*u*(3-2*u);if(u>=1){f.done();return false;}const q=[0,1,2,3].map(i=>f.from[i]+(f.to[i]-f.from[i])*e);drawPotTray(f.t,q[0],q[1]+Math.sin(u*Math.PI)*2.2,q[2],q[3]);return true;});
+  POT.fly=POT.fly.filter(f=>{if(ms<f.t0)return true;const u=Math.min(1,(ms-f.t0)/480),e=u*u*(3-2*u);if(u>=1){f.done();return false;}const q=[0,1,2,3].map(i=>f.from[i]+(f.to[i]-f.from[i])*e);drawPotTray(f.t,q[0],q[1]+Math.sin(u*Math.PI)*2.2,q[2],q[3]);return true;});
   // what you're dragging: snapped onto a bench with a gold outline where it'll land, or held up (red if it can't go there)
   const d=POT.drag;if(d&&d.type==='tray'){
     // the bench cells it will land on light up gold; the tray itself stays in your hand (red if it can't go where you are)
@@ -1680,8 +1714,8 @@ function potOverlay(now){ox.clearRect(0,0,VW,VH);if(PS.t>.15)return;
   for(const b of BENCHES){const g=PL.grid[b.id],q=proj(g.ox+2,BH-.2,g.oz+4.25+PL.zoff);if(!q)continue;const r=11;
     ox.fillStyle='#8a5a2b';ox.strokeStyle='#2c3b31';ox.lineWidth=2.5;rr2(q[0]-r*1.05,q[1]-r*.95,r*2.1,r*1.9,5);ox.fill();ox.stroke();
     ox.fillStyle='#fff6dc';ox.font=`900 ${Math.round(r*1.3)}px system-ui`;ox.textAlign='center';ox.fillText(String(b.id+1),q[0],q[1]+r*.48);ox.textAlign='left';}
-  for(const p of PL.piles){const n=G.trays[p.k];const q=proj(...P2W(p.x+PL.ts*1.3,n?Math.min(n,6)*PL.ts*.31+.2:.7,p.z+PL.ts*1.2));if(!q)continue;
-    if(n)pill('×'+n,q[0],q[1]-9,'#2c3b31',12,'c');else{pill('BUY 3',q[0],q[1]-20,'#1d5fd1',12,'c');pill(fmt(packCost(p.k)),q[0],q[1]+2,'#1d5fd1',11,'c');}}
+  for(const p of PL.piles){const ld=(POT.landing||{})[p.k]||0,n=G.trays[p.k]-ld;if(n<1&&ld)continue;const q=proj(...P2W(p.x+PL.ts*1.3,n>0?Math.min(n,6)*PL.ts*.31+.2:.3,p.z+PL.ts*1.2));if(!q)continue;
+    if(n>0)pill('×'+n,q[0],q[1]-9,'#2c3b31',12,'c');else pill('＋ buy 3',q[0],q[1]+6,'#1d5fd1',12,'c');}
   POT.mat.forEach((t,i)=>{const q=proj(...P2W(PL.slots[i],.1,0));if(!q)return;if(!t){ox.fillStyle='rgba(255,255,255,.55)';ox.font='800 13px system-ui';ox.textAlign='center';ox.fillText(POT.drag&&POT.drag.type==='tray'?'drop here':'tray here',q[0],q[1]+4);ox.textAlign='left';return;}
     if(trayFull(t)){const[w,h]=dims(trayShape(t)),r=proj(...P2W(PL.slots[i]+w*.5*PL.ms,.5,-h*.5*PL.ms));if(r){ox.fillStyle='#2f8a4e';ox.beginPath();ox.arc(r[0],r[1],11,0,7);ox.fill();ox.strokeStyle='#fff';ox.lineWidth=2;ox.stroke();ox.fillStyle='#fff';ox.font='900 13px system-ui';ox.textAlign='center';ox.fillText('✓',r[0],r[1]+5);ox.textAlign='left';}}});}
 // ---- the clipboard: the pickup you're potting for, a pip per plant ----
@@ -1767,7 +1801,7 @@ function pslipTap(sx,sy){if(!PS.M)return false;const th=Math.tan(CFOV/2),a=VW/VH
 const POTHOVER=num('hover',24);   // px the held tray sits above the gold cells (?hover= to try others)
 const LIFTP=e=>e.pointerType==='mouse'?0:46;
 function potDown(e){const[sx,sy]=scr(e);if(pslipTap(sx,sy))return;if(pclipBig){setPClip(false);return;}const P=POT,p=onPlaneY(sx,sy,BH);
-  for(const q of PL.piles)if(inPR(p,q.x,q.z,PL.ts*1.75,PL.ts*1.75)){if(!G.trays[q.k]){buyTrays(q.k);potHud();return;}
+  for(const q of PL.piles)if(inPR(p,q.x,q.z,PL.ts*1.75,PL.ts*1.75)){if(G.trays[q.k]-((POT.landing||{})[q.k]||0)<1){if(!(POT.landing||{})[q.k])trayBuyCard(q.k);return;}
     P.drag={type:'tray',from:'pile',tray:{shape:q.k,plants:SHAPES[q.k].map(()=>null),pt:SHAPES[q.k].map(()=>0)},lift:LIFTP(e)};P.drag.at=onPlaneY(sx,sy-P.drag.lift,BH+1.3);return;}
   for(let i=0;i<3;i++){const t=P.mat[i];if(t&&inPR(p,PL.slots[i],0,PL.slotW/2,PL.mat.d/2)){P.press={kind:'mat',slot:i,x0:sx,y0:sy,lift:LIFTP(e)};return;}}
   const bt=benchTile(p),o=bt&&flatAt(bt.x,bt.y);if(o&&o.state==='placed'){if(o.fresh){P.press={kind:'flat',o,x0:sx,y0:sy,lift:LIFTP(e)};return;}toast('Potted earlier: that one stays put');return;}
@@ -1814,6 +1848,7 @@ function initPotUI(){
     try{ch.releasePointerCapture(e.pointerId);}catch(_){}});
   $('handle').addEventListener('pointerdown',e=>{e.stopPropagation();$('drawer').classList.toggle('shut');});
   $('pclip').addEventListener('pointerdown',e=>{if(!POT)return;const tb=e.target.closest('[data-tab]');if(tb){POT.sel=+tb.dataset.tab;potHud();return;}const a=e.target.closest('[data-flip]');if(a&&pclipBig){const l=potList();if(l.length){const i=l.findIndex(t=>t.id===POT.sel);POT.sel=l[((i<0?0:i)+ +a.dataset.flip+l.length)%l.length].id;potHud();}return;}setPClip(!pclipBig);});
+  $('tbno').addEventListener('click',()=>{$('tbuy').hidden=true;});$('tbuy').addEventListener('pointerdown',e=>{if(e.target.id==='tbuy')$('tbuy').hidden=true;});
   $('pdone').addEventListener('click',()=>{if(!POT)return;const fr=G.orders.some(o=>o.fresh);dip(()=>{if(!POT)return;closePot();if(fr)toast('Done potting: those flats are set now');});});
   addEventListener('pointermove',e=>{if(POT)potMove(e);});addEventListener('pointerup',e=>{if(POT)potUpEv(e,false);});addEventListener('pointercancel',e=>{if(POT)potUpEv(e,true);});
   addEventListener('wheel',e=>{if(POT)POT.viewTo=Math.max(0,Math.min(1,POT.viewTo+e.deltaY*.0015));},{passive:true});}
